@@ -874,7 +874,7 @@ const DonaAnnaDailyDashboard: React.FC<{ onNavigate?: (tab: string) => void; onS
     };
   }, [loadDashboard]);
 
-  const fieldSourceFailure = sourceFailures.some(source => ['Sensorer','Sensorvarsler','Vanningslogg','Feltobservasjoner','Daily'].includes(source));
+  const fieldSourceFailure = loadState === 'error' || sourceFailures.some(source => ['Sensorer','Sensorvarsler','Vanningslogg','Feltobservasjoner','Daily'].includes(source));
   const actions = fieldSourceFailure || loadState === 'loading' ? [] : buildActionCards(advice, readings, alerts, irrigationEvents, observations);
   const topFive = buildDailyTopFive({farmTruth,farmQuestions,seasonExecution,actions,activeIssues,fixedPointReviews});
   const delaySummary = buildDelaySummary(farmTruth);
@@ -884,7 +884,7 @@ const DonaAnnaDailyDashboard: React.FC<{ onNavigate?: (tab: string) => void; onS
   const currentMonth = new Date().getMonth() + 1;
   const oilWindow = DONA_ANNA_BIAR_SEASON_SETTINGS.harvest_window_oil;
   const tableWindow = DONA_ANNA_BIAR_SEASON_SETTINGS.harvest_window_table_olives;
-  const sourceLabel = loadState === 'supabase' ? (sourceFailures.length ? `Daily · ${15-sourceFailures.length}/15 kilder` : 'Daily · 15/15 kilder') : loadState === 'empty' ? 'Ingen driftsdata ennå' : loadState === 'error' ? 'Daily-datafeil' : 'Laster Daily-kilder';
+  const sourceLabel = loadState === 'supabase' ? (sourceFailures.length ? `Daily · ${15-sourceFailures.length}/15 kilder` : 'Daily · 15/15 kilder') : loadState === 'empty' ? `Daily · ${15-sourceFailures.length}/15 kilder · ingen registreringer funnet` : loadState === 'error' ? 'Daily-datafeil' : 'Laster Daily-kilder';
   const orderAttention = commerceAttention.filter(item => item.event_type === 'order_process');
   const readyToShip = commerceAttention.filter(item => item.event_type === 'order_ready_to_ship');
   const overdueInvoices = commerceAttention.filter(item => item.event_type === 'invoice_overdue');
@@ -960,7 +960,7 @@ const DonaAnnaDailyDashboard: React.FC<{ onNavigate?: (tab: string) => void; onS
               {item.targetTab&&onNavigate&&<button onClick={()=>onNavigate(item.targetTab!)} className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-xs font-bold text-white hover:bg-black/30 whitespace-nowrap">{item.actionLabel||'Åpne'} →</button>}
             </div>
           </div>)}
-          {!topFive.length&&<div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-slate-300 flex items-center gap-3"><CheckCircle2 size={18}/><div><p className="font-bold">{sourceFailures.length || loadState==='loading' ? 'Prioriteringer kan ikke bekreftes ennå' : 'Ingen prioriterte handlinger funnet'}</p><p className="text-xs text-slate-500 mt-1">{sourceFailures.length || loadState==='loading' ? 'Én eller flere datakilder er ikke ferdig kontrollert.' : 'Ingen forsinkede, pågående eller kritiske oppgaver funnet i de tilgjengelige kildene.'}</p></div></div>}
+          {!topFive.length&&<div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-slate-300 flex items-center gap-3"><CheckCircle2 size={18}/><div><p className="font-bold">{sourceFailures.length ? 'Prioriteringer kan ikke bekreftes ennå' : 'Ingen prioriterte handlinger funnet'}</p><p className="text-xs text-slate-500 mt-1">{sourceFailures.length ? 'Én eller flere datakilder er ikke ferdig kontrollert.' : 'Ingen forsinkede, pågående eller kritiske oppgaver funnet i de tilgjengelige kildene.'}</p></div></div>}
         </div>
       </div>)}
 
