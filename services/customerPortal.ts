@@ -98,7 +98,7 @@ export async function saveCustomerProfile(user: UserProfile, customer: B2BCustom
 }
 
 export async function placeCustomerOrder(customer: B2BCustomerProfile, product: CommerceProduct, quantity: number, notes: string): Promise<CommerceOrder> {
-  if (!Number.isFinite(quantity) || quantity <= 0) throw new Error('Antall må være større enn 0.');
+  if (!Number.isSafeInteger(quantity) || quantity <= 0) throw new Error('Antall må være et positivt heltall.');
   if (quantity > Number(product.stock || 0)) throw new Error('Ordren er større enn bekreftet tilgjengelig lager. Kontakt Doña Anna for tilgjengelighet eller tilbud.');
 
   const vatConfigured = Boolean((product as any).vatConfigured);
@@ -149,23 +149,19 @@ export async function placeCustomerOrder(customer: B2BCustomerProfile, product: 
   (order.items[0] as any).vatRate = vatRate;
   (order.items[0] as any).priceBasis = priceBasis;
 
-  if (!isSupabaseConfigured) {
-    const localOrders = loadLocalOrders();
-    localStorage.setItem(ORDERS_KEY, JSON.stringify([order, ...localOrders]));
-    return order;
-  }
+  if (!isSupabaseConfigured) throw new Error('Bestilling kan ikke registreres uten aktiv servertilkobling. Ingen ordre er lagret.');
 
-  const { error: orderError } = await supabase
-    .from('commerce_orders')
-    .insert(orderToRow(order));
-  if (orderError) throw new Error(orderError.message);
-
-  const { error: itemError } = await supabase
-    .from('commerce_order_items')
-    .insert(order.items.map(item => orderItemToRow(item, order.id)));
-  if (itemError) throw new Error(itemError.message);
-
-  return order;
+  const {data,error}=await supabase.rpc('place_b2b_order_atomic',{
+    p_customer_id:customer.id,
+    p_product_id:product.id,
+    p_quantity:quantity,
+    p_notes:notes||'',
+    p_request_id:crypto.randomUUID(),
+    p_expected_total:totalAmount,
+  });
+  if(error)throw new Error(error.message);
+  if(!data?.id||!Array.isArray(data.commerce_order_items)||!data.commerce_order_items.length)throw new Error('Ordrebekreftelsen er uavklart. Oppdater ordrehistorikken før du forsøker igjen.');
+  return rowToOrder(data);
 }
 
 export async function sendCustomerMessage(customer: B2BCustomerProfile, profileId: string, subject: string, body: string): Promise<CommerceMessage> {
