@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import {
   fetchPublicTraceBatch, fetchPublicTraceLot,
-  type PublicTraceBatch, type PublicTraceLot, type PublicTraceLotSource
+  type PublicTraceBatch, type PublicTraceLot
 } from '../services/publicTrace';
 
 interface PublicTracePageProps { slug?: string; }
@@ -82,7 +82,7 @@ const PublicTracePage: React.FC<PublicTracePageProps> = ({ slug }) => {
       </section>
 
       <section className="rounded-[2.5rem] border border-green-500/20 bg-green-500/[0.06] p-7 md:p-9">
-        <div className="flex items-start gap-4"><ShieldCheck className="text-green-400 shrink-0 mt-1"/><div><h3 className="text-2xl font-black">Dette kan spores</h3><p className="text-slate-300 mt-2 leading-relaxed">Denne siden er laget fra den faktiske pakkeloten. Produktet er koblet til registrerte kildebatcher i Olivia. Bare publiserte, dokumenterte data vises her.</p></div></div>
+        <div className="flex items-start gap-4"><ShieldCheck className="text-green-400 shrink-0 mt-1"/><div><h3 className="text-2xl font-black">Dette kan spores</h3><p className="text-slate-300 mt-2 leading-relaxed">Denne siden er laget fra den faktiske pakkeloten. Produktet er koblet til registrerte kildebatcher i Olivia. Her vises registrerte og publiserte data. Dette er ikke en uavhengig kvalitetssertifisering.</p></div></div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-6">
           <div className="rounded-2xl bg-black/20 border border-white/10 p-4"><p className="text-[10px] uppercase tracking-widest text-slate-500">Høstedato(er)</p><p className="font-bold mt-1">{harvestDates.length?harvestDates.map(dateLabel).join(' · '):'Ikke registrert'}</p></div>
           <div className="rounded-2xl bg-black/20 border border-white/10 p-4"><p className="text-[10px] uppercase tracking-widest text-slate-500">Sort(er)</p><p className="font-bold mt-1">{varieties.length?varieties.join(' · '):'Ikke registrert'}</p></div>
@@ -121,7 +121,7 @@ const PublicTracePage: React.FC<PublicTracePageProps> = ({ slug }) => {
       </section>
 
       <section className="rounded-[2.5rem] border border-white/10 bg-white/[0.03] p-7">
-        <div className="flex items-start gap-4"><Award className="text-yellow-400 shrink-0"/><div><h3 className="text-xl font-black">Doña Anna i Biar</h3><p className="text-slate-400 mt-2 leading-relaxed">Vi bygger sporbarhet fra gårdsdrift og høsting til ferdig produkt. Sertifiseringer og analyseverdier vises først når dokumentasjonen for den aktuelle batchen er registrert og publisert.</p></div></div>
+        <div className="flex items-start gap-4"><Award className="text-yellow-400 shrink-0"/><div><h3 className="text-xl font-black">Doña Anna i Biar</h3><p className="text-slate-400 mt-2 leading-relaxed">Vi bygger sporbarhet fra gårdsdrift og høsting til ferdig produkt. Registrerte analyseverdier gjelder de oppgitte kildebatchene. Kvalitetsklasse og sertifisering av ferdig produkt krever egen dokumentasjon.</p></div></div>
       </section>
 
       <footer className="text-center text-xs text-slate-600 pb-8">Doña Anna · Biar, Alicante · Lot {lot.lot_code} · publisert {dateLabel(lot.published_at)}</footer>
