@@ -70,12 +70,12 @@ export async function deleteParcel(id: string): Promise<void> {
 
 // ── HARVEST RECORDS ──────────────────────────────────────────────────────────
 
-export async function fetchHarvests(): Promise<HarvestRecord[]> {
+export async function fetchHarvests(strict = false): Promise<HarvestRecord[]> {
   const { data, error } = await supabase
     .from('harvest_records')
     .select('*')
     .order('date', { ascending: false });
-  if (error) { console.error('fetchHarvests', error); return []; }
+  if (error) { if (strict) throwDbError('fetchHarvests', error); console.error('fetchHarvests', error); return []; }
   return (data ?? []).map(rowToHarvest);
 }
 
@@ -93,12 +93,12 @@ export async function deleteHarvest(id: string): Promise<void> {
 
 // ── FARM EXPENSES ─────────────────────────────────────────────────────────────
 
-export async function fetchExpenses(): Promise<FarmExpense[]> {
+export async function fetchExpenses(strict = false): Promise<FarmExpense[]> {
   const { data, error } = await supabase
     .from('farm_expenses')
     .select('*')
     .order('date', { ascending: false });
-  if (error) { console.error('fetchExpenses', error); return []; }
+  if (error) { if (strict) throwDbError('fetchExpenses', error); console.error('fetchExpenses', error); return []; }
   return (data ?? []).map(rowToExpense);
 }
 
@@ -116,12 +116,12 @@ export async function deleteExpense(id: string): Promise<void> {
 
 // ── SUBSIDY INCOME ────────────────────────────────────────────────────────────
 
-export async function fetchSubsidies(): Promise<SubsidyIncome[]> {
+export async function fetchSubsidies(strict = false): Promise<SubsidyIncome[]> {
   const { data, error } = await supabase
     .from('subsidy_income')
     .select('*')
     .order('date', { ascending: false });
-  if (error) { console.error('fetchSubsidies', error); return []; }
+  if (error) { if (strict) throwDbError('fetchSubsidies', error); console.error('fetchSubsidies', error); return []; }
   return (data ?? []).map(rowToSubsidy);
 }
 
@@ -190,12 +190,12 @@ export async function deleteBatch(id: string): Promise<void> {
 
 // ── RECIPES ──────────────────────────────────────────────────────────────────
 
-export async function fetchRecipes(): Promise<Recipe[]> {
+export async function fetchRecipes(strict = false): Promise<Recipe[]> {
   const { data, error } = await supabase
     .from('recipes')
     .select('*')
     .order('created_at', { ascending: true });
-  if (error) { console.error('fetchRecipes', error); return []; }
+  if (error) { if (strict) throwDbError('fetchRecipes', error); console.error('fetchRecipes', error); return []; }
   return (data ?? []).map(rowToRecipe);
 }
 
