@@ -35,9 +35,10 @@ const BatchProductionWorkflow:React.FC<{
  const save=async()=>{if(!selected)return;setSaving(true);setError('');try{
    const validStages=selected.yieldType==='Oil'?OIL_STAGES:TABLE_STAGES;
    if(!validStages.includes(stage))throw new Error('Velg et gyldig produksjonssteg.');
-   if(!processDate||processDate<selected.harvestDate)throw new Error('Produksjonsdato kan ikke være før høstedato.');
-   const numericFields=[selected.yieldType==='Oil'?oilLiters:tableKg,score,acidity,peroxide,phenols,k232,k270,deltaK];
+   if(!processDate||processDate<selected.harvestDate.slice(0,10))throw new Error('Produksjonsdato kan ikke være før høstedato.');
+   const numericFields=[selected.yieldType==='Oil'?oilLiters:tableKg,score,acidity,peroxide,phenols,k232,k270];
    if(numericFields.some(v=>v.trim()!==''&&(!Number.isFinite(Number(v))||Number(v)<0)))throw new Error('Mengder og analyseverdier må være gyldige, ikke-negative tall.');
+   if(deltaK.trim()!==''&&!Number.isFinite(Number(deltaK)))throw new Error('Delta K må være et gyldig tall.');
    const output=n(selected.yieldType==='Oil'?oilLiters:tableKg);
    if(['PAKKING','SALG'].includes(stage)&&!(output!=null&&output>0))throw new Error('Registrer dokumentert positivt produksjonsutbytte før pakking eller salg.');
    const metrics={...selected.qualityMetrics,acidity:n(acidity),peroxide:n(peroxide),phenols:n(phenols),k232:n(k232),k270:n(k270),deltaK:n(deltaK)};
