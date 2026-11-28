@@ -1,3 +1,4 @@
+import { validatePacking } from './packingValidation';
 import { isSupabaseConfigured, supabase } from './supabaseClient';
 
 export type UnifiedInventoryProduct = {
@@ -151,7 +152,7 @@ export type UnifiedOrderRow = {
 const num = (value: unknown) => Number(value || 0);
 
 export async function fetchUnifiedInventory() {
-  if (!isSupabaseConfigured) return { products: [], movements: [], lots: [], lotSources: [], orders: [], invoices: [], shipments: [], businessSettings: null };
+  if (!isSupabaseConfigured) throw new Error('Supabase er ikke konfigurert.');
 
   const [productsRes, movementsRes, lotsRes, lotSourcesRes, ordersRes, invoicesRes, shipmentsRes, settingsRes] = await Promise.all([
     supabase.from('commerce_products')
@@ -237,7 +238,7 @@ export async function fetchUnifiedInventory() {
 
 export async function verifyPhysicalInventory(productId: string, countedUnits: number, note?: string) {
   if (!isSupabaseConfigured) throw new Error('Supabase er ikke konfigurert.');
-  if (!Number.isFinite(countedUnits) || countedUnits < 0) throw new Error('Fysisk lager må være 0 eller høyere.');
+  if (!Number.isSafeInteger(countedUnits) || countedUnits < 0) throw new Error('Fysisk lager må være et helt antall enheter, 0 eller høyere.');
 
   const { data: product, error: productError } = await supabase
     .from('commerce_products').select('stock_quantity').eq('id', productId).single();
@@ -281,13 +282,17 @@ export async function createProductLot(params: {
   bestBefore?: string;
 }) {
   if (!isSupabaseConfigured) throw new Error('Supabase er ikke konfigurert.');
-  if (!Number.isFinite(params.units) || params.units <= 0) throw new Error('Antall ferdige enheter må være større enn 0.');
+  if (!Number.isSafeInteger(params.units) || params.units <= 0) throw new Error('Antall ferdige enheter må være større enn 0.');
 
   const sources = params.batchSources?.length
     ? params.batchSources
     : (params.batchIds || []).map(batchId => ({ batchId }));
   if (!sources.length) throw new Error('Minst én dokumentert kildebatch må velges.');
 
+  const {data:product,error:productError}=await supabase.from('commerce_products').select('category,size,active').eq('id',params.productId).single();
+  if(productError||!product)throw productError||new Error('Produktet finnes ikke.');
+  validatePacking(product,params.units,sources);
+  if(params.bestBefore&&params.packedAt&&params.bestBefore<params.packedAt.slice(0,10))throw new Error('Best før kan ikke være før pakkedato.');
   const lotId = `lot-${Date.now()}`;
   const packedAt = params.packedAt || new Date().toISOString();
   const payload = sources.map(source => ({
