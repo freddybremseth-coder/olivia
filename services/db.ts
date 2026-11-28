@@ -167,12 +167,12 @@ export async function saveSettings(settings: FarmSettings): Promise<void> {
 
 // ── BATCHES ──────────────────────────────────────────────────────────────────
 
-export async function fetchBatches(): Promise<Batch[]> {
+export async function fetchBatches(strict = false): Promise<Batch[]> {
   const { data, error } = await supabase
     .from('batches')
     .select('*')
     .order('created_at', { ascending: false });
-  if (error) { console.error('fetchBatches', error); return []; }
+  if (error) { if (strict) throwDbError('fetchBatches', error); console.error('fetchBatches', error); return []; }
   return (data ?? []).map(rowToBatch);
 }
 
@@ -221,12 +221,12 @@ export async function deleteRecipe(id: string): Promise<void> {
 
 // ── TASKS ────────────────────────────────────────────────────────────────────
 
-export async function fetchTasks(): Promise<Task[]> {
+export async function fetchTasks(strict = false): Promise<Task[]> {
   const { data, error } = await supabase
     .from('tasks')
     .select('*')
     .order('created_at', { ascending: false });
-  if (error) { console.error('fetchTasks', error); return []; }
+  if (error) { if (strict) throwDbError('fetchTasks', error); console.error('fetchTasks', error); return []; }
   return (data ?? []).map(rowToTask);
 }
 

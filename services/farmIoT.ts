@@ -209,14 +209,14 @@ export async function insertSensorReading(reading: Omit<SensorReading, 'id'>): P
   return data as SensorReading;
 }
 
-export async function fetchLatestSensorReadings(limit = 200): Promise<SensorReading[]> {
-  if (warnIfSupabaseMissing('fetchLatestSensorReadings')) return [];
+export async function fetchLatestSensorReadings(limit = 200, strict = false): Promise<SensorReading[]> {
+  if (warnIfSupabaseMissing('fetchLatestSensorReadings')) { if (strict) throw new Error('Supabase er ikke konfigurert.'); return []; }
   const { data, error } = await supabase
     .from('sensor_readings')
     .select('*')
     .order('measured_at', { ascending: false })
     .limit(limit);
-  if (error) { console.error('fetchLatestSensorReadings', error); return []; }
+  if (error) { if (strict) throwFarmIoTError('fetchLatestSensorReadings', error); console.error('fetchLatestSensorReadings', error); return []; }
   return (data ?? []) as SensorReading[];
 }
 
@@ -265,14 +265,14 @@ export async function insertIrrigationEvent(event: Omit<IrrigationEvent, 'id'>):
   return data as IrrigationEvent;
 }
 
-export async function fetchRecentIrrigationEvents(limit = 50): Promise<IrrigationEvent[]> {
-  if (warnIfSupabaseMissing('fetchRecentIrrigationEvents')) return [];
+export async function fetchRecentIrrigationEvents(limit = 50, strict = false): Promise<IrrigationEvent[]> {
+  if (warnIfSupabaseMissing('fetchRecentIrrigationEvents')) { if (strict) throw new Error('Supabase er ikke konfigurert.'); return []; }
   const { data, error } = await supabase
     .from('irrigation_events')
     .select('*')
     .order('started_at', { ascending: false })
     .limit(limit);
-  if (error) { console.error('fetchRecentIrrigationEvents', error); return []; }
+  if (error) { if (strict) throwFarmIoTError('fetchRecentIrrigationEvents', error); console.error('fetchRecentIrrigationEvents', error); return []; }
   return (data ?? []) as IrrigationEvent[];
 }
 
@@ -287,14 +287,14 @@ export async function insertFarmObservation(observation: Omit<FarmObservation, '
   return data as FarmObservation;
 }
 
-export async function fetchRecentFarmObservations(limit = 50): Promise<FarmObservation[]> {
-  if (warnIfSupabaseMissing('fetchRecentFarmObservations')) return [];
+export async function fetchRecentFarmObservations(limit = 50, strict = false): Promise<FarmObservation[]> {
+  if (warnIfSupabaseMissing('fetchRecentFarmObservations')) { if (strict) throw new Error('Supabase er ikke konfigurert.'); return []; }
   const { data, error } = await supabase
     .from('farm_observations')
     .select('*')
     .order('observed_at', { ascending: false })
     .limit(limit);
-  if (error) { console.error('fetchRecentFarmObservations', error); return []; }
+  if (error) { if (strict) throwFarmIoTError('fetchRecentFarmObservations', error); console.error('fetchRecentFarmObservations', error); return []; }
   return (data ?? []) as FarmObservation[];
 }
 
