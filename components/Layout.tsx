@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   LayoutDashboard, Map as MapIcon, CloudSun, Sprout, TrendingUp, Truck, Droplets,
   ClipboardList, Settings, LogOut, ShieldCheck, Sparkles, Scissors, Menu, X, ChevronLeft, ChevronRight,
@@ -101,7 +101,7 @@ const Layout: React.FC<LayoutProps> = ({ children, user, activeTab, onTabChange,
     },
     {
       id: 'commerce',
-      label: 'Salg og commerce',
+      label: 'Salg, lager og økonomi',
       icon: Store,
       items: [
         { id: 'commerce', icon: Store, label: 'Salgsadministrasjon' },
@@ -130,16 +130,23 @@ const Layout: React.FC<LayoutProps> = ({ children, user, activeTab, onTabChange,
     { id: 'admin', icon: ShieldCheck, label: t('admin') }
   ] : [];
 
+  useEffect(() => {
+    const group = menuGroups.find(group => group.items.some(item => item.id === activeTab));
+    if (group) setOpenGroups(prev => ({ ...prev, [group.id]: true }));
+  }, [activeTab, isB2B]);
+
   const toggleGroup = (groupId: string) => setOpenGroups(prev => ({ ...prev, [groupId]: !prev[groupId] }));
 
   const renderMenuItem = (item: MenuItem, isMobile: boolean) => (
     <button
       key={item.id}
+      aria-current={activeTab === item.id ? 'page' : undefined}
+      aria-label={item.label}
       onClick={() => {
         onTabChange(item.id);
         if (isMobile) setIsMobileMenuOpen(false);
       }}
-      className={`w-full flex items-center gap-4 p-${isMobile ? '4' : '3'} rounded-xl font-medium transition-all group ${
+      className={`w-full flex items-center gap-4 ${isMobile ? 'p-4' : 'p-3'} rounded-xl font-medium transition-all group ${
         activeTab === item.id
           ? isMobile
             ? 'bg-green-500/10 text-green-400'
@@ -164,6 +171,7 @@ const Layout: React.FC<LayoutProps> = ({ children, user, activeTab, onTabChange,
       <div key={group.id} className="space-y-1">
         {(isSidebarOpen || isMobile) ? (
           <button
+            aria-expanded={isOpen}
             onClick={() => toggleGroup(group.id)}
             className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${hasActive ? 'text-green-400 bg-green-500/5' : 'text-slate-600 hover:text-slate-400'}`}
           >
@@ -178,25 +186,25 @@ const Layout: React.FC<LayoutProps> = ({ children, user, activeTab, onTabChange,
 
   const menuContent = (isMobile: boolean) => (
     <div className="space-y-3">
-      {(isMobile && !isB2B ? menuGroups.filter(group => group.id !== 'commerce') : menuGroups).map(group => renderGroup(group, isMobile))}
+      {menuGroups.map(group => renderGroup(group, isMobile))}
       {adminItems.length > 0 && <div className="pt-3 border-t border-white/10 space-y-1">{adminItems.map(item => renderMenuItem(item, isMobile))}</div>}
     </div>
   );
 
   return (
-    <div className="flex h-screen bg-[#0a0a0b] text-slate-200 overflow-hidden">
+    <div className="flex h-screen h-[100dvh] bg-[#0a0a0b] text-slate-200 overflow-hidden">
       <div className="lg:hidden fixed top-0 left-0 right-0 h-16 border-b border-white/10 bg-black/80 backdrop-blur-lg z-50 px-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-lg bg-green-500 flex items-center justify-center font-bold text-black text-sm">O</div>
           <span className="font-bold text-white tracking-tight">{portalName}</span>
         </div>
-        <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="p-2 text-slate-400">
+        <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} aria-label={isMobileMenuOpen ? "Lukk meny" : "Åpne meny"} aria-expanded={isMobileMenuOpen} className="flex h-11 w-11 items-center justify-center text-slate-400">
           {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
         </button>
       </div>
 
       {isMobileMenuOpen && (
-        <div className="lg:hidden fixed inset-0 z-40 bg-black/95 pt-20 px-6 overflow-y-auto">
+        <div className="lg:hidden fixed inset-0 z-40 bg-black/95 pt-20 px-4 sm:px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain">
           <div className="mb-5 border-b border-white/10 pb-4">
             <p className="text-sm font-bold text-white">{isB2B ? 'Doña Anna B2B – Salg og kunder' : 'Olivia OS – Gårdsdrift'}</p>
             <p className="mt-1 text-xs text-slate-400">{isB2B ? 'Kundeportal og salgsarbeid' : 'Felt, drift, vann, produksjon og oppgaver'}</p>
@@ -221,7 +229,7 @@ const Layout: React.FC<LayoutProps> = ({ children, user, activeTab, onTabChange,
         </div>
       )}
 
-      <aside className={`hidden lg:flex flex-col border-r border-white/10 bg-[#0d0d0f] transition-all duration-300 relative ${isSidebarOpen ? 'w-80' : 'w-20'}`}>
+      <aside className={`hidden lg:flex flex-col border-r border-white/10 bg-[#0d0d0f] shrink-0 transition-all duration-300 relative ${isSidebarOpen ? 'w-80' : 'w-20'}`}>
         <div className="p-6 flex items-center gap-4 mb-4">
           <div className="min-w-[40px] h-10 rounded-xl bg-gradient-to-br from-green-400 to-emerald-600 flex items-center justify-center neon-glow-green shadow-lg"><span className="font-bold text-xl text-black">O</span></div>
           {isSidebarOpen && <h1 className="text-xl font-bold tracking-tight text-white whitespace-nowrap overflow-hidden">{portalName}</h1>}
