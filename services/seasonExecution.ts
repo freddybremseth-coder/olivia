@@ -94,8 +94,8 @@ export async function fetchSeasonExecution():Promise<SeasonExecution>{
     supabase.from('parcels').select('id,name,tree_variety,tree_count').order('name'),
     supabase.from('harvest_plans').select('id,parcel_id,status,estimated_kg,actual_kg,planned_date,purpose').neq('status','cancelled'),
     supabase.from('harvest_records').select('id,parcel_id,season,date,harvest_plan_id,workflow_status,net_kg,kg,destination,batch_id').not('workflow_status','is',null),
-    supabase.from('batches').select('id,parcel_id,harvest_date,status,current_stage,metadata'),
-    supabase.from('product_lot_sources').select('lot_id,batch_id'),
+    supabase.from('batches').select('id,parcel_id,harvest_date,status,current_stage,metadata,yield_type,oil_yield_liters,table_olive_yield_kg'),
+    supabase.from('product_lot_sources').select('lot_id,batch_id,input_liters,input_kg'),
     supabase.from('product_lots').select('id,packed_at,status,initial_units'),
   ]);
 
@@ -136,15 +136,16 @@ export async function fetchSeasonExecution():Promise<SeasonExecution>{
 
     const harvested=parcelIntakes.filter((row:any)=>row.workflow_status==='harvested');
     const received=parcelIntakes.filter((row:any)=>row.workflow_status==='received');
-    const processing=parcelIntakes.filter((row:any)=>['processing','completed'].includes(row.workflow_status));
+    const unlinkedProcessing=parcelIntakes.filter((row:any)=>row.workflow_status==='processing'&&!parcelBatchIds.has(row.batch_id));
     const cooperativeReceived=received.filter((row:any)=>row.destination==='cooperative');
-    const receivedNeedsBatch=received.filter((row:any)=>row.destination!=='cooperative'&&!row.batch_id);
+    const receivedNeedsBatch=received.filter((row:any)=>['oil','table_olives'].includes(row.destination)&&!row.batch_id);
 
     const activeBatches=parcelBatches.filter((batch:any)=>batch.status==='ACTIVE');
-    const activeBeforePacking=activeBatches.filter((batch:any)=>!['PAKKING','SALG'].includes(String(batch.current_stage||'').toUpperCase()));
-    const packableBatches=activeBatches.filter((batch:any)=>['PAKKING','SALG'].includes(String(batch.current_stage||'').toUpperCase()));
-    const batchIdsWithLots=new Set(lotSources.filter((source:any)=>parcelBatchIds.has(source.batch_id)).map((source:any)=>source.batch_id));
-    const packableWithoutLot=packableBatches.filter((batch:any)=>!batchIdsWithLots.has(batch.id));
+    const isPackingStage=(batch:any)=>['PAKKING','SALG'].includes(String(batch.current_stage||'').toUpperCase());
+    const output=(batch:any)=>n(batch.yield_type==='Oil'?batch.oil_yield_liters:batch.table_olive_yield_kg);
+    const remaining=(batch:any)=>output(batch)-lotSources.filter((source:any)=>source.batch_id===batch.id).reduce((sum:number,source:any)=>sum+n(batch.yield_type==='Oil'?source.input_liters:source.input_kg),0);
+    const activeBeforePacking=activeBatches.filter((batch:any)=>!isPackingStage(batch)||output(batch)<=0);
+    const packableWithoutLot=activeBatches.filter((batch:any)=>isPackingStage(batch)&&remaining(batch)>0.005);
 
     let stage:ParcelExecutionStage='no_plan';
     let nextAction='Lag første høsteplan for denne parsellen.';
@@ -154,8 +155,24 @@ export async function fetchSeasonExecution():Promise<SeasonExecution>{
     let attentionLevel:ParcelExecutionAttention='none';
     let attentionText:string|undefined;
 
-    if(parcelPlans.length===0){
-      stage='no_plan';
+    if(harvested.length>0){
+      stage='harvested';
+      nextAction='Marker høstet råvare som mottatt etter faktisk mottak/veiing.';
+      targetTab='production';
+    }else if(receivedNeedsBatch.length>0){
+      stage='received';
+      nextAction='Opprett produksjonsbatch fra mottatt råvare.';
+      targetTab='production';
+    }else if(unlinkedProcessing.length>0||activeBeforePacking.length>0){
+      stage='production';
+      nextAction=unlinkedProcessing.length?'Kontroller høsteparti som mangler koblet produksjonsbatch.':'Fortsett registrert produksjonssteg for aktive batcher.';
+      targetTab='production';
+      actionBatchId=activeBeforePacking[0]?.id;
+    }else if(packableWithoutLot.length>0){
+      stage='ready_to_pack';
+      nextAction='Registrer pakkelot med faktisk brukt kg/liter. Ubrukt produksjonsutbytte gjenstår.';
+      targetTab='traceability_batches';
+      actionBatchId=packableWithoutLot[0]?.id;
     }else if(pendingPlans.length>0){
       stage='plan_pending';
       nextAction='Kontroller estimatgrunnlag og godkjenn høsteplanen.';
@@ -165,25 +182,7 @@ export async function fetchSeasonExecution():Promise<SeasonExecution>{
       stage='approved_waiting_harvest';
       nextAction='Registrer faktisk høsting når arbeidet starter.';
       targetTab='production';
-      actionPlanId=approvedWithoutIntake[0]?.id;
-    }else if(harvested.length>0){
-      stage='harvested';
-      nextAction='Marker høstet råvare som mottatt etter faktisk mottak/veiing.';
-      targetTab='production';
-    }else if(receivedNeedsBatch.length>0){
-      stage='received';
-      nextAction='Opprett produksjonsbatch fra mottatt råvare.';
-      targetTab='production';
-    }else if(activeBeforePacking.length>0||processing.length>0){
-      stage='production';
-      nextAction='Fortsett registrert produksjonssteg for aktive batcher.';
-      targetTab='production';
-      actionBatchId=activeBeforePacking[0]?.id||parcelBatches[0]?.id;
-    }else if(packableWithoutLot.length>0){
-      stage='ready_to_pack';
-      nextAction='Opprett pakkelot med faktisk brukt kg/liter fra ferdig batch.';
-      targetTab='traceability_batches';
-      actionBatchId=packableWithoutLot[0]?.id;
+      actionPlanId=approvedWithoutIntake.find((plan:any)=>plan.status==='approved')?.id;
     }else if(parcelLots.length>0){
       stage='packed';
       nextAction='Pakkelot er registrert. Fortsett lager/salg når varen faktisk flyttes.';
@@ -194,7 +193,7 @@ export async function fetchSeasonExecution():Promise<SeasonExecution>{
       targetTab='production';
     }else if(approvedPlans.length>0){
       stage='approved_waiting_harvest';
-      nextAction='Registrer neste faktiske hendelse på parsellen.';
+      nextAction='Kontroller gjenværende høstearbeid og faktisk mottak.';
       targetTab='production';
     }
 
@@ -221,7 +220,10 @@ export async function fetchSeasonExecution():Promise<SeasonExecution>{
       }
     }
 
-    if(harvested.length>0&&attentionLevel!=='critical'){
+    if(unlinkedProcessing.length>0){
+      attentionLevel='critical';
+      attentionText='Høsteparti er markert i produksjon uten en koblet batch i sesongen. Kontroller koblingen før videre registrering.';
+    }else if(harvested.length>0&&attentionLevel!=='critical'){
       attentionLevel='warning';
       attentionText='Høsting er registrert, men råvaren er ikke markert mottatt ennå.';
     }else if(receivedNeedsBatch.length>0&&attentionLevel!=='critical'){
@@ -229,7 +231,7 @@ export async function fetchSeasonExecution():Promise<SeasonExecution>{
       attentionText='Råvare er mottatt, men mangler produksjonsbatch.';
     }else if(packableWithoutLot.length>0&&attentionLevel==='none'){
       attentionLevel='info';
-      attentionText='Ferdig produksjonsutbytte finnes, men ingen pakkelot er registrert ennå.';
+      attentionText='Dokumentert ubrukt produksjonsutbytte gjenstår til pakking.';
     }
 
     const plannedKg=parcelPlans.reduce((sum:number,plan:any)=>sum+n(plan.estimated_kg),0);

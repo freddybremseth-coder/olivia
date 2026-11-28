@@ -71,8 +71,11 @@ export async function fetchHarvestIntakes():Promise<HarvestIntake[]>{
 export async function createHarvestIntake(draft:HarvestIntakeDraft,file?:File|null):Promise<HarvestIntake>{
   const {data:auth,error:authError}=await supabase.auth.getUser();
   if(authError||!auth.user)throw new Error('Du må være innlogget i Olivia OS.');
-  const gross=Number(draft.grossKg||0),tare=Number(draft.tareKg||0),net=Math.round((gross-tare)*100)/100;
-  if(!draft.parcelId||!draft.date||!draft.variety)throw new Error('Parsell, dato og sort må fylles ut.');
+  const gross=Number(draft.grossKg),tare=Number(draft.tareKg),net=Math.round((gross-tare)*100)/100;
+  if(!Number.isFinite(gross)||!Number.isFinite(tare)||gross<=0||tare<0||tare>=gross)throw new Error('Brutto må være større enn tara, og tara kan ikke være negativ.');
+  if(draft.containerCount!=null&&(!Number.isInteger(draft.containerCount)||draft.containerCount<=0))throw new Error('Antall kasser må være et positivt heltall.');
+  if(!harvestSeasonForDate(draft.date)||draft.season!==harvestSeasonForDate(draft.date))throw new Error('Høstedato og sesong må stemme overens.');
+  if(!draft.parcelId||!draft.date||!draft.variety.trim())throw new Error('Parsell, dato og sort må fylles ut.');
   if(!Number.isFinite(net)||net<=0)throw new Error('Netto vekt må være større enn 0 kg.');
 
   let documentPath:string|null=null;
@@ -85,7 +88,7 @@ export async function createHarvestIntake(draft:HarvestIntakeDraft,file?:File|nu
   const id=`harvest-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
   const now=new Date().toISOString();
   const row={
-    id,parcel_id:draft.parcelId,season:draft.season,date:draft.date,variety:draft.variety,
+    id,parcel_id:draft.parcelId,season:draft.season,date:draft.date,variety:draft.variety.trim(),
     kg:net,channel:channelFor(draft.destination),price_per_kg:0,currency:'EUR',notes:draft.notes||null,
     harvest_plan_id:draft.harvestPlanId||null,workflow_status:draft.status,
     harvested_at:`${draft.date}T12:00:00`,received_at:draft.status==='received'?now:null,
@@ -104,15 +107,16 @@ export async function createHarvestIntake(draft:HarvestIntakeDraft,file?:File|nu
 }
 
 export async function markHarvestReceived(id:string):Promise<void>{
-  const {error}=await supabase.from('harvest_records').update({workflow_status:'received',received_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',id);
+  const {data,error}=await supabase.from('harvest_records').update({workflow_status:'received',received_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',id).eq('workflow_status','harvested').select('id').maybeSingle();
   if(error)throw error;
+  if(!data)throw new Error('Høstestatus er allerede endret. Oppdater listen før du prøver igjen.');
 }
 
 export async function createBatchFromHarvest(id:string):Promise<string>{
   const {data:row,error}=await supabase.from('harvest_records').select('*').eq('id',id).single();
   if(error||!row)throw error||new Error('Høsteregistreringen ble ikke funnet.');
+  if(row.batch_id && ['processing','completed','received'].includes(row.workflow_status))return row.batch_id;
   if(row.workflow_status!=='received')throw new Error('Råvaren må være markert som mottatt før produksjonsbatch opprettes.');
-  if(row.batch_id)return row.batch_id;
   if(row.destination==='cooperative')throw new Error('Kooperativlevering går ut av egen produksjon og skal ikke bli produksjonsbatch.');
   if(!['oil','table_olives'].includes(row.destination))throw new Error('Velg olje eller bordoliven som destinasjon før batch opprettes.');
 
@@ -123,7 +127,7 @@ export async function createBatchFromHarvest(id:string):Promise<string>{
     id:batchId,parcel_id:row.parcel_id,olive_type:row.variety,harvest_date:row.date,
     weight:Number(row.net_kg||row.kg||0),quality:'Standard',status:'ACTIVE',
     yield_type:row.destination==='table_olives'?'Table':'Oil',
-    traceability_code:traceCode,current_stage:null,logs:[],
+    traceability_code:traceCode,current_stage:row.destination==='table_olives'?'PLUKKING':'MOTTATT',logs:[],
     metadata:{
       source:'harvest_intake',source_harvest_record_id:row.id,harvest_plan_id:row.harvest_plan_id||null,
       weigh_ticket_number:row.weigh_ticket_number||null,weigh_ticket_path:row.weigh_ticket_path||null,
@@ -131,12 +135,22 @@ export async function createBatchFromHarvest(id:string):Promise<string>{
       harvest_season:row.season||harvestSeasonForDate(row.date),
     },
   });
-  if(batchError)throw batchError;
+  if(batchError){
+    if(batchError.code!=='23505')throw batchError;
+    const existing=await supabase.from('batches').select('id,parcel_id,weight,yield_type,metadata').eq('id',batchId).maybeSingle();
+    if(existing.error)throw existing.error;
+    if(!existing.data||existing.data.metadata?.source_harvest_record_id!==row.id||existing.data.parcel_id!==row.parcel_id||Number(existing.data.weight)!==Number(row.net_kg??row.kg)||existing.data.yield_type!==(row.destination==='table_olives'?'Table':'Oil'))throw new Error('Batch-ID er allerede i bruk med et annet råvaregrunnlag. Må kontrolleres manuelt.');
+  }
 
-  const {error:updateError}=await supabase.from('harvest_records').update({
+  const {data:linked,error:updateError}=await supabase.from('harvest_records').update({
     workflow_status:'processing',batch_id:batchId,updated_at:new Date().toISOString(),
-  }).eq('id',id);
+  }).eq('id',id).eq('workflow_status','received').is('batch_id',null).select('batch_id').maybeSingle();
   if(updateError)throw updateError;
+  if(!linked){
+    const current=await supabase.from('harvest_records').select('batch_id,workflow_status').eq('id',id).single();
+    if(current.error)throw current.error;
+    if(current.data.batch_id!==batchId)throw new Error('Høstestatus endret seg under lagring. Oppdater før du prøver igjen.');
+  }
   return batchId;
 }
 
