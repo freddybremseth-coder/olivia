@@ -9,6 +9,8 @@ import DonaAnnaBrandMark from './DonaAnnaBrandMark';
 import { fetchRecentFarmObservations } from '../services/farmIoT';
 import {
   addRainMeasurement,
+  addManualYearWheelItem,
+  type FarmEventType,
   analyzeFarmSource,
   completeYearWheelItem,
   confirmFarmInputUsage,
@@ -114,6 +116,22 @@ const FarmJournalView:React.FC<{
   const [rainSaving,setRainSaving]=useState(false);
   const currentYear=new Date().getFullYear();
   const [wheelYear,setWheelYear]=useState(currentYear);
+  const [planOpen,setPlanOpen]=useState(false);
+  const [planSaving,setPlanSaving]=useState(false);
+  const [plan,setPlan]=useState({title:'',month:'',parcel:'',type:'planting' as FarmEventType,notes:''});
+  const saveManualPlan=async()=>{
+    if(planSaving||!plan.title.trim()||!plan.month)return;
+    const year=wheelYear;
+    setPlanSaving(true);setError('');setNotice('');
+    try{
+      const item=await addManualYearWheelItem({id:crypto.randomUUID(),year,month:Number(plan.month),title:plan.title,activityType:plan.type,parcelId:plan.parcel||undefined,notes:plan.notes});
+      setYearWheel(prev=>[...prev.filter(x=>x.id!==item.id),item].sort((a,b)=>a.target_month-b.target_month));
+      setYearWheelParcelFilter('');
+      setPlan({title:'',month:'',parcel:'',type:'planting',notes:''});
+      setPlanOpen(false);setNotice('Planforslag lagret i årshjulet. Godkjenn før oppstart.');
+    }catch(e:any){setError(e?.message||'Kunne ikke lagre planforslag.');}
+    finally{setPlanSaving(false);}
+  };
 
   const load=async()=>{
     setLoading(true);setError('');
@@ -586,7 +604,19 @@ const FarmJournalView:React.FC<{
     </div>}
 
     {tab==='yearwheel'&&<div className="space-y-5">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3"><div><p className="text-[10px] uppercase tracking-widest font-black text-blue-300">Årshjul {wheelYear}</p><h3 className="text-xl font-black text-white">Forslag bygget fra verifisert historikk</h3><p className="text-xs text-slate-500 mt-2">Historikk gir tidspunkt for vurdering — ikke automatisk sprøyteordre. «Legg i årshjul» betyr planlagt/akseptert, ikke utført. Først når arbeidet faktisk er gjort skal du trykke «Marker utført». Vær, fenologi og faktisk behov må bekreftes.</p></div><div className="flex flex-col sm:flex-row gap-2"><select value={yearWheelParcelFilter} onChange={e=>setYearWheelParcelFilter(e.target.value)} className={inputClass+' md:w-auto'}><option value="">Alle parseller</option>{parcels.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><select value={wheelYear} onChange={e=>setWheelYear(Number(e.target.value))} className={inputClass+' md:w-auto'}><option value={currentYear}>{currentYear}</option><option value={currentYear+1}>{currentYear+1}</option><option value={currentYear+2}>{currentYear+2}</option></select></div></div>
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3"><div><p className="text-[10px] uppercase tracking-widest font-black text-blue-300">Årshjul {wheelYear}</p><h3 className="text-xl font-black text-white">Historikk og egen gårdsplan</h3><p className="text-xs text-slate-500 mt-2">Historikk gir tidspunkt for vurdering — ikke automatisk sprøyteordre. «Legg i årshjul» betyr planlagt/akseptert, ikke utført. Først når arbeidet faktisk er gjort skal du trykke «Marker utført». Vær, fenologi og faktisk behov må bekreftes.</p></div><div className="flex flex-col sm:flex-row gap-2"><select value={yearWheelParcelFilter} onChange={e=>setYearWheelParcelFilter(e.target.value)} className={inputClass+' md:w-auto'}><option value="">Alle parseller</option>{parcels.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><select value={wheelYear} disabled={planSaving} onChange={e=>setWheelYear(Number(e.target.value))} className={inputClass+' md:w-auto'}><option value={currentYear}>{currentYear}</option><option value={currentYear+1}>{currentYear+1}</option><option value={currentYear+2}>{currentYear+2}</option></select></div></div>
+      <section className="rounded-2xl border border-[#d9b657]/25 bg-[#d9b657]/[0.04] p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h4 className="font-black text-white">Planlegg gårdsutvikling · {wheelYear}</h4><p className="text-xs text-slate-400 mt-1">Egne tiltak lagres som forslag, ikke utført arbeid eller bokført utgift.</p></div><button disabled={planSaving} onClick={()=>setPlanOpen(v=>!v)} className="rounded-xl bg-[#d9b657] px-4 py-2 text-sm font-bold text-black">{planOpen?'Lukk':'Nytt planpunkt'}</button></div>
+        {wheelYear===2027&&<div className="rounded-xl bg-black/20 p-3 text-sm text-slate-300"><p className="font-bold text-white">Arbeidsmål 2027: planlegge 350 nye trær</p><p className="mt-1 text-xs">Planlegg plassering nær huset, faktisk vanntilgang, innkjøp og planting. Kartfest gamle Changlot Real-grupper separat. Målet er ikke et verifisert treantall eller en godkjent investering.</p></div>}
+        {planOpen&&<div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-xs text-slate-400">Aktivitet<select className={inputClass} value={plan.type} onChange={e=>setPlan(p=>({...p,type:e.target.value as FarmEventType}))}>{[['planting','Planting'],['young_tree_care','Etableringspleie'],['irrigation','Vann og vanning'],['inspection','Kartlegging / kontroll'],['purchase','Innkjøp / investering'],['soil_work','Jordarbeid'],['pruning','Beskjæring'],['maintenance','Vedlikehold'],['other','Annet']].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+          <label className="text-xs text-slate-400">Måned<select className={inputClass} value={plan.month} onChange={e=>setPlan(p=>({...p,month:e.target.value}))}><option value="">Velg måned</option>{MONTHS.map((m,i)=><option key={m} value={i+1}>{m}</option>)}</select></label>
+          <label className="text-xs text-slate-400 sm:col-span-2">Tittel<input className={inputClass} value={plan.title} onChange={e=>setPlan(p=>({...p,title:e.target.value}))} placeholder="F.eks. kontrollere vannkapasitet før planting"/></label>
+          <label className="text-xs text-slate-400 sm:col-span-2">Parsell<select className={inputClass} value={plan.parcel} onChange={e=>setPlan(p=>({...p,parcel:e.target.value}))}><option value="">Hele gården / ikke avklart</option>{parcels.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+          <label className="text-xs text-slate-400 sm:col-span-2">Planforutsetninger / budsjettanslag<textarea className={inputClass} value={plan.notes} onChange={e=>setPlan(p=>({...p,notes:e.target.value}))} placeholder="Planlagt antall, sort, tilbud, kostnadsanslag, vannkilde og avklaringer. Ikke faktisk utført arbeid."/></label>
+          <button disabled={planSaving||!plan.title.trim()||!plan.month} onClick={saveManualPlan} className="sm:col-span-2 rounded-xl bg-green-500 py-3 font-black text-black disabled:opacity-40">{planSaving?'Lagrer…':'Lagre forslag i årshjulet'}</button>
+        </div>}
+      </section>
       {yearWheelAttention.length>0&&<div className="rounded-[2rem] border border-red-500/20 bg-red-500/[0.035] p-5">
         <div className="flex items-start gap-3">
           <AlertTriangle className="text-red-300 mt-0.5" size={18}/>
