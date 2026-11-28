@@ -22,7 +22,7 @@ export type CostLot={
 const n=(v:unknown)=>Number(v||0);
 
 export async function fetchProductionCostData(){
-  if(!isSupabaseConfigured)return{expenses:[],batches:[],batchAllocations:[],lots:[],lotCosts:[],lotSummaries:[]};
+  if(!isSupabaseConfigured)throw new Error('Supabase er ikke konfigurert.');
 
   const [e,b,ba,l,lc,ls]=await Promise.all([
     supabase.from('farm_expenses').select('id,date,season,category,description,amount,currency,vendor,parcel_id').eq('accounting_status','posted').order('date',{ascending:false}),
@@ -34,6 +34,7 @@ export async function fetchProductionCostData(){
   ]);
   const err=e.error||b.error||ba.error||l.error||lc.error||ls.error;
   if(err)throw err;
+  if([...(e.data||[]),...(ba.data||[]),...(lc.data||[])].some((row:any)=>row.currency!=='EUR'))throw new Error('Kostnadsgrunnlaget inneholder annen eller ukjent valuta. EUR-summer krever dokumentert valutakonvertering.');
   return{
     expenses:(e.data||[]).map((r:any)=>({...r,amount:n(r.amount)})) as CostExpense[],
     batches:(b.data||[]).map((r:any)=>({...r,weight:n(r.weight),oil_yield_liters:r.oil_yield_liters==null?undefined:n(r.oil_yield_liters),table_olive_yield_kg:r.table_olive_yield_kg==null?undefined:n(r.table_olive_yield_kg)})) as CostBatch[],
@@ -51,6 +52,7 @@ export function expenseAllocatedAmount(expenseId:string,batchAllocations:BatchCo
 export async function addBatchCostAllocation(input:{batchId:string;expenseId?:string;allocationType:string;description:string;amount:number;currency?:string;notes?:string}){
   if(!isSupabaseConfigured)throw new Error('Supabase er ikke konfigurert.');
   if(!input.batchId)throw new Error('Velg produksjonsbatch.');
+  if(input.currency&&input.currency!=='EUR')throw new Error('Registrer dokumentert EUR-beløp. Automatisk valutakonvertering er ikke aktivert.');
   if(!Number.isFinite(input.amount)||input.amount<=0)throw new Error('Beløpet må være større enn 0.');
   if(!input.expenseId&&!input.description.trim())throw new Error('Beskriv kostnaden når den ikke er koblet til et eksisterende bilag.');
   const {error}=await supabase.from('batch_cost_allocations').insert({
@@ -70,6 +72,7 @@ export async function deleteBatchCostAllocation(id:string){
 export async function addLotDirectCost(input:{lotId:string;expenseId?:string;costType:string;description:string;amount:number;currency?:string;notes?:string}){
   if(!isSupabaseConfigured)throw new Error('Supabase er ikke konfigurert.');
   if(!input.lotId)throw new Error('Velg pakkelot.');
+  if(input.currency&&input.currency!=='EUR')throw new Error('Registrer dokumentert EUR-beløp. Automatisk valutakonvertering er ikke aktivert.');
   if(!Number.isFinite(input.amount)||input.amount<=0)throw new Error('Beløpet må være større enn 0.');
   if(!input.expenseId&&!input.description.trim())throw new Error('Beskriv kostnaden når den ikke er koblet til et eksisterende bilag.');
   const {error}=await supabase.from('product_lot_costs').insert({
