@@ -252,7 +252,7 @@ type TurnstileApi = {
   reset: (widgetId: string) => void;
 };
 
-const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onAdminLogin, onRegister }) => {
+const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onRegister }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [livePortfolio, setLivePortfolio] = useState<PublicCommerceProduct[]>([]);
   const [inquiryKind, setInquiryKind] = useState<'tasting' | 'gift' | 'corporate-gift'>('tasting');
@@ -423,7 +423,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onAdminLogin, onRegi
               <p className="text-[11px] uppercase tracking-[0.22em] text-[#d4af37]">Biar · Alicante</p>
             </div>
           </a>
-          <div className="hidden min-w-0 items-center gap-4 xl:gap-6 xl:flex">
+          <div className="hidden min-w-0 items-center gap-3 xl:gap-3 2xl:gap-5 xl:flex">
             {navLinks.map(([label, href]) => (
               <a key={href} href={href} className="whitespace-nowrap text-[11px] uppercase tracking-[0.13em] text-white/72 transition hover:text-[#d4af37] xl:text-xs">
                 {label}
@@ -434,9 +434,10 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onAdminLogin, onRegi
             <a href="#tasting" onClick={() => chooseInquiry('tasting')} className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap border border-[#d4af37]/55 px-3 text-[10px] font-bold uppercase tracking-[0.1em] text-[#f7f1df] transition hover:bg-[#d4af37] hover:text-black xl:px-4">
               Be om smaksprøve
             </a>
-            <button data-testid="b2b-portal-nav" onClick={onLogin} className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap bg-white px-3 text-[10px] font-bold uppercase tracking-[0.1em] text-black transition hover:bg-[#d4af37] xl:px-4">
+            <a data-testid="olivia-os-nav" href="/olivia" className="inline-flex h-10 shrink-0 items-center whitespace-nowrap border border-white/20 px-3 text-xs font-bold text-white/85 hover:bg-white/10">Olivia OS</a>
+            <a data-testid="b2b-portal-nav" href="/b2b" className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap bg-white px-3 text-[10px] font-bold uppercase tracking-[0.1em] text-black transition hover:bg-[#d4af37] xl:px-4">
               {copy.portal}
-            </button>
+            </a>
           </div>
           <button type="button" className="inline-flex h-11 w-11 items-center justify-center xl:hidden" onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? 'Lukk meny' : 'Åpne meny'} aria-expanded={menuOpen} aria-controls="donaanna-mobile-navigation">
             {menuOpen ? <X /> : <Menu />}
@@ -453,9 +454,10 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onAdminLogin, onRegi
               <a href="#tasting" onClick={() => { setMenuOpen(false); chooseInquiry('tasting'); }} className="w-full bg-[#d4af37] px-4 py-3 text-left text-xs font-bold uppercase tracking-[0.2em] text-black">
                 Be om smaksprøve
               </a>
-              <button data-testid="b2b-portal-mobile-menu" onClick={() => { setMenuOpen(false); onLogin(); }} className="w-full border border-white/12 px-4 py-3 text-left text-xs font-bold uppercase tracking-[0.2em] text-white/72">
+              <a data-testid="olivia-os-mobile-menu" href="/olivia" className="block w-full border border-white/20 px-4 py-3 text-left text-xs font-bold uppercase tracking-[0.2em] text-white/80">Olivia OS</a>
+              <a data-testid="b2b-portal-mobile-menu" href="/b2b" className="w-full border border-white/12 px-4 py-3 text-left text-xs font-bold uppercase tracking-[0.2em] text-white/72">
                 {copy.portal}
-              </button>
+              </a>
             </div>
           </div>
         )}
@@ -1269,7 +1271,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onAdminLogin, onRegi
                 <li><a href="/#b2b">Samarbeid og B2B</a></li>
                 <li><a href="/olivenolje-for-restauranter">Olivenolje til restauranter</a></li>
                 <li><a href="/#tasting" onClick={() => chooseInquiry('tasting')}>Be om smaksprøve</a></li>
-                <li><button data-testid="b2b-portal-footer" className="da-footer-admin" type="button" onClick={onLogin}>Logg inn i bedriftsportalen</button></li>
+                <li><a data-testid="b2b-portal-footer" className="da-footer-admin" href="/b2b">Logg inn i bedriftsportalen</a></li>
               </ul>
             </div>
             <div>
@@ -1289,7 +1291,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onAdminLogin, onRegi
               <a href="/om-dona-anna">Historien vår</a><a href="/personvern">Personvern</a>
               <a href="https://www.freddybremseth.com/" target="_blank" rel="noopener noreferrer">FreddyBremseth.com</a>
               <a href="https://www.pinosoecolife.com/" target="_blank" rel="noopener noreferrer">Pinoso Eco Life</a>
-              <button className="da-footer-admin" data-testid="olivia-os-footer" type="button" onClick={onAdminLogin}>Olivia OS</button>
+              <a className="da-footer-admin" data-testid="olivia-os-footer" href="/olivia">Olivia OS</a>
             </nav>
           </div>
         </div>
