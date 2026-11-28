@@ -318,10 +318,10 @@ export function isSensorReadingQualityAcceptable(reading:Pick<SensorReading,'qua
 }
 
 export function isSensorReadingOperationallyUsable(
-  reading:Pick<SensorReading,'measured_at'|'quality_score'>,
+  reading:Pick<SensorReading,'measured_at'|'quality_score'|'source'>,
   now=new Date()
 ):boolean{
-  return isSensorReadingFresh(reading,SENSOR_ACTION_MAX_AGE_HOURS,now)&&isSensorReadingQualityAcceptable(reading);
+  return reading.source!=='simulation'&&isSensorReadingFresh(reading,SENSOR_ACTION_MAX_AGE_HOURS,now)&&isSensorReadingQualityAcceptable(reading);
 }
 
 function latestByType(readings: SensorReading[], type: SensorType, now=new Date()): SensorReading | undefined {
@@ -404,7 +404,7 @@ export function buildDonaAnnaDecisionAdvice(readings: SensorReading[], alerts: S
     };
   }
 
-  if (soilEc && soilEc.value > 2.5) {
+  if (soilEc && soilEc.unit?.toLowerCase()==='ds/m' && soilEc.value > 2.5) {
     reasons.push(`Jord-EC er forhøyet: ${soilEc.value}${soilEc.unit}.`);
     return {
       severity: 'warning',
@@ -415,7 +415,7 @@ export function buildDonaAnnaDecisionAdvice(readings: SensorReading[], alerts: S
     };
   }
 
-  if (waterEc && waterEc.value > 1.8) {
+  if (waterEc && waterEc.unit?.toLowerCase()==='ds/m' && waterEc.value > 1.8) {
     reasons.push(`Vann-EC er forhøyet: ${waterEc.value}${waterEc.unit}.`);
     return {
       severity: 'warning',
