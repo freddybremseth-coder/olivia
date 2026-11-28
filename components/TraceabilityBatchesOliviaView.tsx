@@ -4,6 +4,7 @@ import type { Batch } from '../types';
 import { oilLitersPer100Kg } from '../services/oilQualityEvidence';
 import { fetchBatches, upsertBatch } from '../services/db';
 import { publishProductLotTrace, publishTraceBatch } from '../services/publicTrace';
+import { packingKind, oilContainerLiters, validatePacking } from '../services/packingValidation';
 import { createProductLot, fetchUnifiedInventory, type UnifiedInventoryProduct, type UnifiedProductLot, type UnifiedProductLotSource } from '../services/commerceInventory';
 import CostSuggestionReview from './CostSuggestionReview';
 import { currentHarvestSeason, harvestSeasonCode } from '../services/harvestSeason';
@@ -150,6 +151,7 @@ const TraceabilityBatchesOliviaView: React.FC<{
   const [createdLotId, setCreatedLotId] = useState('');
 
   const load = async () => {
+    setLoaded(false);
     setLoading(true);
     setError(null);
     try {
@@ -158,12 +160,11 @@ const TraceabilityBatchesOliviaView: React.FC<{
       setProducts(inventory.products);
       setProductLots(inventory.lots);
       setLotSources(inventory.lotSources);
-      if (!lotProductId && inventory.products[0]) setLotProductId(inventory.products[0].id);
+      setLoaded(true);
     } catch (err: any) {
       setError(err?.message || 'Kunne ikke hente batcher fra olivia.batches.');
     } finally {
       setLoading(false);
-      setLoaded(true);
     }
   };
 
@@ -189,6 +190,13 @@ const TraceabilityBatchesOliviaView: React.FC<{
     [batches, lotSources],
   );
 
+  const packingProducts=products.filter(p=>p.active&&packingKind(p));
+  const selectedProduct=packingProducts.find(p=>p.id===lotProductId);
+  const kind=packingKind(selectedProduct);
+  const compatibleSources=eligibleSourceBatches.filter(b=>kind==='oil'?b.type==='evoo':kind==='table'?b.type==='table_olives':false);
+  const sizeLiters=kind==='oil'?oilContainerLiters(selectedProduct?.size):undefined;
+  const usedAmount=lotSourceIds.reduce((sum,id)=>sum+(Number(lotAllocations[id])||0),0);
+  const expectedLiters=sizeLiters!=null&&Number.isSafeInteger(Number(lotUnits))&&Number(lotUnits)>0?sizeLiters*Number(lotUnits):undefined;
   const openLotBuilder = (sourceBatchId?: string) => {
     setLotCode(`DA-LOT-${harvestSeasonCode(currentHarvestSeason())}-${String(Date.now()).slice(-5)}`);
     setLotUnits('1');
@@ -197,7 +205,7 @@ const TraceabilityBatchesOliviaView: React.FC<{
     setLotPackedAt(new Date().toISOString().slice(0, 10));
     setLotBestBefore('');
     setCreatedLotId('');
-    if (!lotProductId && products[0]) setLotProductId(products[0].id);
+    setLotProductId('');
     setLotOpen(true);
   };
 
@@ -225,7 +233,8 @@ const TraceabilityBatchesOliviaView: React.FC<{
 
   const saveProductLot = async () => {
     const units = Number(lotUnits);
-    if (!lotProductId || !lotCode.trim() || !Number.isFinite(units) || units <= 0) {
+    if (!loaded||loading||lotSaving) return;
+    if (!selectedProduct || !lotCode.trim() || !Number.isSafeInteger(units) || units <= 0) {
       setError('Velg produkt, lotkode og et gyldig antall enheter.');
       return;
     }
@@ -233,19 +242,25 @@ const TraceabilityBatchesOliviaView: React.FC<{
       setError('Velg minst én aktiv produksjons-/høstebatch som kilde. Arkiverte kooperativbatcher kan ikke brukes.');
       return;
     }
-    const missingAllocation = lotSourceIds.some(id => !Number(lotAllocations[id] || 0));
+    const missingAllocation = lotSourceIds.some(id => !Number.isFinite(Number(lotAllocations[id]))||Number(lotAllocations[id])<=0);
     if (missingAllocation) {
       setError('Registrer faktisk mengde brukt fra hver kildebatch. Olivia skal ikke anta at hele batchen gikk inn i pakkeloten.');
       return;
     }
     const exceedsAvailable = lotSourceIds.some(id => {
-      const source = batches.find(batch => batch.id === id);
+      const source = compatibleSources.find(batch => batch.id === id);
       return source ? Number(lotAllocations[id] || 0) > sourceRemaining(source) + 0.005 : true;
     });
     if (exceedsAvailable) {
       setError('Brukt mengde kan ikke være høyere enn dokumentert ubrukt utbytte i kildebatchen.');
       return;
     }
+    try {
+      if(!lotPackedAt)throw new Error('Pakkedato må fylles ut.');
+      if(lotBestBefore&&lotBestBefore<lotPackedAt)throw new Error('Best før kan ikke være før pakkedato.');
+      if(lotSourceIds.some(id=>{const b=compatibleSources.find(x=>x.id===id);return !b||!b.harvest_date||lotPackedAt<b.harvest_date.slice(0,10);}))throw new Error('Pakkedato kan ikke være før høsting.');
+      validatePacking(selectedProduct,units,lotSourceIds.map(id=>({batchId:id,...(kind==='oil'?{inputLiters:Number(lotAllocations[id])}:{inputKg:Number(lotAllocations[id])})})));
+    } catch(e:any){setError(e.message);return;}
     setLotSaving(true);
     setError(null);
     try {
@@ -353,7 +368,7 @@ const TraceabilityBatchesOliviaView: React.FC<{
           <p className="text-slate-500 text-sm font-bold uppercase tracking-widest mt-1">Fra olivia.batches · QR-publisering · ingen demo/localStorage</p>
         </div>
         <div className="flex gap-2">
-          <button onClick={()=>openLotBuilder()} disabled={!eligibleSourceBatches.length || !products.length} className="px-4 py-3 rounded-2xl bg-green-500 text-black font-bold disabled:opacity-40 flex items-center gap-2"><Plus size={18}/> Ny pakkelot</button>
+          <button onClick={()=>openLotBuilder()} disabled={!loaded||loading||!eligibleSourceBatches.length || !packingProducts.length} className="px-4 py-3 rounded-2xl bg-green-500 text-black font-bold disabled:opacity-40 flex items-center gap-2"><Plus size={18}/> Ny pakkelot</button>
           <button onClick={load} className="p-3.5 glass border border-white/10 rounded-2xl text-green-400 hover:bg-white/5 transition-all">
             {loading ? <Loader2 size={18} className="animate-spin" /> : <RefreshCcw size={18} />}
           </button>
@@ -455,27 +470,30 @@ const TraceabilityBatchesOliviaView: React.FC<{
         ))}
       </div>
 
-      {!loading && batches.length === 0 && <div className="glass rounded-[2rem] p-6 border border-white/10 text-slate-400 text-sm">Ingen batcher funnet i olivia.batches. Opprett batcher i Produksjon først.</div>}
+      {loaded && !loading && batches.length === 0 && <div className="glass rounded-[2rem] p-6 border border-white/10 text-slate-400 text-sm">Ingen batcher funnet i olivia.batches. Opprett batcher i Produksjon først.</div>}
 
       {lotOpen && (
         <div className="fixed inset-0 z-[2200] bg-black/80 backdrop-blur-md flex items-end md:items-center justify-center p-0 md:p-4">
-          <div className="w-full md:max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-[2rem] md:rounded-[2rem] border border-white/15 bg-[#0b0f0c] p-6 shadow-2xl">
+          <div className="w-full md:max-w-2xl max-h-[92dvh] overflow-y-auto rounded-t-[2rem] md:rounded-[2rem] border border-white/15 bg-[#0b0f0c] p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-4">
               <div><h3 className="text-2xl font-black text-white">Ny pakkelot</h3><p className="text-xs text-slate-500 mt-1">Koble ferdig vare til faktisk råvarebatch.</p></div>
-              <button onClick={() => setLotOpen(false)} className="p-2 text-slate-400"><X/></button>
+              <button disabled={lotSaving} onClick={() => setLotOpen(false)} className="p-2 text-slate-400"><X/></button>
             </div>
             {!createdLotId ? <>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-5">
-              <label className="text-xs text-slate-400">Produkt<select value={lotProductId} onChange={e=>setLotProductId(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white">{products.map(p=><option key={p.id} value={p.id}>{p.name} · {p.size}</option>)}</select></label>
-              <label className="text-xs text-slate-400">Antall ferdige enheter<input type="number" min="1" value={lotUnits} onChange={e=>setLotUnits(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white"/></label>
+              <label className="text-xs text-slate-400">Produkt<select value={lotProductId} onChange={e=>{const next=packingKind(packingProducts.find(p=>p.id===e.target.value));const ids=lotSourceIds.filter(id=>eligibleSourceBatches.some(b=>b.id===id&&(next==='oil'?b.type==='evoo':next==='table'?b.type==='table_olives':false)));setLotProductId(e.target.value);setLotSourceIds(ids);setLotAllocations(prev=>Object.fromEntries(Object.entries(prev).filter(([id])=>ids.includes(id))));}} className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white"><option value="">Velg produkt</option>{packingProducts.map(p=><option key={p.id} value={p.id}>{p.name} · {p.size}</option>)}</select></label>
+              <label className="text-xs text-slate-400">Antall ferdige enheter<input type="number" min="1" step="1" value={lotUnits} onChange={e=>setLotUnits(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white"/></label>
             </div>
             <label className="block text-xs text-slate-400 mt-3">Lotkode<input value={lotCode} onChange={e=>setLotCode(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white"/></label>
             <div className="grid grid-cols-2 gap-3 mt-3">
               <label className="text-xs text-slate-400">Pakkedato<input type="date" value={lotPackedAt} onChange={e=>setLotPackedAt(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white"/></label>
               <label className="text-xs text-slate-400">Best før<input type="date" value={lotBestBefore} onChange={e=>setLotBestBefore(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white"/></label>
             </div>
-            <div className="mt-5"><p className="text-xs text-slate-400 font-bold mb-2">Velg kildebatch(er) og faktisk brukt mengde</p><div className="space-y-2">{eligibleSourceBatches.map(batch=>{const checked=lotSourceIds.includes(batch.id);return <div key={batch.id} className="rounded-xl border border-white/10 bg-white/5 p-3"><label className="flex items-center gap-3 cursor-pointer"><input type="checkbox" checked={checked} onChange={()=>toggleLotSource(batch.id)}/><div className="flex-1"><p className="text-sm font-bold text-white">{batch.batch_code}</p><p className="text-xs text-slate-500">{batch.variety} · {batch.kg_harvested} kg høstet{batch.liters_oil?' · '+batch.liters_oil+' L olje':''} · tilgjengelig {sourceRemaining(batch).toLocaleString('no-NO')} {batch.type==='evoo'?'L':'kg'} · {batch.harvest_date}</p></div></label>{checked&&<label className="block text-xs text-slate-400 mt-3">Brukt i denne pakkeloten ({batch.type==='evoo'?'liter':'kg'})<input type="number" min="0" max={sourceRemaining(batch)} step="0.01" value={lotAllocations[batch.id]||''} onChange={e=>setLotAllocations(prev=>({...prev,[batch.id]:e.target.value}))} className="mt-1 w-full rounded-xl border border-green-500/20 bg-black/40 px-3 py-3 text-white" placeholder={'Maks '+sourceRemaining(batch).toLocaleString('no-NO')}/></label>}</div>})}</div><p className="text-[10px] text-slate-600 mt-2">Mengden blir del av offentlig sporbarhet. Hele kildebatchen brukes aldri automatisk som lotmengde.</p></div>
-            <button onClick={saveProductLot} disabled={lotSaving} className="mt-6 w-full rounded-2xl bg-green-500 py-4 font-black text-black flex items-center justify-center gap-2 disabled:opacity-50">{lotSaving?<Loader2 className="animate-spin" size={18}/>:<Save size={18}/>} Opprett pakkelot</button>
+            <div className="mt-5"><p className="text-xs text-slate-400 font-bold mb-2">Velg kildebatch(er) og faktisk brukt mengde</p><div className="space-y-2">{compatibleSources.map(batch=>{const checked=lotSourceIds.includes(batch.id);return <div key={batch.id} className="rounded-xl border border-white/10 bg-white/5 p-3"><label className="flex items-center gap-3 cursor-pointer"><input type="checkbox" checked={checked} onChange={()=>toggleLotSource(batch.id)}/><div className="flex-1"><p className="text-sm font-bold text-white">{batch.batch_code}</p><p className="text-xs text-slate-500">{batch.variety} · {batch.kg_harvested} kg høstet{batch.liters_oil?' · '+batch.liters_oil+' L olje':''} · tilgjengelig {sourceRemaining(batch).toLocaleString('no-NO')} {batch.type==='evoo'?'L':'kg'} · {batch.harvest_date}</p></div></label>{checked&&<label className="block text-xs text-slate-400 mt-3">Brukt i denne pakkeloten ({batch.type==='evoo'?'liter':'kg'})<input type="number" min="0" max={sourceRemaining(batch)} step="0.01" value={lotAllocations[batch.id]||''} onChange={e=>setLotAllocations(prev=>({...prev,[batch.id]:e.target.value}))} className="mt-1 w-full rounded-xl border border-green-500/20 bg-black/40 px-3 py-3 text-white" placeholder={'Maks '+sourceRemaining(batch).toLocaleString('no-NO')}/></label>}</div>})}</div><p className="text-[10px] text-slate-600 mt-2">Mengden blir del av offentlig sporbarhet. Hele kildebatchen brukes aldri automatisk som lotmengde.</p></div>
+            {kind==='oil'&&<div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300"><p>Volum i ferdige flasker: {expectedLiters==null?'—':expectedLiters.toLocaleString('no-NO')+' L'}</p><p>Registrert brukt olje: {usedAmount.toLocaleString('no-NO')} L</p>{expectedLiters!=null&&<p className="mt-2 text-xs">{usedAmount<expectedLiters-1e-8?'For lite olje registrert.':usedAmount>expectedLiters+1e-8?'Differanse mellom brukt olje og nominelt flaskevolum: '+(usedAmount-expectedLiters).toLocaleString('no-NO',{maximumFractionDigits:3})+' L. Kontroller faktisk svinn/rest før lagring.':'Volum stemmer.'}</p>}</div>}
+            {kind==='table'&&<p className="mt-3 text-xs text-slate-400">Registrer faktisk olivenvekt. Glassvekt kan inkludere lake; Olivia antar derfor ikke at nominell nettovekt er avrent olivenvekt.</p>}
+            {error&&<p role="alert" className="mt-4 rounded-xl bg-red-500/10 p-3 text-sm text-red-200">{error}</p>}
+            <button onClick={saveProductLot} disabled={lotSaving||loading||!loaded||!selectedProduct} className="mt-6 w-full rounded-2xl bg-green-500 py-4 font-black text-black flex items-center justify-center gap-2 disabled:opacity-50">{lotSaving?<Loader2 className="animate-spin" size={18}/>:<Save size={18}/>} Opprett pakkelot</button>
             </> : <div className="mt-5 space-y-4">
               <div className="rounded-2xl border border-green-500/20 bg-green-500/10 p-4">
                 <p className="font-black text-green-200">Pakkelot er opprettet</p>

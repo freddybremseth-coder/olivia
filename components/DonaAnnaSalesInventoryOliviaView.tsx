@@ -41,17 +41,18 @@ const DonaAnnaSalesInventoryOliviaView: React.FC = () => {
   const [invoices,setInvoices]=useState<UnifiedInvoiceRow[]>([]);
   const [shipments,setShipments]=useState<UnifiedShipmentRow[]>([]);
   const [businessSettings,setBusinessSettings]=useState<CommerceBusinessSettings|null>(null);
-  const [loading,setLoading]=useState(false);
+  const [loading,setLoading]=useState(true);
+  const [loaded,setLoaded]=useState(false);
   const [error,setError]=useState('');
   const [countingId,setCountingId]=useState<string|null>(null);
   const [countValue,setCountValue]=useState('');
   const [savingCount,setSavingCount]=useState(false);
 
   const load=async()=>{
-    setLoading(true); setError('');
+    setLoading(true); setLoaded(false); setError('');
     try{
       const data=await fetchUnifiedInventory();
-      setProducts(data.products); setMovements(data.movements); setLots(data.lots); setOrders(data.orders); setInvoices(data.invoices); setShipments(data.shipments); setBusinessSettings(data.businessSettings);
+      setProducts(data.products); setMovements(data.movements); setLots(data.lots); setOrders(data.orders); setInvoices(data.invoices); setShipments(data.shipments); setBusinessSettings(data.businessSettings); setLoaded(true);
     }catch(err:any){ setError(err?.message || 'Kunne ikke hente lagerdata.'); }
     finally{ setLoading(false); }
   };
@@ -60,16 +61,17 @@ const DonaAnnaSalesInventoryOliviaView: React.FC = () => {
   const stats=useMemo(()=>{
     const onHand=products.reduce((a,p)=>a+p.stock_quantity,0);
     const reserved=products.reduce((a,p)=>a+p.reserved_quantity,0);
-    const available=products.reduce((a,p)=>a+Math.max(p.stock_quantity-p.reserved_quantity,0),0);
+    const available=products.filter(p=>p.inventory_verified&&p.active).reduce((a,p)=>a+Math.max(p.stock_quantity-p.reserved_quantity,0),0);
     const verified=products.filter(p=>p.inventory_verified).length;
-    const realOrders=orders.filter(o=>o.status.toLowerCase()!=='test');
-    const paid=realOrders.filter(o=>/paid|betalt/i.test(o.payment_status)).reduce((a,o)=>a+o.total_amount,0);
+    const realOrders=orders.filter(o=>!['test','draft','utkast','cancelled','canceled','kansellert','annullert'].includes(o.status.toLowerCase()));
+    const paid=realOrders.filter(o=>['paid','betalt'].includes(o.payment_status.trim().toLowerCase())).reduce((a,o)=>a+o.total_amount,0);
     return {onHand,reserved,available,verified,paid,realOrders:realOrders.length};
   },[products,orders]);
 
   const saveCount=async(product:UnifiedInventoryProduct)=>{
+    if(savingCount||loading||!loaded)return;
     const value=Number(countValue.replace(',','.'));
-    if(!Number.isFinite(value)||value<0){setError('Skriv inn faktisk antall enheter på lager.');return;}
+    if(!countValue.trim()||!Number.isSafeInteger(value)||value<0){setError('Skriv inn faktisk antall hele enheter på lager.');return;}
     setSavingCount(true);setError('');
     try{
       await verifyPhysicalInventory(product.id,value);
@@ -100,39 +102,40 @@ const DonaAnnaSalesInventoryOliviaView: React.FC = () => {
 
     <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
       {[
-        ['På lager',stats.onHand,<PackageCheck size={18}/>],
+        ['Registrert lager',stats.onHand,<PackageCheck size={18}/>],
         ['Reservert',stats.reserved,<ClipboardCheck size={18}/>],
-        ['Tilgjengelig',stats.available,<Truck size={18}/>],
+        ['Bekreftet tilgjengelig',stats.available,<Truck size={18}/>],
         ['Verifisert',`${stats.verified}/${products.length}`,<CheckCircle2 size={18}/>],
         ['Reelle ordre',stats.realOrders,<ShoppingBag size={18}/>],
         ['Betalt',eur(stats.paid),<WalletCards size={18}/>],
       ].map(([label,value,icon])=><div key={String(label)} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
         <div className="text-green-400 mb-2">{icon}</div><p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">{label}</p>
-        <p className="text-2xl font-black text-white mt-1">{value}</p>
+        <p className="text-2xl font-black text-white mt-1">{loaded&&!loading?value:'—'}</p>
       </div>)}
     </div>
 
+    {loaded&&!loading&&<>
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
       <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
         <h3 className="text-sm font-bold text-white mb-4">Produkter og fysisk lager</h3>
         <div className="space-y-3">
           {products.map(product=>{
-            const available=Math.max(product.stock_quantity-product.reserved_quantity,0);
+            const available=product.inventory_verified&&product.active?Math.max(product.stock_quantity-product.reserved_quantity,0):null;
             return <div key={product.id} className="rounded-2xl border border-white/10 bg-black/20 p-4">
               <div className="flex justify-between gap-4">
                 <div><p className="font-bold text-white">{product.name}</p><p className="text-xs text-slate-500 mt-1">{product.sku} · {product.size||'—'} · {product.category||'Produkt'}</p></div>
-                <div className="text-right"><p className="text-[10px] uppercase tracking-widest text-slate-500">Tilgjengelig</p><p className="text-2xl font-black text-white">{available}</p></div>
+                <div className="text-right"><p className="text-[10px] uppercase tracking-widest text-slate-500">Tilgjengelig</p><p className="text-2xl font-black text-white">{available??'—'}</p></div>
               </div>
               <div className="grid grid-cols-3 gap-2 mt-4">
-                <div className="rounded-xl bg-white/5 p-2"><p className="text-[9px] uppercase text-slate-500">På lager</p><p className="font-bold text-white">{product.stock_quantity}</p></div>
+                <div className="rounded-xl bg-white/5 p-2"><p className="text-[9px] uppercase text-slate-500">Registrert lager</p><p className="font-bold text-white">{product.stock_quantity}</p></div>
                 <div className="rounded-xl bg-white/5 p-2"><p className="text-[9px] uppercase text-slate-500">Reservert</p><p className="font-bold text-white">{product.reserved_quantity}</p></div>
                 <div className="rounded-xl bg-white/5 p-2"><p className="text-[9px] uppercase text-slate-500">Status</p><p className={`font-bold ${product.inventory_verified?'text-green-400':'text-amber-400'}`}>{product.inventory_verified?'Bekreftet':'Må telles'}</p></div>
               </div>
               {countingId===product.id?<div className="flex gap-2 mt-3">
-                <input autoFocus type="number" min="0" value={countValue} onChange={e=>setCountValue(e.target.value)} placeholder="Faktisk antall" className="min-w-0 flex-1 rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-white"/>
-                <button disabled={savingCount} onClick={()=>saveCount(product)} className="rounded-xl bg-green-500 px-4 py-2 text-black font-bold">{savingCount?'Lagrer…':'Bekreft'}</button>
-                <button onClick={()=>setCountingId(null)} className="rounded-xl border border-white/10 px-3 py-2 text-slate-300">Avbryt</button>
-              </div>:<button onClick={()=>{setCountingId(product.id);setCountValue(String(product.stock_quantity));}} className="mt-3 text-xs font-bold text-green-400 hover:text-green-300">Bekreft fysisk lager</button>}
+                <input autoFocus type="number" min="0" step="1" value={countValue} onChange={e=>setCountValue(e.target.value)} placeholder="Faktisk antall" className="min-w-0 flex-1 rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-white"/>
+                <button disabled={savingCount||!countValue.trim()||!Number.isSafeInteger(Number(countValue))||Number(countValue)<0} onClick={()=>saveCount(product)} className="rounded-xl bg-green-500 px-4 py-2 text-black font-bold">{savingCount?'Lagrer…':'Bekreft'}</button>
+                <button disabled={savingCount} onClick={()=>setCountingId(null)} className="rounded-xl border border-white/10 px-3 py-2 text-slate-300">Avbryt</button>
+              </div>:<button disabled={savingCount} onClick={()=>{setCountingId(product.id);setCountValue('');}} className="mt-3 text-xs font-bold text-green-400 hover:text-green-300">Tell fysisk lager</button>}
             </div>
           })}
         </div>
@@ -169,6 +172,7 @@ const DonaAnnaSalesInventoryOliviaView: React.FC = () => {
         })}</div>:<div className="rounded-2xl border border-blue-500/20 bg-blue-500/10 p-4 text-sm text-blue-100">Ingen ekte pakkelot er opprettet ennå. Det er korrekt: de historiske høsteradene og dagens produktlager skal ikke automatisk kobles sammen uten faktisk produksjons-/pakkedokumentasjon.</div>}
       </section>
     </div>
+    </>}
   </div>;
 };
 
