@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BadgeEuro,
   BellRing,
@@ -47,6 +47,9 @@ import {
   fetchAdminPortalRows,
   fetchCustomerPortalData,
   placeCustomerOrder,
+  getPendingB2BOrder,
+  retryPendingB2BOrder,
+  acknowledgePendingB2BOrder,
   saveCustomerProfile,
   sendCustomerMessage,
 } from '../services/customerPortal';
@@ -264,6 +267,8 @@ function CustomerPortal({ user }: { user: UserProfile }) {
   const [messageBody, setMessageBody] = useState('');
   const [statusMessage, setStatusMessage] = useState('Henter kundeportal...');
   const [portalReady,setPortalReady]=useState(false);
+  const [pendingOrder,setPendingOrder]=useState(false);
+  const orderLock=useRef(false);
   const [busy,setBusy]=useState(false);
 
   useEffect(() => {
@@ -276,8 +281,12 @@ function CustomerPortal({ user }: { user: UserProfile }) {
       setProducts(productRows);
       setSelectedProductId(productRows[0]?.id ?? '');
       setPortalData(data);
+      const pending=getPendingB2BOrder(data.customer);
+      const existing=pending&&data.orders.find(o=>o.id==='order-'+pending.requestId&&o.items.length>0);
+      if(existing)acknowledgePendingB2BOrder(data.customer,existing.id);
+      setPendingOrder(!!pending&&!existing);
       setPortalReady(true);
-      setStatusMessage('Kundeportalen er koblet til Olivia OS.');
+      setStatusMessage(existing?'Tidligere ordre er bekreftet i ordrehistorikken.':pending?'En tidligere bestilling er uavklart. Kontroller samme ordre før ny bestilling.':'Kundeportalen er koblet til Olivia OS.');
     }).catch(error => {
       if (cancelled) return;
       setPortalReady(false);
@@ -298,18 +307,21 @@ function CustomerPortal({ user }: { user: UserProfile }) {
     { id: 'profile', label: 'Min konto', icon: UserCog },
   ];
 
-  const submitOrder = async () => {
-    if (!selectedProduct||!portalReady||busy) return;
-    setBusy(true);
-    setStatusMessage('Sender ordre til Olivia OS...');
+  const submitOrder = async (retry=false) => {
+    if (!portalReady||busy||orderLock.current||(!retry&&!selectedProduct)) return;
+    orderLock.current=true;setBusy(true);
+    setStatusMessage(retry?'Kontrollerer tidligere bestilling...':'Sender ordre til Olivia OS...');
     try {
-      const order = await placeCustomerOrder(portalData.customer, selectedProduct, quantity, orderNote);
-      setPortalData(current => ({ ...current, orders: [order, ...current.orders] }));
-      setOrderNote('');
-      setStatusMessage('Ordren er sendt. Du ser den nå i portalen, og Olivia OS mottar den i ordrelisten.');
-    } catch (error) {
-      setStatusMessage(error instanceof Error ? error.message : 'Kunne ikke sende ordren akkurat nå.');
-    } finally {setBusy(false);}
+      const order=retry?await retryPendingB2BOrder(portalData.customer):await placeCustomerOrder(portalData.customer,selectedProduct!,quantity,orderNote);
+      setPortalData(current=>({...current,orders:[order,...current.orders.filter(o=>o.id!==order.id)]}));
+      setOrderNote('');setActiveTab('orders');
+      setStatusMessage('Ordren er bekreftet på serveren: '+order.orderNumber);
+    } catch(error) {
+      setStatusMessage(error instanceof Error?error.message:'Ordrestatus er uavklart.');
+    } finally {
+      try {setPendingOrder(!!getPendingB2BOrder(portalData.customer));}catch{setPortalReady(false);setStatusMessage('Bestillingsreferansen kan ikke leses. Kontakt Doña Anna før ny bestilling.');}
+      orderLock.current=false;setBusy(false);
+    }
   };
 
   const submitMessage = async () => {
@@ -360,6 +372,7 @@ function CustomerPortal({ user }: { user: UserProfile }) {
 
       <div className="rounded-2xl border border-amber-300/20 bg-amber-300/10 px-4 py-3 text-sm text-amber-100">
         {statusMessage}
+        {pendingOrder&&<button disabled={!portalReady||busy} onClick={()=>submitOrder(true)} className="mt-3 block rounded-xl bg-amber-300 px-4 py-3 font-bold text-black disabled:opacity-40">Kontroller / forsøk samme ordre</button>}
       </div>
 
       <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-2">
@@ -389,7 +402,8 @@ function CustomerPortal({ user }: { user: UserProfile }) {
           onProductChange={setSelectedProductId}
           onQuantityChange={setQuantity}
           onNoteChange={setOrderNote}
-          onSubmitOrder={submitOrder}
+          disabled={!portalReady||busy||pendingOrder}
+          onSubmitOrder={()=>submitOrder(false)}
         />
       )}
       {activeTab === 'orders' && <CustomerOrders orders={portalData.orders} />}
@@ -456,6 +470,7 @@ function CustomerProducts(props: {
   onProductChange: (id: string) => void;
   onQuantityChange: (quantity: number) => void;
   onNoteChange: (note: string) => void;
+  disabled: boolean;
   onSubmitOrder: () => void;
 }) {
   return (
@@ -506,7 +521,7 @@ function CustomerProducts(props: {
             <p className="mt-1">{props.selectedProduct?.priceB2b ? `B2B €${Number(props.selectedProduct.priceB2b).toFixed(2)}` : 'B2B-pris mangler'} · lager {props.selectedProduct?.stock}</p>
             {props.selectedProduct && (!(props.selectedProduct as any).vatConfigured || !(props.selectedProduct as any).priceBasis) && <p className="mt-2 text-xs text-amber-300">Bestilling er låst til Doña Anna har bekreftet IVA og om prisen er inkl./ekskl. IVA.</p>}
           </div>
-          <button disabled={!props.selectedProduct || props.quantity <= 0 || props.quantity > Number(props.selectedProduct.stock || 0) || !Number(props.selectedProduct.priceB2b || 0) || !(props.selectedProduct as any).vatConfigured || !(props.selectedProduct as any).priceBasis} onClick={props.onSubmitOrder} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber-300 px-4 text-sm font-bold text-black hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-40">
+          <button disabled={props.disabled || !props.selectedProduct || !Number.isSafeInteger(props.quantity) || props.quantity <= 0 || props.quantity > Number(props.selectedProduct.stock || 0) || !Number(props.selectedProduct.priceB2b || 0) || !(props.selectedProduct as any).vatConfigured || !(props.selectedProduct as any).priceBasis} onClick={props.onSubmitOrder} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber-300 px-4 text-sm font-bold text-black hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-40">
             <Send size={17} /> {!props.selectedProduct ? 'Velg produkt' : !props.selectedProduct.stock ? 'Ikke bekreftet lager' : !props.selectedProduct.priceB2b ? 'B2B-pris mangler' : (!(props.selectedProduct as any).vatConfigured || !(props.selectedProduct as any).priceBasis) ? 'IVA må bekreftes' : 'Send ordre'}
           </button>
         </div>

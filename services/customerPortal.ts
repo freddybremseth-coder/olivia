@@ -82,71 +82,66 @@ export async function saveCustomerProfile(user: UserProfile, customer: B2BCustom
   return rowToCustomer(data);
 }
 
-export async function placeCustomerOrder(customer: B2BCustomerProfile, product: CommerceProduct, quantity: number, notes: string): Promise<CommerceOrder> {
-  if (!Number.isSafeInteger(quantity) || quantity <= 0) throw new Error('Antall må være et positivt heltall.');
-  if (quantity > Number(product.stock || 0)) throw new Error('Ordren er større enn bekreftet tilgjengelig lager. Kontakt Doña Anna for tilgjengelighet eller tilbud.');
-
-  const vatConfigured = Boolean((product as any).vatConfigured);
-  const priceBasis = (product as any).priceBasis as 'gross' | 'net' | undefined;
-  const vatRate = Number((product as any).vatRate ?? 0);
-  if (!vatConfigured || !priceBasis) throw new Error('IVA/prisgrunnlag er ikke bekreftet for dette produktet. Ordren er blokkert til Doña Anna har satt korrekt avgiftsoppsett.');
-
-  const isB2b = customer.priceTier === 'b2b';
-  const basePrice = isB2b ? Number(product.priceB2b || 0) : Number(product.priceRetail || parsePrice(product.price));
-  if (!Number.isFinite(basePrice) || basePrice <= 0) throw new Error(isB2b ? 'B2B-pris er ikke satt for dette produktet.' : 'Pris er ikke satt for dette produktet.');
-
-  const factor = 1 + vatRate / 100;
-  const netUnit = priceBasis === 'gross' ? basePrice / factor : basePrice;
-  const grossUnit = priceBasis === 'gross' ? basePrice : basePrice * factor;
-  const subtotal = Math.round(netUnit * quantity * 100) / 100;
-  const totalAmount = Math.round(grossUnit * quantity * 100) / 100;
-  const taxAmount = Math.round((totalAmount - subtotal) * 100) / 100;
-  const order: CommerceOrder = {
-    id: `order-${Date.now()}`,
-    orderNumber: `DA-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`,
-    customerId: customer.id,
-    status: 'Mottatt',
-    paymentStatus: 'Avventer',
-    totalAmount,
-    currency: 'EUR',
-    shippingAddress: customer.shippingAddress,
-    billingAddress: customer.billingAddress,
-    notes,
-    orderedAt: new Date().toISOString(),
-    items: [{
-      id: `item-${Date.now()}`,
-      productId: product.id,
-      name: product.name,
-      sku: product.sku,
-      quantity,
-      unitPrice: Math.round(grossUnit * 100) / 100,
-      totalPrice: totalAmount,
-    }],
-  };
-  (order as any).customerName = customer.company || customer.contactName;
-  (order as any).subtotal = subtotal;
-  (order as any).taxAmount = taxAmount;
-  (order as any).vatRate = vatRate;
-  (order as any).priceBasis = priceBasis;
-  (order.items[0] as any).netUnitPrice = Math.round(netUnit * 10000) / 10000;
-  (order.items[0] as any).grossUnitPrice = Math.round(grossUnit * 10000) / 10000;
-  (order.items[0] as any).taxAmount = taxAmount;
-  (order.items[0] as any).vatRate = vatRate;
-  (order.items[0] as any).priceBasis = priceBasis;
-
-  if (!isSupabaseConfigured) throw new Error('Bestilling kan ikke registreres uten aktiv servertilkobling. Ingen ordre er lagret.');
-
+// Store only the outstanding request in this browser tab, scoped to the customer.
+// Never generate a new request ID while an earlier outcome is ambiguous.
+export type PendingB2BOrder={requestId:string;productId:string;quantity:number;notes:string;total:number};
+const pendingKey=(customer:B2BCustomerProfile)=>'olivia_pending_order_v1:'+customer.profileId+':'+customer.id;
+export function getPendingB2BOrder(customer:B2BCustomerProfile):PendingB2BOrder|null{
+  const raw=sessionStorage.getItem(pendingKey(customer));
+  if(!raw)return null;
+  const p=JSON.parse(raw) as PendingB2BOrder;
+  if(!p.requestId||!p.productId||!Number.isSafeInteger(p.quantity)||p.quantity<=0||!Number.isFinite(p.total)||p.total<=0||typeof p.notes!=='string')throw new Error('Bestillingsreferansen kan ikke leses. Kontakt Doña Anna før ny bestilling.');
+  return p;
+}
+export function acknowledgePendingB2BOrder(customer:B2BCustomerProfile,orderId:string){
+  const pending=getPendingB2BOrder(customer);
+  if(pending&&orderId==='order-'+pending.requestId)sessionStorage.removeItem(pendingKey(customer));
+}
+export async function retryPendingB2BOrder(customer:B2BCustomerProfile):Promise<CommerceOrder>{
+  if(!isSupabaseConfigured)throw new Error('Servertilkobling mangler. Bestillingsstatus er uavklart.');
+  const p=getPendingB2BOrder(customer);
+  if(!p)throw new Error('Ingen uavklart bestilling i denne nettleserfanen.');
+  // Check for a previously committed order before checking current stock/price.
+  const existing=await supabase.from('commerce_orders').select('*, commerce_order_items(*)').eq('id','order-'+p.requestId).eq('customer_id',customer.id).maybeSingle();
+  if(existing.error)throw new Error(existing.error.message);
+  if(existing.data){
+    if(!existing.data.commerce_order_items?.length)throw new Error('Ordren finnes, men varelinjen er uavklart. Kontakt Doña Anna.');
+    acknowledgePendingB2BOrder(customer,existing.data.id);return rowToOrder(existing.data);
+  }
   const {data,error}=await supabase.rpc('place_b2b_order_atomic',{
-    p_customer_id:customer.id,
-    p_product_id:product.id,
-    p_quantity:quantity,
-    p_notes:notes||'',
-    p_request_id:crypto.randomUUID(),
-    p_expected_total:totalAmount,
+    p_customer_id:customer.id,p_product_id:p.productId,p_quantity:p.quantity,p_notes:p.notes,
+    p_request_id:p.requestId,p_expected_total:p.total,
   });
-  if(error)throw new Error(error.message);
-  if(!data?.id||!Array.isArray(data.commerce_order_items)||!data.commerce_order_items.length)throw new Error('Ordrebekreftelsen er uavklart. Oppdater ordrehistorikken før du forsøker igjen.');
+  if(error){
+    // P0001 is an explicit business-rule rejection from PostgreSQL, not a network timeout.
+    // Read the original reference again before permitting a new attempt.
+    if(error.code==='P0001'){
+      const check=await supabase.from('commerce_orders').select('*, commerce_order_items(*)').eq('id','order-'+p.requestId).eq('customer_id',customer.id).maybeSingle();
+      if(!check.error&&check.data?.commerce_order_items?.length){acknowledgePendingB2BOrder(customer,check.data.id);return rowToOrder(check.data);}
+      if(!check.error&&!check.data){sessionStorage.removeItem(pendingKey(customer));throw new Error(error.message);}
+    }
+    throw new Error('Bestillingen er ikke bekreftet. Bruk «Kontroller / forsøk samme ordre» før ny bestilling. '+error.message);
+  }
+  if(!data?.id||!Array.isArray(data.commerce_order_items)||!data.commerce_order_items.length)throw new Error('Ordrebekreftelsen er uavklart. Kontroller samme ordre.');
+  acknowledgePendingB2BOrder(customer,data.id);
   return rowToOrder(data);
+}
+
+export async function placeCustomerOrder(customer:B2BCustomerProfile,product:CommerceProduct,quantity:number,notes:string):Promise<CommerceOrder>{
+  if(!isSupabaseConfigured)throw new Error('Bestilling kan ikke registreres uten aktiv servertilkobling.');
+  if(getPendingB2BOrder(customer))throw new Error('Det finnes en uavklart ordre. Kontroller den før ny bestilling.');
+  if(!Number.isSafeInteger(quantity)||quantity<=0)throw new Error('Antall må være et positivt heltall.');
+  if(quantity>Number(product.stock||0))throw new Error('Ordren er større enn bekreftet tilgjengelig lager.');
+  const vatConfigured=Boolean((product as any).vatConfigured),priceBasis=(product as any).priceBasis,vatRate=Number((product as any).vatRate);
+  if(!vatConfigured||!['gross','net'].includes(priceBasis)||!Number.isFinite(vatRate)||vatRate<0||vatRate>100)throw new Error('IVA/prisgrunnlag er ikke bekreftet.');
+  const basePrice=customer.priceTier==='b2b'?Number(product.priceB2b||0):Number(product.priceRetail||parsePrice(product.price));
+  if(!Number.isFinite(basePrice)||basePrice<=0)throw new Error('Pris er ikke satt for dette produktet.');
+  const total=Math.round((priceBasis==='gross'?basePrice:basePrice*(1+vatRate/100))*quantity*100)/100;
+  if(!Number.isFinite(total)||total<=0)throw new Error('Ugyldig ordresum.');
+  const pending:PendingB2BOrder={requestId:crypto.randomUUID(),productId:product.id,quantity,notes:(notes||'').slice(0,4000),total};
+  // If session storage cannot persist the reference, do not send an order.
+  sessionStorage.setItem(pendingKey(customer),JSON.stringify(pending));
+  return retryPendingB2BOrder(customer);
 }
 
 export async function sendCustomerMessage(customer: B2BCustomerProfile, profileId: string, subject: string, body: string): Promise<CommerceMessage> {
