@@ -100,7 +100,7 @@ const IrrigationAdvisorView: React.FC = () => {
 
       {!isLoading&&dataSource!=='supabase'&&<div className="rounded-[2rem] border border-amber-500/20 bg-amber-500/[0.06] p-5">
         <p className="text-sm font-black text-amber-100">Ingen simulerte sensorer brukes</p>
-        <p className="text-xs text-slate-400 mt-2">{dataSource==='empty'?'Det finnes ingen ekte sensormålinger ennå. Olivia viser derfor ikke en falsk vanningsstatus. Registrer manuell måling eller koble sensor først.':'Sensordata kunne ikke lastes. Ingen demo-data brukes som reserve.'}</p>
+        <p className="text-xs text-slate-400 mt-2">{dataSource==='empty'?'Det finnes ingen registrerte sensormålinger ennå. Olivia viser derfor ikke en falsk vanningsstatus. Registrer manuell måling eller koble sensor først.':'Sensordata kunne ikke lastes. Ingen demo-data brukes som reserve.'}</p>
       </div>}
 
       {!isLoading&&failures.length>0&&<p role="alert" className="rounded-xl bg-amber-500/10 p-4 text-sm text-amber-200">Uavklarte kilder: {failures.join(', ')}. Manglende data er ikke et nullresultat.</p>}
@@ -142,7 +142,7 @@ const IrrigationAdvisorView: React.FC = () => {
         <div className="glass rounded-[2rem] p-6 border border-white/10 bg-white/5">
           <ShieldCheck className="text-slate-300 mb-3" />
           <p className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">Vurderte områder</p>
-          <p className="text-3xl font-black text-white mt-2">{advice.length}</p>
+          <p className="text-3xl font-black text-white mt-2">{isLoading?'—':advice.filter(a=>a.zone_id!=='unmapped').length}</p>
           <p className="text-xs text-slate-500 mt-2">{needsIrrigation} prioritert feltkontroll · {needsInspection} inspeksjon · {salinityWatch} salt</p>
         </div>
       </div>
@@ -171,8 +171,8 @@ const IrrigationAdvisorView: React.FC = () => {
 
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mt-5">
               {[
-                ['Fukt 30 cm', item.values.soil_moisture_30cm !== undefined ? `${item.values.soil_moisture_30cm}%` : '—'],
-                ['Fukt 60 cm', item.values.soil_moisture_60cm !== undefined ? `${item.values.soil_moisture_60cm}%` : '—'],
+                ['Fukt ca. 30 cm', item.values.soil_moisture_30cm !== undefined ? `${item.values.soil_moisture_30cm}%` : '—'],
+                ['Fukt ca. 60 cm', item.values.soil_moisture_60cm !== undefined ? `${item.values.soil_moisture_60cm}%` : '—'],
                 ['Jord EC', item.values.soil_ec !== undefined ? `${item.values.soil_ec} dS/m` : '—'],
                 ['Vann EC', item.values.water_ec !== undefined ? `${item.values.water_ec} dS/m` : '—'],
                 ['Flow', item.values.flow !== undefined ? `${item.values.flow} L/min` : '—'],
