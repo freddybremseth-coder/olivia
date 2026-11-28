@@ -16,13 +16,13 @@ export type PublicTraceBatch = {
   kg_harvested?: number;
   kg_processed?: number;
   liters_oil?: number;
-  yield_percent?: number;
+  yield_percent?: number | null;
   acidity_percent?: number;
   peroxide_value?: number;
   polyphenols_mg_kg?: number;
   sensory_profile?: string;
   processing_location?: string;
-  lot_notes?: string;
+  lot_notes?: string | null;
   public_story?: string;
   hero_image_url?: string;
   gallery_urls?: string[];
