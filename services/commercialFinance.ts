@@ -12,7 +12,7 @@ export type CommercialMarginRow = {
   orderNumber: string;
   customerName: string;
   orderedAt?: string;
-  netRevenue: number;
+  netRevenue?: number;
   documentedCost?: number;
   grossMargin?: number;
   grossMarginPct?: number;
@@ -42,35 +42,27 @@ const excluded=(status?:string)=>['test','draft','utkast','cancelled','canceled'
 const customerName=(row:any)=>row.customer_name||row.commerce_customers?.company||row.commerce_customers?.contact_name||'Kunde';
 
 export async function fetchCommercialFinanceSnapshot(): Promise<CommercialFinanceSnapshot> {
-  const empty:CommercialFinanceSnapshot={
-    openReceivables:0,overdueReceivables:0,paidInvoices:0,unpaidInvoices:0,
-    aging:[
-      {id:'not_due',label:'Ikke forfalt',amount:0,invoices:0},
-      {id:'1_30',label:'1–30 dager',amount:0,invoices:0},
-      {id:'31_60',label:'31–60 dager',amount:0,invoices:0},
-      {id:'61_90',label:'61–90 dager',amount:0,invoices:0},
-      {id:'90_plus',label:'Over 90 dager',amount:0,invoices:0},
-    ],
-    margins:[],documentedNetRevenue:0,documentedCost:0,documentedGrossMargin:0,
-    ordersWithDocumentedCost:0,ordersMissingCost:0,
-  };
   if(!isSupabaseConfigured)throw new Error('Supabase er ikke konfigurert.');
 
-  const [invoicesRes,ordersRes,productsRes,lotCostRes]=await Promise.all([
+  const [invoicesRes,ordersRes,productsRes,lotCostRes,batchCurrencyRes,lotCurrencyRes]=await Promise.all([
     supabase.from('commerce_invoices')
       .select('id,invoice_number,order_id,customer_id,customer_name,status,payment_status,total_amount,currency,due_date,paid_date,created_at')
       .order('created_at',{ascending:false}),
     supabase.from('commerce_orders')
-      .select('id,order_number,customer_name,status,payment_status,subtotal,total_amount,currency,ordered_at,commerce_customers(company,contact_name),commerce_order_items(id,product_id,lot_id,name,quantity,total_price)')
+      .select('id,order_number,customer_name,status,payment_status,subtotal,discount_amount,total_amount,currency,ordered_at,commerce_customers(company,contact_name),commerce_order_items(id,product_id,lot_id,name,quantity,net_unit_price,total_price)')
       .order('ordered_at',{ascending:false}),
     supabase.from('commerce_products')
-      .select('id,name,cost,cost_configured,cost_source,cost_updated_at'),
+      .select('id,name'),
     supabase.from('product_lot_cost_summary')
-      .select('lot_id,lot_code,documented_unit_cost,cost_complete'),
+      .select('lot_id,lot_code,product_id,documented_unit_cost,cost_complete'),
+    supabase.from('batch_cost_allocations').select('id').or('currency.neq.EUR,currency.is.null').limit(1),
+    supabase.from('product_lot_costs').select('id').or('currency.neq.EUR,currency.is.null').limit(1),
   ]);
-  const error=invoicesRes.error||ordersRes.error||productsRes.error||lotCostRes.error;
+  const error=invoicesRes.error||ordersRes.error||productsRes.error||lotCostRes.error||batchCurrencyRes.error||lotCurrencyRes.error;
   if(error)throw error;
   if([...(invoicesRes.data||[]),...(ordersRes.data||[])].some((row:any)=>!excluded(row.status)&&row.currency!=='EUR'))throw new Error('Salg eller faktura i annen valuta krever dokumentert valutakonvertering.');
+
+  if((batchCurrencyRes.data||[]).length||(lotCurrencyRes.data||[]).length)throw new Error('Produksjonskostnad i annen eller ukjent valuta kan ikke brukes i EUR-margin.');
 
   const aging:Record<AgingBucket['id'],AgingBucket>={
     not_due:{id:'not_due',label:'Ikke forfalt',amount:0,invoices:0},
@@ -118,17 +110,23 @@ export async function fetchCommercialFinanceSnapshot(): Promise<CommercialFinanc
     for(const item of items){
       const product=products.get(item.product_id) as any;
       const lot=item.lot_id?lotCosts.get(item.lot_id) as any:undefined;
-      if(lot?.cost_complete&&lot.documented_unit_cost!=null&&Number(lot.documented_unit_cost)>0&&Number(item.quantity)>0){
+      if(lot?.product_id===item.product_id&&lot?.cost_complete&&lot.documented_unit_cost!=null&&Number(lot.documented_unit_cost)>0&&Number(item.quantity)>0){
         documentedCost+=num(lot.documented_unit_cost)*num(item.quantity);
         continue;
       }
       // A catalog cost is not proof of actual lot cost. Never replace an unconfirmed lot with a generic product price.
       missing.push(item.name||product?.name||item.product_id||'Produkt');
     }
-    const netRevenue=num((order as any).subtotal)||items.reduce((s:number,i:any)=>s+num(i.total_price),0);
-    const complete=missing.length===0;
-    const grossMargin=complete?netRevenue-documentedCost:undefined;
-    const grossMarginPct=complete&&netRevenue>0?Math.round(((grossMargin||0)/netRevenue)*1000)/10:undefined;
+    const subtotal=Number((order as any).subtotal);
+    const validLines=items.every((i:any)=>i.net_unit_price!=null&&Number.isFinite(Number(i.net_unit_price))&&Number(i.net_unit_price)>=0&&Number.isFinite(Number(i.quantity))&&Number(i.quantity)>0);
+    const expectedSubtotal=items.reduce((s:number,i:any)=>s+Math.round(Number(i.net_unit_price)*Number(i.quantity)*100)/100,0);
+    const tolerance=items.reduce((s:number,i:any)=>s+0.01+Number(i.quantity)*0.00005,0);
+    // Current order writer stores a net subtotal and gross line totals. Do not infer net revenue from gross totals or ambiguous discounts.
+    const netRevenue=validLines&&Number.isFinite(subtotal)&&subtotal>0&&Math.abs(subtotal-expectedSubtotal)<=tolerance&&Number((order as any).discount_amount??0)===0?subtotal:undefined;
+    if(netRevenue==null)missing.push('Netto ordregrunnlag / rabatt må avklares');
+    const complete=missing.length===0&&netRevenue!=null;
+    const grossMargin=complete&&netRevenue!=null?netRevenue-documentedCost:undefined;
+    const grossMarginPct=complete&&netRevenue!=null&&netRevenue>0?Math.round(((grossMargin||0)/netRevenue)*1000)/10:undefined;
     margins.push({
       orderId:(order as any).id,
       orderNumber:(order as any).order_number,
@@ -144,7 +142,7 @@ export async function fetchCommercialFinanceSnapshot(): Promise<CommercialFinanc
   }
 
   const documented=margins.filter(r=>r.costComplete);
-  const documentedNetRevenue=documented.reduce((s,r)=>s+r.netRevenue,0);
+  const documentedNetRevenue=documented.reduce((s,r)=>s+(r.netRevenue??0),0);
   const documentedCost=documented.reduce((s,r)=>s+(r.documentedCost||0),0);
   const documentedGrossMargin=documentedNetRevenue-documentedCost;
 
