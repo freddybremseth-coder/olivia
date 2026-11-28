@@ -74,16 +74,21 @@ const FarmOverview: React.FC<Props> = ({ language, weatherData, locationName, pa
   const [insights, setInsights] = useState<FarmInsight[]>([]);
   const [insightsLoading, setInsightsLoading] = useState(true);
 
+  const [farmState, setFarmState] = useState<'loading'|'ready'|'error'>('loading');
+  const [commerceState, setCommerceState] = useState<'loading'|'ready'|'error'>('loading');
+  const [reloadKey, setReloadKey] = useState(0);
+
   // ── Data load ────────────────────────────────────────────────────────────
   useEffect(() => {
     let cancelled = false;
+    setFarmState('loading');
     Promise.all([
-      fetchBatches(),
-      fetchRecipes(),
-      fetchTasks(),
-      fetchHarvests(),
-      fetchExpenses(),
-      fetchSubsidies(),
+      fetchBatches(true),
+      fetchRecipes(true),
+      fetchTasks(true),
+      fetchHarvests(true),
+      fetchExpenses(true),
+      fetchSubsidies(true),
     ]).then(([b, r, ta, h, ex, su]) => {
       if (cancelled) return;
       setBatches(b);
@@ -92,18 +97,20 @@ const FarmOverview: React.FC<Props> = ({ language, weatherData, locationName, pa
       setHarvests(h);
       setExpenses(ex);
       setSubsidies(su);
-    });
+      setFarmState('ready');
+    }).catch(error=>{console.warn('[dashboard] farm data failed',error); if(!cancelled) setFarmState('error');});
     return () => { cancelled = true; };
-  }, []);
+  }, [reloadKey]);
 
   useEffect(() => {
     let cancelled = false;
     const loadCommerceMetrics = () => {
-      fetchCommerceBusinessMetrics()
+      setCommerceState('loading');
+      fetchCommerceBusinessMetrics(true)
         .then(metrics => {
-          if (!cancelled) setCommerceMetrics(metrics);
+          if (!cancelled) { setCommerceMetrics(metrics); setCommerceState('ready'); }
         })
-        .catch(error => console.warn('[dashboard] commerce metrics failed', error));
+        .catch(error => { console.warn('[dashboard] commerce metrics failed', error); if(!cancelled) setCommerceState('error'); });
     };
     loadCommerceMetrics();
     window.addEventListener('storage', loadCommerceMetrics);
@@ -113,11 +120,11 @@ const FarmOverview: React.FC<Props> = ({ language, weatherData, locationName, pa
       window.removeEventListener('storage', loadCommerceMetrics);
       window.removeEventListener('focus', loadCommerceMetrics);
     };
-  }, []);
+  }, [reloadKey]);
 
   // Refresh tasks when other views (PruningAdvisor, TasksView) write
   useEffect(() => {
-    const onStorage = () => fetchTasks().then(setTasks);
+    const onStorage = () => setReloadKey(key=>key+1);
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
@@ -212,6 +219,7 @@ const FarmOverview: React.FC<Props> = ({ language, weatherData, locationName, pa
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-3xl font-black text-white">Gårdens nøkkeltall</h2>{onNavigate && <button onClick={()=>onNavigate('dashboard')} className="rounded-xl bg-green-500 px-4 py-3 text-sm font-bold text-black">Min arbeidsdag →</button>}</div>
       <FarmQuickActions onNavigate={onNavigate} />
+      {farmState !== 'ready' ? <div role="status" className="rounded-2xl border border-white/10 bg-white/5 p-5 text-sm text-slate-300">{farmState==='loading'?'Henter gårdens nøkkeltall…':'Kunne ikke hente alle gårdsdata. Manglende data vises ikke som null.'}{farmState==='error' && <button onClick={()=>setReloadKey(key=>key+1)} className="ml-3 rounded-xl bg-white/10 px-4 py-2 font-bold text-white">Prøv igjen</button>}</div> : <>
       {/* ── KPI row ─────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <KpiCard
@@ -274,7 +282,7 @@ const FarmOverview: React.FC<Props> = ({ language, weatherData, locationName, pa
             </button>
           )}
         </div>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {commerceState!=='ready' ? <p role="status" className="text-sm text-slate-400">{commerceState==='loading'?'Henter salgsdata…':'Salgsdata utilgjengelige. Tallene er ikke bekreftet.'}</p> : <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <KpiCard
             icon={ShoppingCart}
             label="Ordre venter"
@@ -308,7 +316,7 @@ const FarmOverview: React.FC<Props> = ({ language, weatherData, locationName, pa
             bg={commerceMetrics.unpaidAmount > 0 ? 'bg-red-400/10' : 'bg-green-400/10'}
             onClick={onNavigate ? () => onNavigate('commerce') : undefined}
           />
-        </div>
+        </div>}
       </div>
 
       {/* ── Resultat sesong (P&L) ─────────────────────────────────────── */}
@@ -546,6 +554,7 @@ const FarmOverview: React.FC<Props> = ({ language, weatherData, locationName, pa
           </div>
         </div>
       </div>
+      </>}
     </div>
   );
 };
