@@ -36,7 +36,9 @@ export type CommercialFinanceSnapshot = {
 };
 
 const num=(v:unknown)=>Number(v||0);
-const isPaid=(status?:string,paymentStatus?:string)=>/betalt|paid/i.test((status||'')+' '+(paymentStatus||''));
+const normalized=(value?:string)=>String(value||'').trim().toLowerCase();
+const isPaid=(status?:string,paymentStatus?:string)=>['paid','betalt'].includes(normalized(paymentStatus))||['paid','betalt'].includes(normalized(status));
+const excluded=(status?:string)=>['test','draft','utkast','cancelled','canceled','kansellert','annullert','void','voided','refunded','refundert'].includes(normalized(status));
 const customerName=(row:any)=>row.customer_name||row.commerce_customers?.company||row.commerce_customers?.contact_name||'Kunde';
 
 export async function fetchCommercialFinanceSnapshot(): Promise<CommercialFinanceSnapshot> {
@@ -52,14 +54,14 @@ export async function fetchCommercialFinanceSnapshot(): Promise<CommercialFinanc
     margins:[],documentedNetRevenue:0,documentedCost:0,documentedGrossMargin:0,
     ordersWithDocumentedCost:0,ordersMissingCost:0,
   };
-  if(!isSupabaseConfigured)return empty;
+  if(!isSupabaseConfigured)throw new Error('Supabase er ikke konfigurert.');
 
   const [invoicesRes,ordersRes,productsRes,lotCostRes]=await Promise.all([
     supabase.from('commerce_invoices')
-      .select('id,invoice_number,order_id,customer_id,customer_name,status,payment_status,total_amount,due_date,paid_date,created_at')
+      .select('id,invoice_number,order_id,customer_id,customer_name,status,payment_status,total_amount,currency,due_date,paid_date,created_at')
       .order('created_at',{ascending:false}),
     supabase.from('commerce_orders')
-      .select('id,order_number,customer_name,status,payment_status,subtotal,total_amount,ordered_at,commerce_customers(company,contact_name),commerce_order_items(id,product_id,lot_id,name,quantity,total_price)')
+      .select('id,order_number,customer_name,status,payment_status,subtotal,total_amount,currency,ordered_at,commerce_customers(company,contact_name),commerce_order_items(id,product_id,lot_id,name,quantity,total_price)')
       .order('ordered_at',{ascending:false}),
     supabase.from('commerce_products')
       .select('id,name,cost,cost_configured,cost_source,cost_updated_at'),
@@ -68,6 +70,7 @@ export async function fetchCommercialFinanceSnapshot(): Promise<CommercialFinanc
   ]);
   const error=invoicesRes.error||ordersRes.error||productsRes.error||lotCostRes.error;
   if(error)throw error;
+  if([...(invoicesRes.data||[]),...(ordersRes.data||[])].some((row:any)=>!excluded(row.status)&&row.currency!=='EUR'))throw new Error('Salg eller faktura i annen valuta krever dokumentert valutakonvertering.');
 
   const aging:Record<AgingBucket['id'],AgingBucket>={
     not_due:{id:'not_due',label:'Ikke forfalt',amount:0,invoices:0},
@@ -82,7 +85,7 @@ export async function fetchCommercialFinanceSnapshot(): Promise<CommercialFinanc
 
   for(const inv of invoicesRes.data||[]){
     const total=num((inv as any).total_amount);
-    if(total<=0)continue;
+    if(total<=0||excluded((inv as any).status))continue;
     if(isPaid((inv as any).status,(inv as any).payment_status)){paidInvoices+=1;continue;}
     unpaidInvoices+=1;
     openReceivables+=total;
@@ -107,7 +110,7 @@ export async function fetchCommercialFinanceSnapshot(): Promise<CommercialFinanc
   const lotCosts=new Map((lotCostRes.data||[]).map((l:any)=>[l.lot_id,l]));
   const margins:CommercialMarginRow[]=[];
   for(const order of ordersRes.data||[]){
-    if(String((order as any).status||'').toLowerCase()==='test'||num((order as any).total_amount)<=0)continue;
+    if(excluded((order as any).status)||num((order as any).total_amount)<=0)continue;
     const items=Array.isArray((order as any).commerce_order_items)?(order as any).commerce_order_items:[];
     if(!items.length)continue;
     const missing:string[]=[];
@@ -115,14 +118,11 @@ export async function fetchCommercialFinanceSnapshot(): Promise<CommercialFinanc
     for(const item of items){
       const product=products.get(item.product_id) as any;
       const lot=item.lot_id?lotCosts.get(item.lot_id) as any:undefined;
-      if(lot?.cost_complete&&lot.documented_unit_cost!=null){
+      if(lot?.cost_complete&&lot.documented_unit_cost!=null&&Number(lot.documented_unit_cost)>0&&Number(item.quantity)>0){
         documentedCost+=num(lot.documented_unit_cost)*num(item.quantity);
         continue;
       }
-      if(product?.cost_configured){
-        documentedCost+=num(product.cost)*num(item.quantity);
-        continue;
-      }
+      // A catalog cost is not proof of actual lot cost. Never replace an unconfirmed lot with a generic product price.
       missing.push(item.name||product?.name||item.product_id||'Produkt');
     }
     const netRevenue=num((order as any).subtotal)||items.reduce((s:number,i:any)=>s+num(i.total_price),0);
