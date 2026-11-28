@@ -827,6 +827,17 @@ export async function confirmFarmInputUsage(input:{
   return eventId;
 }
 
+export async function addManualYearWheelItem(input:{id:string;year:number;month:number;title:string;activityType:FarmEventType;parcelId?:string;notes?:string}):Promise<FarmYearWheelItem>{
+  if(!input.id||!Number.isInteger(input.year)||input.year<2000||input.year>2100||!Number.isInteger(input.month)||input.month<1||input.month>12||!input.title.trim())throw new Error('Velg år, måned og en tydelig aktivitet.');
+  if(!allowedEventTypes.includes(input.activityType))throw new Error('Ugyldig aktivitetstype.');
+  const {data,error}=await supabase.from('farm_year_wheel_items').insert({
+    id:input.id,title:input.title.trim(),activity_type:input.activityType,target_year:input.year,target_month:input.month,
+    parcel_id:input.parcelId||null,basis:'manual',status:'suggested',notes:input.notes?.trim()||null
+  }).select('*').single();
+  if(error)throw new Error(error.message);
+  return data as FarmYearWheelItem;
+}
+
 export async function fetchYearWheel(year:number):Promise<FarmYearWheelItem[]>{
   const {data,error}=await supabase.from('farm_year_wheel_items').select('*').eq('target_year',year).order('target_month').order('target_day');
   if(error)throw new Error(error.message);
@@ -908,8 +919,8 @@ export async function completeYearWheelItem(item:FarmYearWheelItem, input:{
       amount:null,
       currency:'EUR',
       tree_count_delta:null,
-      recurrence_candidate:true,
-      recurrence_reason:'Bekreftet utført aktivitet fra årshjulet.',
+      recurrence_candidate:item.basis!=='manual'&&eventType!=='planting'&&eventType!=='purchase',
+      recurrence_reason:item.basis!=='manual'&&eventType!=='planting'&&eventType!=='purchase'?'Bekreftet utført aktivitet fra årshjulet.':null,
       confidence:1,
       verified:true,
     });
