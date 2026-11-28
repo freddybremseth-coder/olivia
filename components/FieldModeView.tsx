@@ -115,6 +115,8 @@ const FieldModeView:React.FC<Props>=({parcels,onNavigate})=>{
   const[createZoneId,setCreateZoneId]=useState('');
   const[createVariety,setCreateVariety]=useState('');
   const[createTreeCount,setCreateTreeCount]=useState('');
+  const[createTreeAge,setCreateTreeAge]=useState('');
+  const[createProductionGoal,setCreateProductionGoal]=useState<NonNullable<TreeGroup['production_goal']>|''>('');
   const[createLandmarkType,setCreateLandmarkType]=useState<FarmGeoLandmarkType>('other');
   const[createReviewInterval,setCreateReviewInterval]=useState('');
   const[savingStructure,setSavingStructure]=useState(false);
@@ -214,6 +216,8 @@ const FieldModeView:React.FC<Props>=({parcels,onNavigate})=>{
     setCreateZoneId('');
     setCreateVariety('');
     setCreateTreeCount('');
+    setCreateTreeAge('');
+    setCreateProductionGoal('');
     setCreateLandmarkType(kind==='landmark'?'other':'other');
     setCreateReviewInterval('');
   };
@@ -232,6 +236,8 @@ const FieldModeView:React.FC<Props>=({parcels,onNavigate})=>{
   };
 
   const saveStructure=async()=>{
+    if(savingStructure)return;
+    if(createKind==='tree_group'&&[createTreeCount,createTreeAge].some(v=>v.trim()!==''&&(!Number.isSafeInteger(Number(v))||Number(v)<0))){setError('Antall og alder må være hele, ikke-negative tall. La ukjente verdier stå tomme.');return;}
     if(!createKind||!createName.trim()){
       setError('Gi området eller punktet et tydelig navn.');
       return;
@@ -288,7 +294,9 @@ const FieldModeView:React.FC<Props>=({parcels,onNavigate})=>{
           zone_id:createZoneId||undefined,
           name:createName.trim(),
           variety:createVariety.trim()||undefined,
-          tree_count:createTreeCount?Math.max(0,Number(createTreeCount)):undefined,
+          tree_count:createTreeCount.trim()?Number(createTreeCount):undefined,
+          age_years:createTreeAge.trim()?Number(createTreeAge):undefined,
+          production_goal:createProductionGoal||undefined,
           anchor_lat:geo.lat,
           anchor_lon:geo.lon,
           anchor_accuracy_m:geo.accuracyM,
@@ -501,8 +509,15 @@ const FieldModeView:React.FC<Props>=({parcels,onNavigate})=>{
             <input value={createVariety} onChange={e=>setCreateVariety(e.target.value)} placeholder="Gordal, Genovesa, Picual…" className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 text-sm text-white"/>
           </label>}
           {createKind==='tree_group'&&<label className="text-xs text-slate-400">Antall trær, valgfritt
-            <input type="number" min="0" value={createTreeCount} onChange={e=>setCreateTreeCount(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 text-sm text-white"/>
+            <input type="number" min="0" step="1" value={createTreeCount} onChange={e=>setCreateTreeCount(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 text-sm text-white"/>
           </label>}
+          {createKind==='tree_group'&&<label className="text-xs text-slate-400">Anslått alder (år), valgfritt
+            <input type="number" min="0" step="1" value={createTreeAge} onChange={e=>setCreateTreeAge(e.target.value)} placeholder="Ukjent hvis ikke dokumentert" className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 text-sm text-white"/>
+          </label>}
+          {createKind==='tree_group'&&<label className="text-xs text-slate-400">Produksjonsformål
+            <select value={createProductionGoal} onChange={e=>setCreateProductionGoal(e.target.value as NonNullable<TreeGroup['production_goal']>|'')} className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 text-sm text-white"><option value="">Ikke avklart</option><option value="oil">Olje</option><option value="table_olives">Bordoliven</option><option value="mixed">Begge</option></select>
+          </label>}
+          {createKind==='tree_group'&&<p className="text-xs text-slate-400">Registrer eksisterende, observerte trær. Planlagt planting føres i driftsjournalens årshjul. Tregruppeantall endrer ikke parsellens offisielle treantall.</p>}
         </div>
 
         <label className="mt-3 block text-xs text-slate-400">Beskrivelse / kjennetegn
