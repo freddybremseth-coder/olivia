@@ -1,3 +1,4 @@
+import { publicOilProcess } from './oilQualityEvidence';
 import { isSupabaseConfigured, supabase, supabasePublic } from './supabaseClient';
 
 export type PublicTraceBatch = {
@@ -15,13 +16,13 @@ export type PublicTraceBatch = {
   kg_harvested?: number;
   kg_processed?: number;
   liters_oil?: number;
-  yield_percent?: number;
+  yield_percent?: number | null;
   acidity_percent?: number;
   peroxide_value?: number;
   polyphenols_mg_kg?: number;
   sensory_profile?: string;
   processing_location?: string;
-  lot_notes?: string;
+  lot_notes?: string | null;
   public_story?: string;
   hero_image_url?: string;
   gallery_urls?: string[];
@@ -85,6 +86,10 @@ export type PublicTraceLotSource = {
   acidity_percent?: number;
   peroxide_value?: number;
   polyphenols_mg_kg?: number;
+  pressed_on?: string;
+  harvest_to_press_hours?: number;
+  processing_temperature_c?: number;
+  maturity_index?: number;
   parcel_name?: string;
   parcel_number?: string;
   municipality?: string;
@@ -165,9 +170,10 @@ export async function publishProductLotTrace(lotId: string): Promise<PublicTrace
 
   const { data: batches, error: batchError } = await supabase
     .from('batches')
-    .select('id,parcel_id,olive_type,recipe_name,harvest_date,weight,quality,quality_score,status,yield_type,oil_yield_liters,traceability_code,quality_metrics')
+    .select('id,parcel_id,olive_type,recipe_name,harvest_date,weight,quality,quality_score,status,yield_type,oil_yield_liters,traceability_code,quality_metrics,metadata')
     .in('id', batchIds);
   if (batchError) throw batchError;
+  if ((batches || []).length !== new Set(batchIds).size) throw new Error('Én eller flere kildebatcher mangler. Publisering er stoppet.');
   if ((batches || []).some((batch: any) => batch.status !== 'ACTIVE')) {
     throw new Error('Minst én kildebatch er arkivert. QR-sporbarhet kan bare publiseres fra aktive, dokumenterte batcher.');
   }
@@ -197,6 +203,7 @@ export async function publishProductLotTrace(lotId: string): Promise<PublicTrace
       liters_oil: Number(batch.oil_yield_liters || 0) || undefined,
       input_kg: allocation?.input_kg == null ? undefined : Number(allocation.input_kg),
       input_liters: allocation?.input_liters == null ? undefined : Number(allocation.input_liters),
+      ...(batch.yield_type==='Oil'?publicOilProcess(batch.metadata):{}),
       quality: batch.quality || undefined,
       quality_score: batch.quality_score == null ? undefined : Number(batch.quality_score),
       acidity_percent: metrics.acidity == null ? undefined : Number(metrics.acidity),

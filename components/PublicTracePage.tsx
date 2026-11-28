@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Award, CalendarDays, CheckCircle2, Factory, FlaskConical, Leaf, Loader2,
   MapPin, PackageCheck, QrCode, Scale, ShieldCheck, Sprout
 } from 'lucide-react';
 import {
   fetchPublicTraceBatch, fetchPublicTraceLot,
-  type PublicTraceBatch, type PublicTraceLot, type PublicTraceLotSource
+  type PublicTraceBatch, type PublicTraceLot
 } from '../services/publicTrace';
 
 interface PublicTracePageProps { slug?: string; }
@@ -16,11 +16,6 @@ function dateLabel(raw?: string) {
   if (!raw) return '—';
   const date = new Date(raw);
   return Number.isNaN(date.getTime()) ? raw : date.toLocaleDateString('nb-NO');
-}
-
-function avg(sources: PublicTraceLotSource[], key: 'acidity_percent'|'peroxide_value'|'polyphenols_mg_kg') {
-  const vals=sources.map(s=>s[key]).filter((v):v is number=>typeof v==='number');
-  return vals.length ? Math.round((vals.reduce((a,b)=>a+b,0)/vals.length)*100)/100 : undefined;
 }
 
 const PublicTracePage: React.FC<PublicTracePageProps> = ({ slug }) => {
@@ -48,9 +43,6 @@ const PublicTracePage: React.FC<PublicTracePageProps> = ({ slug }) => {
   const varieties=lot?.trace_summary?.varieties||[];
   const parcels=lot?.trace_summary?.parcels||[];
   const harvestDates=lot?.trace_summary?.harvest_dates||[];
-  const acidity=useMemo(()=>avg(sources,'acidity_percent'),[sources]);
-  const peroxide=useMemo(()=>avg(sources,'peroxide_value'),[sources]);
-  const phenols=useMemo(()=>avg(sources,'polyphenols_mg_kg'),[sources]);
 
   if(loading) return <div className="min-h-screen bg-[#070907] text-white flex items-center justify-center"><div className="text-center"><Loader2 className="animate-spin text-green-400 mx-auto" size={34}/><p className="text-sm text-slate-500 mt-3">Henter dokumentert sporbarhet…</p></div></div>;
 
@@ -90,7 +82,7 @@ const PublicTracePage: React.FC<PublicTracePageProps> = ({ slug }) => {
       </section>
 
       <section className="rounded-[2.5rem] border border-green-500/20 bg-green-500/[0.06] p-7 md:p-9">
-        <div className="flex items-start gap-4"><ShieldCheck className="text-green-400 shrink-0 mt-1"/><div><h3 className="text-2xl font-black">Dette kan spores</h3><p className="text-slate-300 mt-2 leading-relaxed">Denne siden er laget fra den faktiske pakkeloten. Produktet er koblet til registrerte kildebatcher i Olivia. Bare publiserte, dokumenterte data vises her.</p></div></div>
+        <div className="flex items-start gap-4"><ShieldCheck className="text-green-400 shrink-0 mt-1"/><div><h3 className="text-2xl font-black">Dette kan spores</h3><p className="text-slate-300 mt-2 leading-relaxed">Denne siden er laget fra den faktiske pakkeloten. Produktet er koblet til registrerte kildebatcher i Olivia. Her vises registrerte og publiserte data. Dette er ikke en uavhengig kvalitetssertifisering.</p></div></div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-6">
           <div className="rounded-2xl bg-black/20 border border-white/10 p-4"><p className="text-[10px] uppercase tracking-widest text-slate-500">Høstedato(er)</p><p className="font-bold mt-1">{harvestDates.length?harvestDates.map(dateLabel).join(' · '):'Ikke registrert'}</p></div>
           <div className="rounded-2xl bg-black/20 border border-white/10 p-4"><p className="text-[10px] uppercase tracking-widest text-slate-500">Sort(er)</p><p className="font-bold mt-1">{varieties.length?varieties.join(' · '):'Ikke registrert'}</p></div>
@@ -108,8 +100,9 @@ const PublicTracePage: React.FC<PublicTracePageProps> = ({ slug }) => {
               <div className="rounded-xl bg-black/20 p-3"><p className="text-[9px] uppercase text-slate-500">Sort</p><p className="font-bold mt-1">{source.variety||'—'}</p></div>
               <div className="rounded-xl bg-black/20 p-3"><p className="text-[9px] uppercase text-slate-500">Batch høstet</p><p className="font-bold mt-1">{value(source.kg_harvested,' kg')}</p></div>
               <div className="rounded-xl bg-black/20 p-3"><p className="text-[9px] uppercase text-slate-500">Brukt i denne loten</p><p className="font-bold mt-1">{source.input_liters!=null?value(source.input_liters,' L'):source.input_kg!=null?value(source.input_kg,' kg'):'Ikke registrert'}</p></div>
-              <div className="rounded-xl bg-black/20 p-3"><p className="text-[9px] uppercase text-slate-500">Kvalitet</p><p className="font-bold mt-1">{source.quality||'Ikke registrert'}</p></div>
+              <div className="rounded-xl bg-black/20 p-3"><p className="text-[9px] uppercase text-slate-500">Intern kvalitetsvurdering</p><p className="font-bold mt-1">{source.quality||'Ikke registrert'}</p></div>
             </div>
+            {source.yield_type==='Oil'&&(source.pressed_on||source.harvest_to_press_hours!=null||source.processing_temperature_c!=null||source.maturity_index!=null)&&<div className="mt-4 rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-slate-300"><p className="font-bold text-white mb-2">Registrerte prosessdata</p>{source.pressed_on&&<p>Pressedato: {dateLabel(source.pressed_on)}</p>}{source.harvest_to_press_hours!=null&&<p>Høsting til pressing: {source.harvest_to_press_hours} timer</p>}{source.processing_temperature_c!=null&&<p>Målt prosesstemperatur: {source.processing_temperature_c} °C</p>}{source.maturity_index!=null&&<p>Modningsindeks: {source.maturity_index}</p>}</div>}
           </article>)}
         </div>
       </section>
@@ -117,10 +110,8 @@ const PublicTracePage: React.FC<PublicTracePageProps> = ({ slug }) => {
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div className="rounded-[2rem] border border-white/10 bg-white/[0.04] p-6">
           <div className="flex items-center gap-3"><FlaskConical className="text-purple-400"/><h3 className="text-xl font-black">Kvalitetsdata</h3></div>
-          <div className="grid grid-cols-3 gap-3 mt-5">
-            {[['Syre',value(acidity,'%')],['Peroksid',value(peroxide)],['Polyfenoler',value(phenols,' mg/kg')]].map(([label,val])=><div key={String(label)} className="rounded-xl bg-black/20 p-3"><p className="text-[9px] uppercase text-slate-500">{label}</p><p className="font-black mt-1">{val}</p></div>)}
-          </div>
-          <p className="text-xs text-slate-600 mt-4">Verdier vises bare når de er registrert på kildebatchene. Ved flere batcher vises gjennomsnittet.</p>
+          <div className="mt-5 space-y-3">{sources.map(source=><div key={source.batch_id} className="rounded-xl border border-white/10 bg-black/20 p-3"><p className="text-sm font-bold text-white">{source.batch_code}</p><div className="grid grid-cols-3 gap-2 mt-2">{[['Syre',value(source.acidity_percent,'%')],['Peroksid',value(source.peroxide_value)],['Polyfenoler',value(source.polyphenols_mg_kg,' mg/kg')]].map(([label,val])=><div key={String(label)}><p className="text-[10px] text-slate-400">{label}</p><p className="font-bold text-sm">{val}</p></div>)}</div></div>)}</div>
+          <p className="text-xs text-slate-400 mt-4">Registrerte verdier per kildebatch, ikke en analyse av den ferdige pakkeloten eller blandingen. Manglende verdier vises med tankestrek.</p>
         </div>
         <div className="rounded-[2rem] border border-white/10 bg-white/[0.04] p-6">
           <div className="flex items-center gap-3"><Scale className="text-yellow-400"/><h3 className="text-xl font-black">Råvare brukt i loten</h3></div>
@@ -130,7 +121,7 @@ const PublicTracePage: React.FC<PublicTracePageProps> = ({ slug }) => {
       </section>
 
       <section className="rounded-[2.5rem] border border-white/10 bg-white/[0.03] p-7">
-        <div className="flex items-start gap-4"><Award className="text-yellow-400 shrink-0"/><div><h3 className="text-xl font-black">Doña Anna i Biar</h3><p className="text-slate-400 mt-2 leading-relaxed">Vi bygger sporbarhet fra gårdsdrift og høsting til ferdig produkt. Sertifiseringer og analyseverdier vises først når dokumentasjonen for den aktuelle batchen er registrert og publisert.</p></div></div>
+        <div className="flex items-start gap-4"><Award className="text-yellow-400 shrink-0"/><div><h3 className="text-xl font-black">Doña Anna i Biar</h3><p className="text-slate-400 mt-2 leading-relaxed">Vi bygger sporbarhet fra gårdsdrift og høsting til ferdig produkt. Registrerte analyseverdier gjelder de oppgitte kildebatchene. Kvalitetsklasse og sertifisering av ferdig produkt krever egen dokumentasjon.</p></div></div>
       </section>
 
       <footer className="text-center text-xs text-slate-600 pb-8">Doña Anna · Biar, Alicante · Lot {lot.lot_code} · publisert {dateLabel(lot.published_at)}</footer>

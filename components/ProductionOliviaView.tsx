@@ -5,6 +5,7 @@ import { deleteBatch, deleteRecipe, fetchBatches, fetchRecipes, upsertBatch, ups
 import { fetchOliviaHarvests, HarvestRecord, SalesChannel } from '../services/oliviaSchemaData';
 import TableOliveBatchPlanner from './TableOliveBatchPlanner';
 import HarvestIntakeFlow from './HarvestIntakeFlow';
+import { readOilQualityEvidence, oilLitersPer100Kg } from '../services/oilQualityEvidence';
 import BatchProductionWorkflow from './BatchProductionWorkflow';
 import { currentHarvestSeason, harvestSeasonCode, harvestSeasonForDate } from '../services/harvestSeason';
 
@@ -42,7 +43,7 @@ const ProductionOliviaView: React.FC<Props> = ({ parcels, initialHarvestPlanId, 
   const [showRecipeForm, setShowRecipeForm] = useState(false);
   const [newBatch, setNewBatch] = useState<Partial<Batch>>({
     yieldType: 'Oil',
-    quality: 'Premium',
+    quality: 'Standard',
     status: 'ACTIVE',
     weight: 0,
     harvestDate: new Date().toISOString().slice(0, 10),
@@ -123,7 +124,7 @@ const ProductionOliviaView: React.FC<Props> = ({ parcels, initialHarvestPlanId, 
       oliveType: newBatch.oliveType,
       harvestDate: newBatch.harvestDate,
       weight: Number(newBatch.weight),
-      quality: newBatch.quality || 'Premium',
+      quality: newBatch.quality || 'Standard',
       status: 'ACTIVE',
       yieldType: newBatch.yieldType || 'Oil',
       oilYieldLiters: Number(newBatch.oilYieldLiters || 0) || undefined,
@@ -137,7 +138,7 @@ const ProductionOliviaView: React.FC<Props> = ({ parcels, initialHarvestPlanId, 
       await upsertBatch(batch);
       setBatches(prev => [batch, ...prev]);
       setShowBatchForm(false);
-      setNewBatch({ yieldType: 'Oil', quality: 'Premium', status: 'ACTIVE', weight: 0, harvestDate: new Date().toISOString().slice(0, 10) });
+      setNewBatch({ yieldType: 'Oil', quality: 'Standard', status: 'ACTIVE', weight: 0, harvestDate: new Date().toISOString().slice(0, 10) });
     } catch (err: any) {
       setError(err?.message || 'Lagring av batch feilet. Sjekk om olivia.batches finnes og har riktig RLS.');
     }
@@ -263,7 +264,7 @@ const ProductionOliviaView: React.FC<Props> = ({ parcels, initialHarvestPlanId, 
       )}
 
       {activeTab === 'quality' && (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">{batches.map(b => <div key={b.id} className="glass rounded-[2rem] p-5 border border-white/10"><h3 className="text-white font-bold flex items-center gap-2"><Archive size={18} /> {b.traceabilityCode || b.id}</h3><div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4"><div><p className="text-xs text-slate-500">Syre</p><p className="text-white font-bold">{b.qualityMetrics?.acidity ?? '—'}</p></div><div><p className="text-xs text-slate-500">Peroksid</p><p className="text-white font-bold">{b.qualityMetrics?.peroxide ?? '—'}</p></div><div><p className="text-xs text-slate-500">Fenoler</p><p className="text-white font-bold">{b.qualityMetrics?.phenols ?? '—'}</p></div><div><p className="text-xs text-slate-500">Score</p><p className="text-white font-bold">{b.qualityScore ?? '—'}</p></div></div>{b.qualityMetrics ? <p className="text-xs text-green-400 mt-4 flex gap-2"><CheckCircle2 size={14} /> Kvalitetsdata finnes</p> : <p className="text-xs text-slate-500 mt-4">Mangler kvalitetsdata/labverdier.</p>}</div>)}</div>
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">{seasonBatches.map(b => <div key={b.id} className="glass rounded-[2rem] p-5 border border-white/10"><h3 className="text-white font-bold flex items-center gap-2"><Archive size={18} /> {b.traceabilityCode || b.id}</h3><div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4"><div><p className="text-xs text-slate-500">Syre</p><p className="text-white font-bold">{b.qualityMetrics?.acidity ?? '—'}</p></div><div><p className="text-xs text-slate-500">Peroksid</p><p className="text-white font-bold">{b.qualityMetrics?.peroxide ?? '—'}</p></div><div><p className="text-xs text-slate-500">Fenoler</p><p className="text-white font-bold">{b.qualityMetrics?.phenols ?? '—'}</p></div><div><p className="text-xs text-slate-500">Score</p><p className="text-white font-bold">{b.qualityScore ?? '—'}</p></div></div>{b.qualityMetrics ? <p className="text-xs text-green-400 mt-4 flex gap-2"><CheckCircle2 size={14} /> Kvalitetsdata finnes</p> : <p className="text-xs text-slate-500 mt-4">Mangler kvalitetsdata/labverdier.</p>}{b.yieldType==='Oil'&&<div className="mt-4 space-y-1 text-xs text-slate-400"><p>Volumutbytte: {oilLitersPer100Kg(b)??'—'} L/100 kg</p><p>Pressedato: {readOilQualityEvidence(b.metadata).pressed_on||'—'}</p><p>Timer til pressing: {readOilQualityEvidence(b.metadata).harvest_to_press_hours??'—'}</p><p>Rapportreferanse: {readOilQualityEvidence(b.metadata).lab_report_reference||'Ikke registrert'}</p></div>}{b.status==='ACTIVE'&&<button onClick={()=>setActiveTab('batches')} className="mt-3 rounded-xl bg-white/10 px-4 py-2 text-sm text-white">Åpne produksjonsbatcher</button>}</div>)}</div>
       )}
     </div>
   );

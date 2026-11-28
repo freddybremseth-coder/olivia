@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ExternalLink, Factory, FlaskConical, Link2, Loader2, PackageCheck, Plus, QrCode, RefreshCcw, Save, Scale, ShieldCheck, UploadCloud, X } from 'lucide-react';
 import type { Batch } from '../types';
+import { oilLitersPer100Kg } from '../services/oilQualityEvidence';
 import { fetchBatches, upsertBatch } from '../services/db';
 import { publishProductLotTrace, publishTraceBatch } from '../services/publicTrace';
 import { createProductLot, fetchUnifiedInventory, type UnifiedInventoryProduct, type UnifiedProductLot, type UnifiedProductLotSource } from '../services/commerceInventory';
 import CostSuggestionReview from './CostSuggestionReview';
 import { currentHarvestSeason, harvestSeasonCode } from '../services/harvestSeason';
 
-type TraceStatus = 'planned' | 'harvested' | 'processing' | 'quality_checked' | 'packed' | 'ready_for_sale';
+type TraceStatus = 'planned' | 'harvested' | 'processing' | 'quality_checked' | 'packed' | 'ready_for_sale' | 'ready_to_pack' | 'archived';
 type TraceType = 'evoo' | 'table_olives' | 'raw_olives';
 
 type TraceBatch = {
@@ -52,15 +53,16 @@ function traceType(batch: Batch): TraceType {
 }
 
 function traceStatus(batch: Batch): TraceStatus {
-  if (batch.status === 'ARCHIVED') return 'ready_for_sale';
-  if (batch.qualityMetrics || batch.qualityScore) return 'quality_checked';
+  if (batch.status === 'ARCHIVED') return 'archived';
+  if (batch.currentStage === 'SALG' || batch.currentStage === 'PAKKING') return 'ready_to_pack';
+  if (batch.qualityMetrics && Object.values(batch.qualityMetrics).some(v=>typeof v==='number'&&Number.isFinite(v))) return 'quality_checked';
   if (batch.currentStage === 'PAKKING') return 'packed';
   if (batch.currentStage) return 'processing';
   return 'harvested';
 }
 
 function typeLabel(type: TraceType): string {
-  if (type === 'evoo') return 'EVOO';
+  if (type === 'evoo') return 'Olje';
   if (type === 'table_olives') return 'Bordoliven';
   return 'Rå oliven';
 }
@@ -70,9 +72,11 @@ function statusLabel(status: TraceStatus): string {
     planned: 'Planlagt',
     harvested: 'Høstet',
     processing: 'Prosessering',
-    quality_checked: 'Kvalitetstestet',
+    quality_checked: 'Kvalitetsdata registrert',
     packed: 'Pakket',
     ready_for_sale: 'Klar for salg',
+    ready_to_pack: 'Pakking / salg – batchsteg',
+    archived: 'Arkivert',
   };
   return labels[status];
 }
@@ -88,7 +92,7 @@ function batchToTrace(batch: Batch): TraceBatch {
   const batchCode = batch.traceabilityCode || `DA-BIAR-${(batch.harvestDate || '').slice(0, 4) || new Date().getFullYear()}-${batch.id}`;
   const liters = batch.oilYieldLiters || undefined;
   const processedKg = batch.weight || undefined;
-  const yieldPercent = liters && processedKg ? Math.round((liters / processedKg) * 1000) / 10 : undefined;
+  const yieldPercent = oilLitersPer100Kg(batch);
   return {
     id: batch.id,
     batch_code: batchCode,
@@ -149,7 +153,7 @@ const TraceabilityBatchesOliviaView: React.FC<{
     setLoading(true);
     setError(null);
     try {
-      const [rows, inventory] = await Promise.all([fetchBatches(), fetchUnifiedInventory()]);
+      const [rows, inventory] = await Promise.all([fetchBatches(true), fetchUnifiedInventory()]);
       setBatches(rows.map(batchToTrace));
       setProducts(inventory.products);
       setProductLots(inventory.lots);
@@ -288,8 +292,8 @@ const TraceabilityBatchesOliviaView: React.FC<{
   const stats = useMemo(() => {
     const kg = batches.reduce((acc, b) => acc + (b.kg_harvested || 0), 0);
     const liters = batches.reduce((acc, b) => acc + (b.liters_oil || 0), 0);
-    const ready = batches.filter(b => b.status === 'ready_for_sale' || b.status === 'packed').length;
-    const lab = batches.filter(b => b.acidity_percent || b.polyphenols_mg_kg || b.peroxide_value).length;
+    const ready = batches.filter(b => b.status === 'ready_to_pack').length;
+    const lab = batches.filter(b => b.acidity_percent!=null || b.polyphenols_mg_kg!=null || b.peroxide_value!=null).length;
     const published = batches.filter(b => b.published_to_public_trace).length;
     return { kg, liters, ready, lab, published };
   }, [batches]);
@@ -303,7 +307,7 @@ const TraceabilityBatchesOliviaView: React.FC<{
         qr_slug: batch.qr_slug,
         type: batch.type,
         status: 'published',
-        product_status: batch.status,
+        product_status: statusLabel(batch.status),
         harvest_date: batch.harvest_date,
         parcel_id: batch.parcel_id,
         zone_id: batch.zone_id,
@@ -312,13 +316,13 @@ const TraceabilityBatchesOliviaView: React.FC<{
         kg_harvested: batch.kg_harvested,
         kg_processed: batch.kg_processed,
         liters_oil: batch.liters_oil,
-        yield_percent: batch.yield_percent,
+        yield_percent: null, // legacy mass-percent field: volume ratio is not a percentage
         acidity_percent: batch.acidity_percent,
         peroxide_value: batch.peroxide_value,
         polyphenols_mg_kg: batch.polyphenols_mg_kg,
         sensory_profile: batch.sensory_profile,
         processing_location: batch.processing_location,
-        lot_notes: batch.lot_notes,
+        lot_notes: null, // internal logs must never be copied to the public snapshot
         public_story: publicStoryForBatch(batch),
         organic_note: 'Økologisk status og dokumentasjon bør bekreftes per batch før kommersiell bruk.',
         published_at: new Date().toISOString(),
@@ -421,7 +425,7 @@ const TraceabilityBatchesOliviaView: React.FC<{
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-5">
               <div className="p-3 bg-white/5 rounded-xl border border-white/5"><p className="text-[9px] text-slate-500 uppercase font-bold tracking-widest">Prosessert</p><p className="text-sm text-white font-bold mt-1">{batch.kg_processed || '—'} kg</p></div>
               <div className="p-3 bg-white/5 rounded-xl border border-white/5"><p className="text-[9px] text-slate-500 uppercase font-bold tracking-widest">Olje</p><p className="text-sm text-white font-bold mt-1">{batch.liters_oil || '—'} L</p></div>
-              <div className="p-3 bg-white/5 rounded-xl border border-white/5"><p className="text-[9px] text-slate-500 uppercase font-bold tracking-widest">Utbytte</p><p className="text-sm text-white font-bold mt-1">{batch.yield_percent || '—'}%</p></div>
+              <div className="p-3 bg-white/5 rounded-xl border border-white/5"><p className="text-[9px] text-slate-500 uppercase font-bold tracking-widest">Utbytte</p><p className="text-sm text-white font-bold mt-1">{batch.yield_percent==null?'—':`${batch.yield_percent} L/100 kg`}</p></div>
               <div className="p-3 bg-white/5 rounded-xl border border-white/5"><p className="text-[9px] text-slate-500 uppercase font-bold tracking-widest">Polyfenol</p><p className="text-sm text-white font-bold mt-1">{batch.polyphenols_mg_kg || '—'}</p></div>
             </div>
 
@@ -489,7 +493,7 @@ const TraceabilityBatchesOliviaView: React.FC<{
           <ShieldCheck size={18} className="text-green-400 mt-0.5" />
           <div>
             <p className="text-sm text-white font-bold">Hva bør inn i en batch?</p>
-            <p className="text-xs text-slate-500 mt-2 leading-relaxed">Minimum: batchkode, sort, sone, høstedato, kg, formål, prosessering og notat. For premium EVOO: syregrad, peroksid, polyfenoler, sensorisk profil, dato fra høsting til pressing og eventuell økologisk dokumentasjon.</p>
+            <p className="text-xs text-slate-500 mt-2 leading-relaxed">Minimum: batchkode, sort, sone, høstedato, kg, formål og prosessering. Interne notater er ikke offentlige. For dokumentasjon av premiumolje: syregrad, peroksid, polyfenoler, sensorisk profil, dato fra høsting til pressing og eventuell økologisk dokumentasjon.</p>
           </div>
         </div>
       </div>
