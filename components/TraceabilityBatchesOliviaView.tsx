@@ -8,7 +8,7 @@ import { createProductLot, fetchUnifiedInventory, type UnifiedInventoryProduct, 
 import CostSuggestionReview from './CostSuggestionReview';
 import { currentHarvestSeason, harvestSeasonCode } from '../services/harvestSeason';
 
-type TraceStatus = 'planned' | 'harvested' | 'processing' | 'quality_checked' | 'packed' | 'ready_for_sale';
+type TraceStatus = 'planned' | 'harvested' | 'processing' | 'quality_checked' | 'packed' | 'ready_for_sale' | 'ready_to_pack' | 'archived';
 type TraceType = 'evoo' | 'table_olives' | 'raw_olives';
 
 type TraceBatch = {
@@ -53,8 +53,8 @@ function traceType(batch: Batch): TraceType {
 }
 
 function traceStatus(batch: Batch): TraceStatus {
-  if (batch.status === 'ARCHIVED') return 'harvested';
-  if (batch.currentStage === 'SALG' || batch.currentStage === 'PAKKING') return 'processing';
+  if (batch.status === 'ARCHIVED') return 'archived';
+  if (batch.currentStage === 'SALG' || batch.currentStage === 'PAKKING') return 'ready_to_pack';
   if (batch.qualityMetrics && Object.values(batch.qualityMetrics).some(v=>typeof v==='number'&&Number.isFinite(v))) return 'quality_checked';
   if (batch.currentStage === 'PAKKING') return 'packed';
   if (batch.currentStage) return 'processing';
@@ -75,6 +75,8 @@ function statusLabel(status: TraceStatus): string {
     quality_checked: 'Kvalitetsdata registrert',
     packed: 'Pakket',
     ready_for_sale: 'Klar for salg',
+    ready_to_pack: 'Pakking / salg – batchsteg',
+    archived: 'Arkivert',
   };
   return labels[status];
 }
@@ -290,7 +292,7 @@ const TraceabilityBatchesOliviaView: React.FC<{
   const stats = useMemo(() => {
     const kg = batches.reduce((acc, b) => acc + (b.kg_harvested || 0), 0);
     const liters = batches.reduce((acc, b) => acc + (b.liters_oil || 0), 0);
-    const ready = batches.filter(b => b.status === 'ready_for_sale' || b.status === 'packed').length;
+    const ready = batches.filter(b => b.status === 'ready_to_pack').length;
     const lab = batches.filter(b => b.acidity_percent!=null || b.polyphenols_mg_kg!=null || b.peroxide_value!=null).length;
     const published = batches.filter(b => b.published_to_public_trace).length;
     return { kg, liters, ready, lab, published };
@@ -305,7 +307,7 @@ const TraceabilityBatchesOliviaView: React.FC<{
         qr_slug: batch.qr_slug,
         type: batch.type,
         status: 'published',
-        product_status: batch.status,
+        product_status: statusLabel(batch.status),
         harvest_date: batch.harvest_date,
         parcel_id: batch.parcel_id,
         zone_id: batch.zone_id,
@@ -314,13 +316,13 @@ const TraceabilityBatchesOliviaView: React.FC<{
         kg_harvested: batch.kg_harvested,
         kg_processed: batch.kg_processed,
         liters_oil: batch.liters_oil,
-        yield_percent: null as unknown as undefined, // legacy mass-percent field: volume ratio is not a percentage
+        yield_percent: null, // legacy mass-percent field: volume ratio is not a percentage
         acidity_percent: batch.acidity_percent,
         peroxide_value: batch.peroxide_value,
         polyphenols_mg_kg: batch.polyphenols_mg_kg,
         sensory_profile: batch.sensory_profile,
         processing_location: batch.processing_location,
-        lot_notes: null as unknown as undefined, // internal logs must never be copied to the public snapshot
+        lot_notes: null, // internal logs must never be copied to the public snapshot
         public_story: publicStoryForBatch(batch),
         organic_note: 'Økologisk status og dokumentasjon bør bekreftes per batch før kommersiell bruk.',
         published_at: new Date().toISOString(),
@@ -491,7 +493,7 @@ const TraceabilityBatchesOliviaView: React.FC<{
           <ShieldCheck size={18} className="text-green-400 mt-0.5" />
           <div>
             <p className="text-sm text-white font-bold">Hva bør inn i en batch?</p>
-            <p className="text-xs text-slate-500 mt-2 leading-relaxed">Minimum: batchkode, sort, sone, høstedato, kg, formål, prosessering og notat. For premium EVOO: syregrad, peroksid, polyfenoler, sensorisk profil, dato fra høsting til pressing og eventuell økologisk dokumentasjon.</p>
+            <p className="text-xs text-slate-500 mt-2 leading-relaxed">Minimum: batchkode, sort, sone, høstedato, kg, formål og prosessering. Interne notater er ikke offentlige. For dokumentasjon av premiumolje: syregrad, peroksid, polyfenoler, sensorisk profil, dato fra høsting til pressing og eventuell økologisk dokumentasjon.</p>
           </div>
         </div>
       </div>
