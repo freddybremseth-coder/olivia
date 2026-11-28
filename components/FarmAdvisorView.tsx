@@ -50,51 +50,52 @@ function priorityLabel(priority: AdvisorPriority): string {
 }
 
 function fmtDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
+  const part = (type: string) => parts.find(p => p.type === type)?.value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-function sum(values: Array<number | null | undefined>): number {
-  return values.reduce((acc, value) => acc + (Number(value) || 0), 0);
+function sum(values: number[]): number {
+  return values.reduce((acc, value) => acc + value, 0);
 }
 
 async function fetchClimateInput(): Promise<ClimateWaterInput> {
-  try {
-    const today = new Date();
-    const yesterday = new Date(today);
-    yesterday.setDate(today.getDate() - 1);
-    const start = new Date(today);
-    start.setDate(today.getDate() - 30);
-    const archiveUrl = `https://archive-api.open-meteo.com/v1/archive?latitude=${BIAR.lat}&longitude=${BIAR.lon}&elevation=${BIAR.elevation}&start_date=${fmtDate(start)}&end_date=${fmtDate(yesterday)}&daily=precipitation_sum,et0_fao_evapotranspiration,vapor_pressure_deficit_max,temperature_2m_max&timezone=auto&cell_selection=land`;
-    const archive = await fetch(archiveUrl).then(res => { if (!res.ok) throw new Error('Klimakilden svarte ikke.'); return res.json(); });
-    const daily = archive?.daily;
-    const complete = (values: unknown, length: number) => Array.isArray(values) && values.length === length && values.every(v => typeof v === 'number' && Number.isFinite(v));
-    const recent = (values: unknown) => Array.isArray(values) ? values.slice(-7) : [];
-    if (!Array.isArray(daily?.time) || daily.time.length !== 30 || daily.time.at(-1) !== fmtDate(yesterday) || !complete(recent(daily.precipitation_sum), 7) || !complete(recent(daily.et0_fao_evapotranspiration), 7)) throw new Error('Klimakilden mangler komplette målinger for siste sju dager.');
-    const fullMonth = complete(daily.precipitation_sum, 30) && complete(daily.et0_fao_evapotranspiration, 30);
-    const rain30 = sum(daily?.precipitation_sum || []);
-    const et030 = sum(daily?.et0_fao_evapotranspiration || []);
-    const rain7 = sum((daily?.precipitation_sum || []).slice(-7));
-    const et07 = sum((daily?.et0_fao_evapotranspiration || []).slice(-7));
-    const hotDays7 = (daily?.temperature_2m_max || []).slice(-7).filter((v: number) => Number(v) >= 32).length;
-
-    const forecastUrl = `https://api.open-meteo.com/v1/forecast?latitude=${BIAR.lat}&longitude=${BIAR.lon}&elevation=${BIAR.elevation}&daily=precipitation_sum&forecast_days=7&timezone=auto`;
-    const forecast = await fetch(forecastUrl).then(res => res.ok ? res.json() : undefined).catch(() => undefined);
-    const forecastRain7d = sum(forecast?.daily?.precipitation_sum || []);
-
-    return {
-      rain7d: Math.round(rain7),
-      rain30d: fullMonth ? Math.round(rain30) : undefined,
-      et0_7d: Math.round(et07),
-      et0_30d: fullMonth ? Math.round(et030) : undefined,
-      deficit7d: Math.round(et07 - rain7),
-      deficit30d: fullMonth ? Math.round(et030 - rain30) : undefined,
-      hotDays7d: complete(recent(daily.temperature_2m_max), 7) ? hotDays7 : undefined,
-      forecastRain7d: complete(forecast?.daily?.precipitation_sum, 7) ? Math.round(forecastRain7d) : undefined,
-    };
-  } catch (error) {
-    console.warn('[FarmAdvisorView] climate fetch failed', error);
-    throw error;
-  }
+  const today = fmtDate(new Date());
+  // Use recent model history from the same API as the forecast, without
+  // treating the current partial day as an observed full day.
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${BIAR.lat}&longitude=${BIAR.lon}&elevation=${BIAR.elevation}&daily=precipitation_sum,et0_fao_evapotranspiration,temperature_2m_max&past_days=30&forecast_days=7&timezone=Europe%2FMadrid`;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('Klimakilden svarte ikke.');
+  const { daily } = await response.json();
+  if (!Array.isArray(daily?.time)) throw new Error('Klimakilden mangler datoer.');
+  const todayIndex = daily.time.indexOf(today);
+  if (todayIndex < 7) throw new Error('Klimakilden mangler siste sju dager.');
+  const complete = (values: unknown, length: number): values is number[] => Array.isArray(values) && values.length === length && values.every(v => typeof v === 'number' && Number.isFinite(v));
+  const history = (values: unknown, days: number) => Array.isArray(values) && todayIndex >= days ? values.slice(todayIndex - days, todayIndex) : [];
+  const expectedDates = (days: number) => Array.from({length: days}, (_, i) => {
+    const d = new Date(today + 'T12:00:00Z');
+    d.setUTCDate(d.getUTCDate() - days + i);
+    return d.toISOString().slice(0, 10);
+  });
+  const datesMatch = (days: number) => JSON.stringify(history(daily.time, days)) === JSON.stringify(expectedDates(days));
+  const rain7 = history(daily.precipitation_sum, 7);
+  const et07 = history(daily.et0_fao_evapotranspiration, 7);
+  if (!datesMatch(7) || !complete(rain7, 7) || !complete(et07, 7)) throw new Error('Klimakilden mangler komplette modelldata for siste sju dager.');
+  const rain30 = history(daily.precipitation_sum, 30);
+  const et030 = history(daily.et0_fao_evapotranspiration, 30);
+  const fullMonth = datesMatch(30) && complete(rain30, 30) && complete(et030, 30);
+  const temperatures = history(daily.temperature_2m_max, 7);
+  const forecast = Array.isArray(daily.precipitation_sum) ? daily.precipitation_sum.slice(todayIndex, todayIndex + 7) : [];
+  return {
+    rain7d: Math.round(sum(rain7)),
+    rain30d: fullMonth ? Math.round(sum(rain30)) : undefined,
+    et0_7d: Math.round(sum(et07)),
+    et0_30d: fullMonth ? Math.round(sum(et030)) : undefined,
+    deficit7d: Math.round(sum(et07) - sum(rain7)),
+    deficit30d: fullMonth ? Math.round(sum(et030) - sum(rain30)) : undefined,
+    hotDays7d: complete(temperatures, 7) ? temperatures.filter(v => v >= 32).length : undefined,
+    forecastRain7d: complete(forecast, 7) ? Math.round(sum(forecast)) : undefined,
+  };
 }
 
 function buildRecommendations(params: {
@@ -146,7 +147,7 @@ function buildRecommendations(params: {
       title: 'Høyt klimatisk vannunderskudd siste 7 dager',
       summary: `Underskudd ca. ${params.climate.deficit7d} mm. Regn siste 7 dager: ${params.climate.rain7d ?? '—'} mm.`,
       action: 'Kontroller unge trær og jordfuktighet i rotsonen. Klimaunderskudd alene er ikke grunnlag for å vanne etablerte trær.',
-      source: 'Klima Stats',
+      source: 'Klima · Open-Meteo modelldata',
     });
   }
 
@@ -189,7 +190,7 @@ function buildRecommendations(params: {
       id: 'batch-lab',
       priority: 'medium',
       title: 'Batcher mangler lab-/kvalitetsdata',
-      summary: `${batchesMissingLab.length} EVOO-batch(er) mangler syregrad eller polyfenoler.`,
+      summary: `${batchesMissingLab.length} oljebatch(er) mangler syregrad eller polyfenoler.`,
       action: 'Legg inn labverdier før QR-side, etikett eller premium salgsargument brukes.',
       source: 'Batch / QR',
     });
@@ -275,7 +276,7 @@ const FarmAdvisorView: React.FC = () => {
           <h2 className="text-3xl font-bold text-white tracking-tight flex items-center gap-3"><Sparkles className="text-green-400" /> Olivia Advisor</h2>
           <p className="text-slate-500 text-sm font-bold uppercase tracking-widest mt-1">Samlet rådgiver · DonaAnna · Biar 650 moh. · {lastRefresh ? `Sist kontrollert ${lastRefresh.toLocaleTimeString('no-NO', { hour: '2-digit', minute: '2-digit' })}` : 'Laster datakilder'}</p>
         </div>
-        <button onClick={loadData} disabled={isLoading} className="p-3.5 glass border border-white/10 rounded-2xl text-green-400 hover:bg-white/5 transition-all disabled:opacity-50">
+        <button aria-label="Oppdater datakilder" onClick={loadData} disabled={isLoading} className="p-3.5 glass border border-white/10 rounded-2xl text-green-400 hover:bg-white/5 transition-all disabled:opacity-50">
           {isLoading ? <Loader2 size={18} className="animate-spin" /> : <RefreshCcw size={18} />}
         </button>
       </div>
@@ -293,7 +294,7 @@ const FarmAdvisorView: React.FC = () => {
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         <div className="glass rounded-[2rem] p-5 border border-purple-500/20 bg-purple-500/5"><Brain className="text-purple-300 mb-3"/><p className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">Lært kunnskap</p><p className="text-3xl font-black text-white mt-1">{intelligence?.knowledgeCount ?? '—'}</p></div>
         <div className="glass rounded-[2rem] p-5 border border-blue-500/20 bg-blue-500/5"><HelpCircle className="text-blue-300 mb-3"/><p className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">Må avklares</p><p className="text-3xl font-black text-white mt-1">{intelligence?.openQuestionCount ?? '—'}</p></div>
-        <div className="glass rounded-[2rem] p-5 border border-green-500/20 bg-green-500/5"><Sparkles className="text-green-300 mb-3"/><p className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">Lagre analyser</p><p className="text-3xl font-black text-white mt-1">{intelligence?.assessmentCount ?? '—'}</p></div>
+        <div className="glass rounded-[2rem] p-5 border border-green-500/20 bg-green-500/5"><Sparkles className="text-green-300 mb-3"/><p className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">Lagrede analyser</p><p className="text-3xl font-black text-white mt-1">{intelligence?.assessmentCount ?? '—'}</p></div>
       </div>
 
       <FarmQuestionsPanel title="Spørsmål Olivia ikke vil gjette på" compact />
@@ -330,7 +331,7 @@ const FarmAdvisorView: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="glass rounded-[2rem] p-5 border border-white/10"><Droplets className="text-blue-400 mb-3" /><p className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">Vannunderskudd 7d</p><p className="text-3xl font-black text-white mt-1">{climate.deficit7d ?? '—'} mm</p></div>
-        <div className="glass rounded-[2rem] p-5 border border-white/10"><FlaskConical className="text-purple-400 mb-3" /><p className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">Sensorer lest</p><p className="text-3xl font-black text-white mt-1">{isLoading || unavailable.includes('Sensorer') ? '—' : readings.length}</p></div>
+        <div className="glass rounded-[2rem] p-5 border border-white/10"><FlaskConical className="text-purple-400 mb-3" /><p className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">Sensormålinger lest</p><p className="text-3xl font-black text-white mt-1">{isLoading || unavailable.includes('Sensorer') ? '—' : readings.length}</p></div>
         <div className="glass rounded-[2rem] p-5 border border-white/10"><ClipboardList className="text-green-400 mb-3" /><p className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">Feltobservasjoner</p><p className="text-3xl font-black text-white mt-1">{isLoading || unavailable.includes('Feltlogg') ? '—' : observations.length}</p></div>
       </div>
     </div>
