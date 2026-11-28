@@ -33,6 +33,7 @@ import {
   type RainMeasurement,
 } from '../services/farmJournal';
 import FarmQuestionsPanel from './FarmQuestionsPanel';
+import EstablishmentPlanningPanel from './EstablishmentPlanningPanel';
 import { fetchFarmIntelligenceSummary, fetchFarmKnowledge, type FarmKnowledgeItem } from '../services/farmIntelligence';
 
 export type FarmJournalTab='timeline'|'inbox'|'yearwheel'|'rain'|'photos'|'inputs'|'learning';
@@ -605,6 +606,7 @@ const FarmJournalView:React.FC<{
 
     {tab==='yearwheel'&&<div className="space-y-5">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-3"><div><p className="text-[10px] uppercase tracking-widest font-black text-blue-300">Årshjul {wheelYear}</p><h3 className="text-xl font-black text-white">Historikk og egen gårdsplan</h3><p className="text-xs text-slate-500 mt-2">Historikk gir tidspunkt for vurdering — ikke automatisk sprøyteordre. «Legg i årshjul» betyr planlagt/akseptert, ikke utført. Først når arbeidet faktisk er gjort skal du trykke «Marker utført». Vær, fenologi og faktisk behov må bekreftes.</p></div><div className="flex flex-col sm:flex-row gap-2"><select value={yearWheelParcelFilter} onChange={e=>setYearWheelParcelFilter(e.target.value)} className={inputClass+' md:w-auto'}><option value="">Alle parseller</option>{parcels.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><select value={wheelYear} disabled={planSaving} onChange={e=>setWheelYear(Number(e.target.value))} className={inputClass+' md:w-auto'}><option value={currentYear}>{currentYear}</option><option value={currentYear+1}>{currentYear+1}</option><option value={currentYear+2}>{currentYear+2}</option></select></div></div>
+      {wheelYear===2027&&<EstablishmentPlanningPanel onUsePlan={notes=>{if(planSaving)return;setPlan(p=>({...p,title:p.title.trim()||'Etableringsplan oliventrær 2027',notes:p.notes.trim()?p.notes+'\n\n'+notes:notes}));setPlanOpen(true);}}/>}
       <section className="rounded-2xl border border-[#d9b657]/25 bg-[#d9b657]/[0.04] p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h4 className="font-black text-white">Planlegg gårdsutvikling · {wheelYear}</h4><p className="text-xs text-slate-400 mt-1">Egne tiltak lagres som forslag, ikke utført arbeid eller bokført utgift.</p></div><button disabled={planSaving} onClick={()=>setPlanOpen(v=>!v)} className="rounded-xl bg-[#d9b657] px-4 py-2 text-sm font-bold text-black">{planOpen?'Lukk':'Nytt planpunkt'}</button></div>
         {wheelYear===2027&&<div className="rounded-xl bg-black/20 p-3 text-sm text-slate-300"><p className="font-bold text-white">Arbeidsmål 2027: planlegge 350 nye trær</p><p className="mt-1 text-xs">Planlegg plassering nær huset, faktisk vanntilgang, innkjøp og planting. Kartfest gamle Changlot Real-grupper separat. Målet er ikke et verifisert treantall eller en godkjent investering.</p></div>}
