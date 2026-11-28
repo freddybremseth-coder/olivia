@@ -70,12 +70,12 @@ export async function upsertFarmZone(zone: Partial<FarmZone> & { parcel_id: stri
   return data as FarmZone;
 }
 
-export async function fetchTreeGroups(zoneId?: string): Promise<TreeGroup[]> {
-  if (warnIfSupabaseMissing('fetchTreeGroups')) return [];
+export async function fetchTreeGroups(zoneId?: string, strict = false): Promise<TreeGroup[]> {
+  if (warnIfSupabaseMissing('fetchTreeGroups')) {if(strict)throw new Error('Supabase er ikke konfigurert.');return [];}
   let query = supabase.from('tree_groups').select('*').order('name', { ascending: true });
   if (zoneId) query = query.eq('zone_id', zoneId);
   const { data, error } = await query;
-  if (error) { console.error('fetchTreeGroups', error); return []; }
+  if (error) { if(strict)throwFarmIoTError('fetchTreeGroups',error);console.error('fetchTreeGroups', error); return []; }
   return (data ?? []) as TreeGroup[];
 }
 
@@ -304,7 +304,8 @@ export const SENSOR_MIN_QUALITY_SCORE=0.5;
 export function sensorReadingAgeHours(reading:Pick<SensorReading,'measured_at'>,now=new Date()):number|null{
   const measured=new Date(reading.measured_at);
   if(Number.isNaN(measured.getTime()))return null;
-  return Math.max(0,(now.getTime()-measured.getTime())/3600000);
+  const age=(now.getTime()-measured.getTime())/3600000;
+  return age<0?null:age;
 }
 
 export function isSensorReadingFresh(reading:Pick<SensorReading,'measured_at'>,maxAgeHours=SENSOR_ACTION_MAX_AGE_HOURS,now=new Date()):boolean{
@@ -335,8 +336,8 @@ export function buildDonaAnnaDecisionAdvice(readings: SensorReading[], alerts: S
     return {
       severity: 'critical',
       title: criticalAlert.title,
-      message: criticalAlert.message,
-      recommended_action: (criticalAlert.recommended_action as FarmDecisionAdvice['recommended_action']) || 'monitor',
+      message: criticalAlert.message+' Kontroller faktisk tregruppe og feltforhold før tiltak; varselet er ikke en vanningsordre.',
+      recommended_action: criticalAlert.recommended_action==='irrigate'||criticalAlert.recommended_action==='reduce_irrigation'?'monitor':(criticalAlert.recommended_action as FarmDecisionAdvice['recommended_action']) || 'monitor',
       reasons: ['Det finnes et åpent kritisk varsel i sensor_alerts.'],
     };
   }
@@ -381,18 +382,18 @@ export function buildDonaAnnaDecisionAdvice(readings: SensorReading[], alerts: S
     };
   }
 
-  if (soilMoisture && soilMoisture.value < 30) {
+  if (soilMoisture && soilMoisture.unit==='%' && Number.isFinite(soilMoisture.value) && soilMoisture.value>=0 && soilMoisture.value < 30) {
     reasons.push(`Jordfuktighet er lav: ${soilMoisture.value}${soilMoisture.unit}.`);
     return {
       severity: 'critical',
       title: 'Kritisk lav jordfuktighet',
-      message: `Prioriter vanning eller feltkontroll i ${soilMoisture.zone_id || soilMoisture.parcel_id || 'berørt sone'}.`,
-      recommended_action: 'irrigate',
+      message: `Prioriter feltkontroll i ${soilMoisture.tree_group || soilMoisture.zone_id || soilMoisture.parcel_id || 'berørt område'}. Kontroller treets etableringsstatus, jordtype og måledybde; ingen vanningsdose er fastsatt.`,
+      recommended_action: 'monitor',
       reasons,
     };
   }
 
-  if (pressure && pressure.value < 0.8 && flow && flow.value > 5) {
+  if (pressure && pressure.unit?.toLowerCase()==='bar' && pressure.value>=0 && pressure.value < 0.8 && flow && flow.unit?.toLowerCase()==='l/min' && flow.value > 5 && !!pressure.zone_id && pressure.zone_id===flow.zone_id && pressure.parcel_id===flow.parcel_id && pressure.tree_group_id===flow.tree_group_id && Math.abs(Date.parse(pressure.measured_at)-Date.parse(flow.measured_at))<=15*60*1000) {
     reasons.push(`Trykk er lavt (${pressure.value}${pressure.unit}) samtidig som flow er aktiv (${flow.value}${flow.unit}).`);
     return {
       severity: 'warning',
@@ -408,7 +409,7 @@ export function buildDonaAnnaDecisionAdvice(readings: SensorReading[], alerts: S
     return {
       severity: 'warning',
       title: 'Følg med på salt i jord',
-      message: 'Vurder vannkvalitet, drenering og om det trengs leaching/justert vanningsstrategi.',
+      message: 'Kontroller målemetode, vannkvalitet og drenering før endring av vanningsstrategi.',
       recommended_action: 'check_salinity',
       reasons,
     };
@@ -436,12 +437,12 @@ export function buildDonaAnnaDecisionAdvice(readings: SensorReading[], alerts: S
     };
   }
 
-  if (soilMoisture && soilMoisture.value < 38) {
+  if (soilMoisture && soilMoisture.unit==='%' && soilMoisture.value>=0 && soilMoisture.value < 38) {
     reasons.push(`Jordfuktighet nærmer seg lavt nivå: ${soilMoisture.value}${soilMoisture.unit}.`);
     return {
       severity: 'watch',
       title: 'Følg med på jordfuktighet',
-      message: 'Overvåk de neste målingene og vurder kvelds-/nattvanning ved fortsatt fall.',
+      message: 'Overvåk de neste målingene og kontroller tregruppe og rotsone ved fortsatt fall.',
       recommended_action: 'monitor',
       reasons,
     };
