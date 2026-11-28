@@ -229,11 +229,11 @@ export async function fetchAdminPortalRows(): Promise<{
   };
 }
 
-export async function fetchCommerceBusinessMetrics(): Promise<CommerceBusinessMetrics> {
-  const localOrders = loadLocalOrders();
-  const localMessages = loadLocalMessages();
-
+export async function fetchCommerceBusinessMetrics(strict = false): Promise<CommerceBusinessMetrics> {
   if (!isSupabaseConfigured) {
+    if (strict) throw new Error('Supabase er ikke konfigurert.');
+    const localOrders = loadLocalOrders();
+    const localMessages = loadLocalMessages();
     return calculateMetrics(localOrders.filter(order => order.status.toLowerCase() !== 'test'), [], localMessages);
   }
 
@@ -243,6 +243,8 @@ export async function fetchCommerceBusinessMetrics(): Promise<CommerceBusinessMe
     supabase.from('commerce_messages').select('*'),
   ]);
 
+  const error = ordersRes.error || invoicesRes.error || messagesRes.error;
+  if (strict && error) throw new Error(error.message);
   const orders = (ordersRes.data ?? []).map(rowToOrder)
     .filter(order => order.status.toLowerCase() !== 'test' && order.totalAmount > 0);
   const invoices = (invoicesRes.data ?? []).map(rowToInvoice);

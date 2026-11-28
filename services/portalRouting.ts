@@ -6,6 +6,7 @@ export function portalForPath(path: string): PortalMode | null {
   return null;
 }
 export function resolvePortalNavigation(target: string, role: string, currentPortal: PortalMode) {
+  if (target === 'dona_anna_daily') target = 'dashboard';
   const internal = role === 'farmer' || role === 'super_admin';
   const portal: PortalMode = !internal || target === 'b2b_portal'
     ? 'b2b' : target === 'settings' ? currentPortal : 'olivia';

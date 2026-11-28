@@ -232,14 +232,14 @@ export async function fetchReadingsForSensor(sensorId: string, limit = 100): Pro
   return (data ?? []) as SensorReading[];
 }
 
-export async function fetchOpenSensorAlerts(): Promise<SensorAlert[]> {
-  if (warnIfSupabaseMissing('fetchOpenSensorAlerts')) return [];
+export async function fetchOpenSensorAlerts(strict = false): Promise<SensorAlert[]> {
+  if (warnIfSupabaseMissing('fetchOpenSensorAlerts')) { if (strict) throw new Error('Supabase er ikke konfigurert.'); return []; }
   const { data, error } = await supabase
     .from('sensor_alerts')
     .select('*')
     .is('resolved_at', null)
     .order('created_at', { ascending: false });
-  if (error) { console.error('fetchOpenSensorAlerts', error); return []; }
+  if (error) { if (strict) throwFarmIoTError('fetchOpenSensorAlerts', error); console.error('fetchOpenSensorAlerts', error); return []; }
   return (data ?? []) as SensorAlert[];
 }
 
