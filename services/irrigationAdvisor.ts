@@ -66,7 +66,7 @@ function latestByTypeAndDepth(readings:SensorReading[],type:string,depth:number)
 export function treeWaterContext(group?:TreeGroup):string{
   const age=group?.age_years;
   if(age==null||!Number.isFinite(age)||age<0)return 'Tregruppe/alder ikke avklart: bekreft etableringsstatus og vannbehov i felt.';
-  if(age<=2)return 'Ung tregruppe (registrert alder 0–2 år): prioriter etableringskontroll og overlevelse. Kontroller rotsonen og vanntilgang.';
+  if(age<=2)return 'Ung tregruppe (foreløpig planleggingskategori 0–2 år): prioriter etableringskontroll og overlevelse. Kontroller rotsonen og vanntilgang.';
   if(age>=100&&/changlot\s*real/i.test(group?.variety||''))return 'Historisk Changlot Real: individuell feltkontroll og bevaring. Ikke bruk standard vanningsdose.';
   return 'Tregruppe over to år etter registrert alder: bekreft om den er etablert. For etablerte trær vurderes begrenset vanning etter faktisk behov.';
 }
@@ -142,7 +142,7 @@ export function buildIrrigationZoneAdvice(params: {
   let action: IrrigationAdvisorAction = 'monitor';
   let title = 'Følg med – vannbehov ikke bekreftet';
   let message = 'Tilgjengelige signaler er ikke alene nok til å fastslå vannbehov. '+context;
-  if (pressure && flow && pressure.value < 0.8 && flow.value > 5) {
+  if (pressure && flow && pressure.value < 0.8 && flow.value > 5 && !!pressure.zone_id && pressure.zone_id===flow.zone_id && pressure.parcel_id===flow.parcel_id && pressure.tree_group_id===flow.tree_group_id && Math.abs(Date.parse(pressure.measured_at)-Date.parse(flow.measured_at))<=15*60*1000) {
     severity='warning';action='inspect_dripline';title='Kontroller aktiv vanningssektor';
     message='Lavt trykk og aktiv flow i samme registrerte område. Bekreft at målingene gjelder samme anlegg og tidspunkt før tiltak.';
     reasons.push('Trykk '+pressure.value+' bar, flow '+flow.value+' L/min.');
@@ -199,7 +199,7 @@ export function buildIrrigationAdvice(params: {
   for(const group of params.treeGroups||[])if(!scoped.has('group:'+group.id))scoped.set('group:'+group.id,[]);
   if(!scoped.size)scoped.set('unmapped',[]);
   return [...scoped.entries()].map(([key,readings])=>{
-    const group=(params.treeGroups||[]).find(g=>key==='group:'+g.id);
+    const group=(params.treeGroups||[]).find(g=>key==='group:'+g.id && readings.every(r=>(!r.parcel_id||r.parcel_id===g.parcel_id)&&(!r.zone_id||!g.zone_id||r.zone_id===g.zone_id)));
     return buildIrrigationZoneAdvice({
       zoneId:key,zoneName:group?.name||params.zoneNames?.[key.slice(5)]||(key==='unmapped'?'Ikke kartlagt':key),
       readings,climate:params.climate,irrigationEvents:params.irrigationEvents,treeGroup:group,
