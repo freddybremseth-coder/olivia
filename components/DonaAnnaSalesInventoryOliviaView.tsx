@@ -69,6 +69,7 @@ const DonaAnnaSalesInventoryOliviaView: React.FC = () => {
   },[products,orders]);
 
   const saveCount=async(product:UnifiedInventoryProduct)=>{
+    if(savingCount||loading||!loaded)return;
     const value=Number(countValue.replace(',','.'));
     if(!countValue.trim()||!Number.isSafeInteger(value)||value<0){setError('Skriv inn faktisk antall hele enheter på lager.');return;}
     setSavingCount(true);setError('');
@@ -113,7 +114,8 @@ const DonaAnnaSalesInventoryOliviaView: React.FC = () => {
       </div>)}
     </div>
 
-    {loaded&&!loading&&<div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+    {loaded&&!loading&&<>
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
       <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
         <h3 className="text-sm font-bold text-white mb-4">Produkter og fysisk lager</h3>
         <div className="space-y-3">
@@ -132,8 +134,8 @@ const DonaAnnaSalesInventoryOliviaView: React.FC = () => {
               {countingId===product.id?<div className="flex gap-2 mt-3">
                 <input autoFocus type="number" min="0" step="1" value={countValue} onChange={e=>setCountValue(e.target.value)} placeholder="Faktisk antall" className="min-w-0 flex-1 rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-white"/>
                 <button disabled={savingCount||!countValue.trim()||!Number.isSafeInteger(Number(countValue))||Number(countValue)<0} onClick={()=>saveCount(product)} className="rounded-xl bg-green-500 px-4 py-2 text-black font-bold">{savingCount?'Lagrer…':'Bekreft'}</button>
-                <button onClick={()=>setCountingId(null)} className="rounded-xl border border-white/10 px-3 py-2 text-slate-300">Avbryt</button>
-              </div>:<button onClick={()=>{setCountingId(product.id);setCountValue('');}} className="mt-3 text-xs font-bold text-green-400 hover:text-green-300">Tell fysisk lager</button>}
+                <button disabled={savingCount} onClick={()=>setCountingId(null)} className="rounded-xl border border-white/10 px-3 py-2 text-slate-300">Avbryt</button>
+              </div>:<button disabled={savingCount} onClick={()=>{setCountingId(product.id);setCountValue('');}} className="mt-3 text-xs font-bold text-green-400 hover:text-green-300">Tell fysisk lager</button>}
             </div>
           })}
         </div>
@@ -170,6 +172,7 @@ const DonaAnnaSalesInventoryOliviaView: React.FC = () => {
         })}</div>:<div className="rounded-2xl border border-blue-500/20 bg-blue-500/10 p-4 text-sm text-blue-100">Ingen ekte pakkelot er opprettet ennå. Det er korrekt: de historiske høsteradene og dagens produktlager skal ikke automatisk kobles sammen uten faktisk produksjons-/pakkedokumentasjon.</div>}
       </section>
     </div>
+    </>}
   </div>;
 };
 
