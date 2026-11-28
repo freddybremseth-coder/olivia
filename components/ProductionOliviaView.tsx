@@ -63,14 +63,8 @@ const ProductionOliviaView: React.FC<Props> = ({ parcels, initialHarvestPlanId, 
     try {
       const [h, b, r] = await Promise.all([
         fetchOliviaHarvests(),
-        fetchBatches().catch(err => {
-          console.warn('[ProductionOliviaView] batches unavailable', err);
-          return [] as Batch[];
-        }),
-        fetchRecipes().catch(err => {
-          console.warn('[ProductionOliviaView] recipes unavailable', err);
-          return [] as Recipe[];
-        }),
+        fetchBatches(true),
+        fetchRecipes(true),
       ]);
       setHarvests(h);
       setBatches(b);
@@ -84,9 +78,13 @@ const ProductionOliviaView: React.FC<Props> = ({ parcels, initialHarvestPlanId, 
 
   useEffect(() => { load(); }, []);
   useEffect(() => {
-    if (initialBatchId) setActiveTab('batches');
+    if (initialBatchId) {
+      setActiveTab('batches');
+      const target = batches.find(batch=>batch.id===initialBatchId);
+      if(target) setSeason(harvestSeasonForDate(target.harvestDate));
+    }
     else if (initialHarvestPlanId) setActiveTab('harvest');
-  }, [initialBatchId, initialHarvestPlanId]);
+  }, [initialBatchId, initialHarvestPlanId, batches]);
 
   const seasons = useMemo(() => {
     const all = new Set([currentHarvestSeason(), ...harvests.map(h => h.season), ...batches.map(b => harvestSeasonForDate(b.harvestDate)).filter(Boolean)]);
