@@ -10,11 +10,13 @@ import {
   Sparkles,
   Waves,
 } from 'lucide-react';
-import type { SensorReading, IrrigationEvent } from '../types/farmIoT';
+import type { SensorReading, IrrigationEvent, TreeGroup } from '../types/farmIoT';
 import {
   fetchLatestSensorReadings,
+  fetchTreeGroups,
   fetchRecentIrrigationEvents,
 } from '../services/farmIoT';
+import { fetchClimateInput } from '../services/farmClimateWater';
 import {
   buildIrrigationAdvice,
   type ClimateWaterInput,
@@ -22,73 +24,6 @@ import {
 } from '../services/irrigationAdvisor';
 
 type DataSource = 'supabase' | 'empty' | 'error';
-
-const BIAR_DEFAULT = { lat: 38.6294, lon: -0.7667, elevation: 650 };
-
-
-function getFarmCoords() {
-  try {
-    const settings = JSON.parse(localStorage.getItem('olivia_settings') || '{}');
-    if (settings.farmLat && settings.farmLon) {
-      return {
-        lat: Number(settings.farmLat),
-        lon: Number(settings.farmLon),
-        elevation: Number(settings.farmElevation || BIAR_DEFAULT.elevation),
-      };
-    }
-  } catch { /* ignore */ }
-  return BIAR_DEFAULT;
-}
-
-function fmtDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-function sum(values: Array<number | null | undefined>): number {
-  return values.reduce((acc, value) => acc + (Number(value) || 0), 0);
-}
-
-async function fetchClimateWaterInput(): Promise<ClimateWaterInput> {
-  const coords = getFarmCoords();
-  const today = new Date();
-  const yesterday = new Date(today);
-  yesterday.setDate(today.getDate() - 1);
-  const start = new Date(today);
-  start.setDate(today.getDate() - 30);
-
-  const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${coords.lat}&longitude=${coords.lon}&elevation=${coords.elevation}&start_date=${fmtDate(start)}&end_date=${fmtDate(yesterday)}&daily=precipitation_sum,et0_fao_evapotranspiration,vapor_pressure_deficit_max,temperature_2m_max&timezone=auto&cell_selection=land`;
-  const response = await fetch(url);
-  const archive = await response.json();
-  const daily = archive?.daily;
-  if (!daily?.time) return {};
-
-  const rain30 = sum(daily.precipitation_sum || []);
-  const et030 = sum(daily.et0_fao_evapotranspiration || []);
-  const rain7 = sum((daily.precipitation_sum || []).slice(-7));
-  const et07 = sum((daily.et0_fao_evapotranspiration || []).slice(-7));
-  const vpdValues = (daily.vapor_pressure_deficit_max || []).slice(-7).map(Number).filter((value: number) => Number.isFinite(value));
-  const hotDays7 = (daily.temperature_2m_max || []).slice(-7).map(Number).filter((value: number) => value >= 32).length;
-
-  let forecastRain7d: number | undefined;
-  try {
-    const forecastUrl = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&elevation=${coords.elevation}&daily=precipitation_sum&forecast_days=7&timezone=auto`;
-    const forecastResponse = await fetch(forecastUrl);
-    const forecast = await forecastResponse.json();
-    if (forecast?.daily?.precipitation_sum) forecastRain7d = sum(forecast.daily.precipitation_sum);
-  } catch { /* forecast is optional */ }
-
-  return {
-    rain7d: Math.round(rain7),
-    rain30d: Math.round(rain30),
-    et0_7d: Math.round(et07),
-    et0_30d: Math.round(et030),
-    deficit7d: Math.round(et07 - rain7),
-    deficit30d: Math.round(et030 - rain30),
-    vpdAvg7d: vpdValues.length ? Math.round((vpdValues.reduce((a: number, b: number) => a + b, 0) / vpdValues.length) * 100) / 100 : undefined,
-    hotDays7,
-    forecastRain7d: typeof forecastRain7d === 'number' ? Math.round(forecastRain7d) : undefined,
-  };
-}
 
 function severityClass(severity: IrrigationZoneAdvice['severity']): string {
   if (severity === 'critical') return 'border-red-500/30 bg-red-500/10 text-red-400';
@@ -105,31 +40,33 @@ function severityIcon(severity: IrrigationZoneAdvice['severity']) {
 
 const IrrigationAdvisorView: React.FC = () => {
   const [readings, setReadings] = useState<SensorReading[]>([]);
+  const [treeGroups,setTreeGroups]=useState<TreeGroup[]>([]);
+  const [failures,setFailures]=useState<string[]>([]);
   const [irrigationEvents, setIrrigationEvents] = useState<IrrigationEvent[]>([]);
-  const [climate, setClimate] = useState<ClimateWaterInput>({ rain7d: 0, rain30d: 0, et0_7d: 0, et0_30d: 0, deficit7d: 0, deficit30d: 0 });
+  const [climate, setClimate] = useState<ClimateWaterInput>({});
   const [dataSource, setDataSource] = useState<DataSource>('empty');
-  const [isLoading, setIsLoading] = useState(false);
-  const [lastRefresh, setLastRefresh] = useState(new Date());
+  const [isLoading, setIsLoading] = useState(true);
+  const [lastRefresh, setLastRefresh] = useState<Date|null>(null);
 
   const loadAdvisor = async () => {
     setIsLoading(true);
     try {
-      const [latestReadings, recentIrrigation, climateInput] = await Promise.all([
-        fetchLatestSensorReadings(500),
-        fetchRecentIrrigationEvents(100),
-        fetchClimateWaterInput(),
-      ]);
-
+      const results=await Promise.allSettled([fetchLatestSensorReadings(500,true),fetchRecentIrrigationEvents(100,true),fetchClimateInput(),fetchTreeGroups(undefined,true)] as const);
+      const names=['Sensorer','Vanningslogg','Klima','Tregrupper'];
+      setFailures(names.filter((_,i)=>results[i].status==='rejected'));
+      const value=<T,>(r:PromiseSettledResult<T>,fallback:T):T=>r.status==='fulfilled'?r.value:fallback;
+      const latestReadings=value(results[0],[]);
       setReadings(latestReadings);
-      setIrrigationEvents(recentIrrigation);
-      setDataSource(latestReadings.length?'supabase':'empty');
-      setClimate(climateInput);
+      setIrrigationEvents(value(results[1],[]));
+      setClimate(value(results[2],{}));
+      setTreeGroups(value(results[3],[]));
+      setDataSource(results[0].status==='rejected'?'error':latestReadings.length?'supabase':'empty');
       setLastRefresh(new Date());
     } catch (error) {
       console.warn('[IrrigationAdvisorView] Could not load Supabase/climate data.', error);
       setReadings([]);
       setIrrigationEvents([]);
-      setDataSource('error');
+      setDataSource('error');setClimate({});setTreeGroups([]);setFailures(['Rådgiver']);
     } finally {
       setIsLoading(false);
     }
@@ -139,9 +76,9 @@ const IrrigationAdvisorView: React.FC = () => {
     loadAdvisor();
   }, []);
 
-  const advice = useMemo(() => buildIrrigationAdvice({ readings, climate, irrigationEvents }), [readings, climate, irrigationEvents]);
+  const advice = useMemo(() => isLoading?[]:buildIrrigationAdvice({ readings, climate, irrigationEvents,treeGroups }), [isLoading,readings, climate, irrigationEvents,treeGroups]);
   const topAdvice = advice[0];
-  const needsIrrigation = advice.filter(item => item.action === 'irrigate_evening').length;
+  const needsIrrigation = advice.filter(item => item.severity === 'critical').length;
   const needsInspection = advice.filter(item => item.action === 'inspect_dripline').length;
   const salinityWatch = advice.filter(item => item.action === 'check_salinity').length;
 
@@ -153,7 +90,7 @@ const IrrigationAdvisorView: React.FC = () => {
             <Droplets className="text-green-400" /> Vanningsrådgiver 2.0
           </h2>
           <p className="text-slate-500 text-sm font-bold uppercase tracking-widest mt-1">
-            DonaAnna · Biar 650 moh. · {dataSource === 'supabase' ? 'Supabase' : dataSource === 'empty' ? 'Ingen sensordata' : 'Datafeil'} · Oppdatert {lastRefresh.toLocaleTimeString('no-NO', { hour: '2-digit', minute: '2-digit' })}
+            DonaAnna · Biar 650 moh. · {dataSource === 'supabase' ? 'Supabase' : dataSource === 'empty' ? 'Ingen sensordata' : 'Datafeil'} · Modellklima for Biar · Oppdatert {lastRefresh?.toLocaleTimeString('no-NO', { hour: '2-digit', minute: '2-digit' })??'—'}
           </p>
         </div>
         <button onClick={loadAdvisor} disabled={isLoading} className="p-3.5 glass border border-white/10 rounded-2xl text-green-400 hover:bg-white/5 transition-all disabled:opacity-50">
@@ -161,11 +98,12 @@ const IrrigationAdvisorView: React.FC = () => {
         </button>
       </div>
 
-      {dataSource!=='supabase'&&<div className="rounded-[2rem] border border-amber-500/20 bg-amber-500/[0.06] p-5">
+      {!isLoading&&dataSource!=='supabase'&&<div className="rounded-[2rem] border border-amber-500/20 bg-amber-500/[0.06] p-5">
         <p className="text-sm font-black text-amber-100">Ingen simulerte sensorer brukes</p>
-        <p className="text-xs text-slate-400 mt-2">{dataSource==='empty'?'Det finnes ingen ekte sensormålinger ennå. Olivia viser derfor ikke en falsk vanningsstatus. Registrer manuell måling eller koble sensor først.':'Sensordata kunne ikke lastes. Ingen demo-data brukes som reserve.'}</p>
+        <p className="text-xs text-slate-400 mt-2">{dataSource==='empty'?'Det finnes ingen registrerte sensormålinger ennå. Olivia viser derfor ikke en falsk vanningsstatus. Registrer manuell måling eller koble sensor først.':'Sensordata kunne ikke lastes. Ingen demo-data brukes som reserve.'}</p>
       </div>}
 
+      {!isLoading&&failures.length>0&&<p role="alert" className="rounded-xl bg-amber-500/10 p-4 text-sm text-amber-200">Uavklarte kilder: {failures.join(', ')}. Manglende data er ikke et nullresultat.</p>}
       {topAdvice && (
         <div className={`glass rounded-[2rem] p-6 border ${severityClass(topAdvice.severity)}`}>
           <p className="text-[10px] font-bold uppercase tracking-widest mb-2">Viktigste anbefaling</p>
@@ -179,7 +117,7 @@ const IrrigationAdvisorView: React.FC = () => {
                   Anbefalt: ca. {topAdvice.recommended_minutes} minutter · {topAdvice.recommended_timing}
                 </p>
               )}
-              <p className="text-xs text-slate-500 mt-3">Tillit: {Math.round(topAdvice.confidence * 100)}% · {topAdvice.reasons.join(' ')}</p>
+              <p className="text-xs text-slate-500 mt-3">Grunnlag: {topAdvice.reasons.join(' ')}</p>
             </div>
           </div>
         </div>
@@ -203,9 +141,9 @@ const IrrigationAdvisorView: React.FC = () => {
         </div>
         <div className="glass rounded-[2rem] p-6 border border-white/10 bg-white/5">
           <ShieldCheck className="text-slate-300 mb-3" />
-          <p className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">Soner</p>
-          <p className="text-3xl font-black text-white mt-2">{advice.length}</p>
-          <p className="text-xs text-slate-500 mt-2">{needsIrrigation} vanning · {needsInspection} inspeksjon · {salinityWatch} salt</p>
+          <p className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">Vurderte områder</p>
+          <p className="text-3xl font-black text-white mt-2">{isLoading?'—':advice.filter(a=>a.zone_id!=='unmapped').length}</p>
+          <p className="text-xs text-slate-500 mt-2">{needsIrrigation} prioritert feltkontroll · {needsInspection} inspeksjon · {salinityWatch} salt</p>
         </div>
       </div>
 
@@ -218,10 +156,7 @@ const IrrigationAdvisorView: React.FC = () => {
                 <h3 className="text-lg font-bold text-white">{item.zone_name}</h3>
                 {item.tree_group && <p className="text-xs text-slate-500 mt-1">{item.tree_group}</p>}
               </div>
-              <div className="text-right">
-                <p className="text-xs text-slate-500">Tillit</p>
-                <p className="text-2xl font-black text-white">{Math.round(item.confidence * 100)}%</p>
-              </div>
+
             </div>
 
             <p className="text-white font-bold">{item.title}</p>
@@ -236,8 +171,8 @@ const IrrigationAdvisorView: React.FC = () => {
 
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mt-5">
               {[
-                ['Fukt 30 cm', item.values.soil_moisture_30cm !== undefined ? `${item.values.soil_moisture_30cm}%` : '—'],
-                ['Fukt 60 cm', item.values.soil_moisture_60cm !== undefined ? `${item.values.soil_moisture_60cm}%` : '—'],
+                ['Fukt ca. 30 cm', item.values.soil_moisture_30cm !== undefined ? `${item.values.soil_moisture_30cm}%` : '—'],
+                ['Fukt ca. 60 cm', item.values.soil_moisture_60cm !== undefined ? `${item.values.soil_moisture_60cm}%` : '—'],
                 ['Jord EC', item.values.soil_ec !== undefined ? `${item.values.soil_ec} dS/m` : '—'],
                 ['Vann EC', item.values.water_ec !== undefined ? `${item.values.water_ec} dS/m` : '—'],
                 ['Flow', item.values.flow !== undefined ? `${item.values.flow} L/min` : '—'],
@@ -265,7 +200,7 @@ const IrrigationAdvisorView: React.FC = () => {
       <div className="glass rounded-[2rem] p-6 border border-white/10 bg-white/[0.02]">
         <p className="text-sm text-white font-bold">Bruk dette som beslutningsstøtte</p>
         <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-          Vanningsrådgiveren kombinerer sensorer, klimadata og Biar-profilen, men lokal kontroll er fortsatt viktig. Sjekk dryppslanger, jord, trær og EC-målinger før store endringer i vanningsstrategien.
+          Rådene er kontrollsignaler, ikke vanningsordre. Unge trær følges opp for etablering; etablerte trær vurderes etter faktisk behov. Kontroller vanningsanlegget bare der det faktisk finnes. Biar-modellklima er ikke en lokal jordmåling.
         </p>
       </div>
     </div>

@@ -14,8 +14,9 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
-import type { SensorReading, IrrigationEvent, FarmObservation } from '../types/farmIoT';
-import { fetchLatestSensorReadings, fetchRecentFarmObservations, fetchRecentIrrigationEvents, isSensorReadingOperationallyUsable } from '../services/farmIoT';
+import type { SensorReading, IrrigationEvent, FarmObservation, TreeGroup } from '../types/farmIoT';
+import { fetchTreeGroups, fetchLatestSensorReadings, fetchRecentFarmObservations, fetchRecentIrrigationEvents, isSensorReadingOperationallyUsable } from '../services/farmIoT';
+import { fetchClimateInput } from '../services/farmClimateWater';
 import { buildIrrigationAdvice, type ClimateWaterInput } from '../services/irrigationAdvisor';
 import { fetchFarmIntelligenceSummary } from '../services/farmIntelligence';
 import type { Batch, Task } from '../types';
@@ -33,7 +34,7 @@ type AdvisorRecommendation = {
   source: string;
 };
 
-const BIAR = { lat: 38.6294, lon: -0.7667, elevation: 650 };
+
 
 function priorityClass(priority: AdvisorPriority): string {
   if (priority === 'critical') return 'border-red-500/30 bg-red-500/10 text-red-400';
@@ -49,57 +50,9 @@ function priorityLabel(priority: AdvisorPriority): string {
   return 'Lav';
 }
 
-function fmtDate(date: Date): string {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
-  const part = (type: string) => parts.find(p => p.type === type)?.value;
-  return `${part('year')}-${part('month')}-${part('day')}`;
-}
-
-function sum(values: number[]): number {
-  return values.reduce((acc, value) => acc + value, 0);
-}
-
-async function fetchClimateInput(): Promise<ClimateWaterInput> {
-  const today = fmtDate(new Date());
-  // Use recent model history from the same API as the forecast, without
-  // treating the current partial day as an observed full day.
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${BIAR.lat}&longitude=${BIAR.lon}&elevation=${BIAR.elevation}&daily=precipitation_sum,et0_fao_evapotranspiration,temperature_2m_max&past_days=30&forecast_days=7&timezone=Europe%2FMadrid`;
-  const response = await fetch(url);
-  if (!response.ok) throw new Error('Klimakilden svarte ikke.');
-  const { daily } = await response.json();
-  if (!Array.isArray(daily?.time)) throw new Error('Klimakilden mangler datoer.');
-  const todayIndex = daily.time.indexOf(today);
-  if (todayIndex < 7) throw new Error('Klimakilden mangler siste sju dager.');
-  const complete = (values: unknown, length: number): values is number[] => Array.isArray(values) && values.length === length && values.every(v => typeof v === 'number' && Number.isFinite(v));
-  const history = (values: unknown, days: number) => Array.isArray(values) && todayIndex >= days ? values.slice(todayIndex - days, todayIndex) : [];
-  const expectedDates = (days: number) => Array.from({length: days}, (_, i) => {
-    const d = new Date(today + 'T12:00:00Z');
-    d.setUTCDate(d.getUTCDate() - days + i);
-    return d.toISOString().slice(0, 10);
-  });
-  const datesMatch = (days: number) => JSON.stringify(history(daily.time, days)) === JSON.stringify(expectedDates(days));
-  const rain7 = history(daily.precipitation_sum, 7);
-  const et07 = history(daily.et0_fao_evapotranspiration, 7);
-  if (!datesMatch(7) || !complete(rain7, 7) || !complete(et07, 7)) throw new Error('Klimakilden mangler komplette modelldata for siste sju dager.');
-  const rain30 = history(daily.precipitation_sum, 30);
-  const et030 = history(daily.et0_fao_evapotranspiration, 30);
-  const fullMonth = datesMatch(30) && complete(rain30, 30) && complete(et030, 30);
-  const temperatures = history(daily.temperature_2m_max, 7);
-  const forecast = Array.isArray(daily.precipitation_sum) ? daily.precipitation_sum.slice(todayIndex, todayIndex + 7) : [];
-  return {
-    rain7d: Math.round(sum(rain7)),
-    rain30d: fullMonth ? Math.round(sum(rain30)) : undefined,
-    et0_7d: Math.round(sum(et07)),
-    et0_30d: fullMonth ? Math.round(sum(et030)) : undefined,
-    deficit7d: Math.round(sum(et07) - sum(rain7)),
-    deficit30d: fullMonth ? Math.round(sum(et030) - sum(rain30)) : undefined,
-    hotDays7d: complete(temperatures, 7) ? temperatures.filter(v => v >= 32).length : undefined,
-    forecastRain7d: complete(forecast, 7) ? Math.round(sum(forecast)) : undefined,
-  };
-}
-
 function buildRecommendations(params: {
   readings: SensorReading[];
+  treeGroups: TreeGroup[];
   irrigationEvents: IrrigationEvent[];
   observations: FarmObservation[];
   climate: ClimateWaterInput;
@@ -109,15 +62,16 @@ function buildRecommendations(params: {
 }): AdvisorRecommendation[] {
   const recommendations: AdvisorRecommendation[] = [];
   const freshReadings = params.readings.filter(reading => isSensorReadingOperationallyUsable(reading));
-  const irrigationAdvice = buildIrrigationAdvice({ readings: freshReadings, climate: params.climate, irrigationEvents: params.irrigationEvents });
+  const irrigationAdvice = buildIrrigationAdvice({ readings: freshReadings, treeGroups:params.treeGroups, climate: params.climate, irrigationEvents: params.irrigationEvents });
   const criticalIrrigation = irrigationAdvice.filter(item => item.severity === 'critical');
   const warningIrrigation = irrigationAdvice.filter(item => item.severity === 'warning');
-  const highEc = freshReadings.filter(r => ['soil_ec', 'water_ec'].includes(r.type) && Number(r.value) >= (r.type === 'soil_ec' ? 2.5 : 1.8));
+  const highEc = freshReadings.filter(r => ['soil_ec', 'water_ec'].includes(r.type) && r.unit?.trim().toLowerCase()==='ds/m' && Number(r.value) >= (r.type === 'soil_ec' ? 2.5 : 1.8));
   const lowBattery = freshReadings.filter(r => typeof r.battery_percent === 'number' && r.battery_percent < 25);
   const recentProblems = params.observations.filter(obs => ['irrigation', 'pest', 'disease', 'soil', 'water'].includes(obs.category));
   const organicTasks = params.tasks.filter(task => task.status !== 'DONE' && /øko|organic|sertif|støtte|kompensasjon|catastro|befaring|caecv/i.test(`${task.title} ${task.category}`));
   if (params.unavailable.length) recommendations.push({id:'source-failure', priority:'high', title:'Datakilder utilgjengelige', summary:params.unavailable.join(', '), action:'Oppdater rådgiveren. Ikke bruk manglende data som bevis på normal drift.', source:'Datakvalitet'});
   if (!params.unavailable.includes('Sensorer') && !freshReadings.length) recommendations.push({id:'missing-sensor-data', priority:'medium', title:params.readings.length ? 'Ingen ferske, brukbare sensormålinger' : 'Ingen sensormålinger registrert', summary:'Jordfuktighet og saltstatus kan ikke bekreftes.', action:'Registrer manuell feltkontroll eller måling ved behov. Fravær av sensorer er ikke i seg selv et vanningsbehov.', source:'Datakvalitet'});
+  if (!params.unavailable.includes('Tregrupper') && !params.treeGroups.length) recommendations.push({id:'missing-tree-groups',priority:'medium',title:'Tregrupper er ikke kartlagt',summary:'Olivia kan ikke skille nye, etablerte og historiske trær i sensorgrunnlaget.',action:'Registrer faktiske tregrupper med alder og parsell i Feltmodus.',source:'Tregrupperegister'});
   if (!params.unavailable.includes('Feltlogg') && !params.observations.length) recommendations.push({id:'missing-field-data', priority:'medium', title:'Ingen feltobservasjoner registrert', summary:'Olivia mangler dokumentert grunnlag for å vurdere trærnes tilstand.', action:'Registrer en observasjon i feltloggen når du besøker gården.', source:'Datakvalitet'});
 
   if (criticalIrrigation.length) {
@@ -126,7 +80,7 @@ function buildRecommendations(params: {
       priority: 'critical',
       title: `${criticalIrrigation.length} sone(r) trenger vann-/feltkontroll`,
       summary: criticalIrrigation.slice(0, 2).map(item => `${item.zone_name}: ${item.title}`).join(' · '),
-      action: 'Start med sonene som har lav dyp jordfukt eller lav jordfukt kombinert med høyt vannunderskudd. Sjekk felt før lang vanning.',
+      action: 'Prioriter feltkontroll. Vurder unge trær, etablerte trær og historiske tregrupper separat; ingen vanningsdose er fastsatt.',
       source: 'Vannråd 2.0 + klima + IoT',
     });
   } else if (warningIrrigation.length) {
@@ -224,6 +178,7 @@ function buildRecommendations(params: {
 
 const FarmAdvisorView: React.FC = () => {
   const [readings, setReadings] = useState<SensorReading[]>([]);
+  const [treeGroups,setTreeGroups]=useState<TreeGroup[]>([]);
   const [irrigationEvents, setIrrigationEvents] = useState<IrrigationEvent[]>([]);
   const [observations, setObservations] = useState<FarmObservation[]>([]);
   const [climate, setClimate] = useState<ClimateWaterInput>({});
@@ -245,8 +200,9 @@ const FarmAdvisorView: React.FC = () => {
         fetchFarmIntelligenceSummary(),
         fetchBatches(true),
         fetchTasks(true),
+        fetchTreeGroups(undefined,true),
       ] as const);
-      const names = ['Sensorer', 'Vanning', 'Feltlogg', 'Klima', 'Kunnskapsbase', 'Batcher', 'Oppgaver'];
+      const names = ['Sensorer', 'Vanning', 'Feltlogg', 'Klima', 'Kunnskapsbase', 'Batcher', 'Oppgaver', 'Tregrupper'];
       setUnavailable(names.filter((_, index) => results[index].status === 'rejected'));
       const value = <T,>(result: PromiseSettledResult<T>, fallback: T): T => result.status === 'fulfilled' ? result.value : fallback;
       setReadings(value(results[0], []));
@@ -256,6 +212,7 @@ const FarmAdvisorView: React.FC = () => {
       setIntelligence(value(results[4], null as any));
       setBatches(value(results[5], []));
       setTasks(value(results[6], []));
+      setTreeGroups(value(results[7], []));
       setLastRefresh(new Date());
     } finally {
       setIsLoading(false);
@@ -264,7 +221,7 @@ const FarmAdvisorView: React.FC = () => {
 
   useEffect(() => { loadData(); }, []);
 
-  const recommendations = useMemo(() => isLoading ? [] : buildRecommendations({ readings, irrigationEvents, observations, climate, batches, tasks, unavailable }), [isLoading, readings, irrigationEvents, observations, climate, batches, tasks, unavailable]);
+  const recommendations = useMemo(() => isLoading ? [] : buildRecommendations({ readings, treeGroups, irrigationEvents, observations, climate, batches, tasks, unavailable }), [isLoading, readings, treeGroups, irrigationEvents, observations, climate, batches, tasks, unavailable]);
   const critical = recommendations.filter(r => r.priority === 'critical').length;
   const high = recommendations.filter(r => r.priority === 'high').length;
   const medium = recommendations.filter(r => r.priority === 'medium').length;
@@ -281,7 +238,7 @@ const FarmAdvisorView: React.FC = () => {
         </button>
       </div>
 
-      {isLoading ? <p role="status" className="text-sm text-slate-400">Kontrollerer datakilder…</p> : <div role="status" className="rounded-2xl border border-white/10 p-4 text-sm text-slate-300">{7 - unavailable.length}/7 datakilder tilgjengelige.{unavailable.length ? ` Mangler: ${unavailable.join(", ")}.` : " Tilgjengelig betyr ikke at kilden inneholder registreringer."}</div>}
+      {isLoading ? <p role="status" className="text-sm text-slate-400">Kontrollerer datakilder…</p> : <div role="status" className="rounded-2xl border border-white/10 p-4 text-sm text-slate-300">{8 - unavailable.length}/8 datakilder tilgjengelige.{unavailable.length ? ` Mangler: ${unavailable.join(", ")}.` : " Tilgjengelig betyr ikke at kilden inneholder registreringer."}</div>}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
           { label: 'Kritisk', value: critical, icon: <AlertTriangle size={18} />, cls: 'border-red-500/20 bg-red-500/10 text-red-400' },

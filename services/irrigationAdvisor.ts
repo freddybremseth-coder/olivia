@@ -1,4 +1,4 @@
-import type { SensorReading, IrrigationEvent } from '../types/farmIoT';
+import type { SensorReading, IrrigationEvent, TreeGroup } from '../types/farmIoT';
 import { isSensorReadingOperationallyUsable } from './farmIoT';
 
 export type IrrigationAdvisorSeverity = 'optimal' | 'watch' | 'warning' | 'critical';
@@ -49,26 +49,27 @@ export interface IrrigationZoneAdvice {
   };
 }
 
-function latestByType(readings: SensorReading[], type: string, zoneId?: string): SensorReading | undefined {
-  return readings
-    .filter(reading => reading.type === type && (!zoneId || reading.zone_id === zoneId) && isSensorReadingOperationallyUsable(reading))
-    .sort((a, b) => new Date(b.measured_at).getTime() - new Date(a.measured_at).getTime())[0];
+// Keep measurements from distinct parcels, zones and tree groups separate.
+function scopeKey(r:SensorReading):string{
+  return r.tree_group_id?'group:'+r.tree_group_id:r.zone_id?'zone:'+r.zone_id:r.parcel_id?'parcel:'+r.parcel_id:'unmapped:'+r.sensor_id;
 }
-
-function latestByTypeAndDepth(readings: SensorReading[], type: string, depth: number, zoneId?: string): SensorReading | undefined {
-  return readings
-    .filter(reading => {
-      const depthOk = typeof reading.depth_cm === 'number' ? Math.abs(reading.depth_cm - depth) <= 15 : false;
-      return reading.type === type && depthOk && (!zoneId || reading.zone_id === zoneId) && isSensorReadingOperationallyUsable(reading);
-    })
-    .sort((a, b) => new Date(b.measured_at).getTime() - new Date(a.measured_at).getTime())[0];
+function usable(r:SensorReading):boolean{
+  const units:Partial<Record<string,string[]>>={soil_moisture:['%'],soil_ec:['ds/m'],water_ec:['ds/m'],flow:['l/min'],pressure:['bar']};
+  return isSensorReadingOperationallyUsable(r)&&Number.isFinite(r.value)&&r.value>=0&&!!units[r.type]?.includes((r.unit||'').trim().toLowerCase())&&(r.type!=='soil_moisture'||r.value<=100);
 }
-
-function uniqueZones(readings: SensorReading[]): string[] {
-  const zones = readings.map(reading => reading.zone_id || 'farm').filter(Boolean);
-  return Array.from(new Set(zones));
+function latestByType(readings:SensorReading[],type:string):SensorReading|undefined{
+  return readings.filter(r=>r.type===type&&usable(r)).sort((a,b)=>Date.parse(b.measured_at)-Date.parse(a.measured_at))[0];
 }
-
+function latestByTypeAndDepth(readings:SensorReading[],type:string,depth:number):SensorReading|undefined{
+  return latestByType(readings.filter(r=>typeof r.depth_cm==='number'&&Math.abs(r.depth_cm-depth)<=5),type);
+}
+export function treeWaterContext(group?:TreeGroup):string{
+  const age=group?.age_years;
+  if(age==null||!Number.isFinite(age)||age<0)return 'Tregruppe/alder ikke avklart: bekreft etableringsstatus og vannbehov i felt.';
+  if(age<=2)return 'Ung tregruppe (foreløpig planleggingskategori 0–2 år): prioriter etableringskontroll og overlevelse. Kontroller rotsonen og vanntilgang.';
+  if(age>=100&&/changlot\s*real/i.test(group?.variety||''))return 'Historisk Changlot Real: individuell feltkontroll og bevaring. Ikke bruk standard vanningsdose.';
+  return 'Tregruppe over to år etter registrert alder: bekreft om den er etablert. For etablerte trær vurderes begrenset vanning etter faktisk behov.';
+}
 function confidenceScore(reasons: string[], values: IrrigationZoneAdvice['values']): number {
   let score = 0.35;
   if (typeof values.soil_moisture_30cm === 'number') score += 0.18;
@@ -95,16 +96,18 @@ export function buildIrrigationZoneAdvice(params: {
   readings: SensorReading[];
   climate?: ClimateWaterInput;
   irrigationEvents?: IrrigationEvent[];
+  treeGroup?: TreeGroup;
 }): IrrigationZoneAdvice {
   const { zoneId, zoneName, readings, climate = {}, irrigationEvents = [] } = params;
+  const context=treeWaterContext(params.treeGroup);
 
-  const m30 = latestByTypeAndDepth(readings, 'soil_moisture', 30, zoneId) || latestByType(readings, 'soil_moisture', zoneId);
-  const m60 = latestByTypeAndDepth(readings, 'soil_moisture', 60, zoneId);
-  const soilEc = latestByType(readings, 'soil_ec', zoneId);
-  const waterEc = latestByType(readings, 'water_ec') || latestByType(readings, 'water_ec', zoneId);
-  const flow = latestByType(readings, 'flow', zoneId) || latestByType(readings, 'flow');
-  const pressure = latestByType(readings, 'pressure', zoneId) || latestByType(readings, 'pressure');
-  const recentIrrigation = recentIrrigationForZone(irrigationEvents, zoneId);
+  const m30 = latestByTypeAndDepth(readings, 'soil_moisture', 30);
+  const m60 = latestByTypeAndDepth(readings, 'soil_moisture', 60);
+  const soilEc = latestByType(readings, 'soil_ec');
+  const waterEc = latestByType(readings, 'water_ec');
+  const flow = latestByType(readings, 'flow');
+  const pressure = latestByType(readings, 'pressure');
+  const recentIrrigation = zoneId.startsWith('zone:')?recentIrrigationForZone(irrigationEvents,zoneId.slice(5)):undefined;
 
   const values: IrrigationZoneAdvice['values'] = {
     soil_moisture_30cm: m30?.value,
@@ -118,8 +121,8 @@ export function buildIrrigationZoneAdvice(params: {
     forecastRain7d: climate.forecastRain7d,
   };
 
-  const treeGroup = m30?.tree_group || m60?.tree_group || soilEc?.tree_group;
-  const reasons: string[] = [];
+  const treeGroup = params.treeGroup?.name || m30?.tree_group || m60?.tree_group || soilEc?.tree_group;
+  const reasons: string[] = [context];
   const usableSensorCount=[m30,m60,soilEc,waterEc,flow,pressure].filter(Boolean).length;
   if(!usableSensorCount){
     return{
@@ -131,84 +134,38 @@ export function buildIrrigationZoneAdvice(params: {
       title:'Mangler ferske, brukbare sensordata',
       message:'Olivia gir ikke vanningsbeslutning for sonen før en relevant måling er fersk og består kvalitetsporten.',
       confidence:0.2,
-      reasons:['Gamle eller lavkvalitets sensormålinger brukes ikke som dagens vanningsgrunnlag.'],
+      reasons:[context,'Gamle, uegnede eller lavkvalitets målinger brukes ikke som dagens vanningsgrunnlag.'],
       values,
     };
   }
-  let severity: IrrigationAdvisorSeverity = 'optimal';
-  let action: IrrigationAdvisorAction = 'no_action';
-  let title = 'Ingen vanning nødvendig nå';
-  let message = 'Sensor- og klimabildet tilsier at sonen kan overvåkes videre.';
-
-  if (typeof pressure?.value === 'number' && typeof flow?.value === 'number' && pressure.value < 0.8 && flow.value > 5) {
-    reasons.push(`Lavt trykk (${pressure.value}${pressure.unit}) samtidig som flow er aktiv (${flow.value}${flow.unit}).`);
-    severity = 'warning';
-    action = 'inspect_dripline';
-    title = 'Sjekk vanningssystem før mer vanning';
-    message = 'Trykk/flow tyder på mulig lekkasje, tett filter, pumpeproblem eller skadet dryppslange.';
+  let severity: IrrigationAdvisorSeverity = 'watch';
+  let action: IrrigationAdvisorAction = 'monitor';
+  let title = 'Følg med – vannbehov ikke bekreftet';
+  let message = 'Tilgjengelige signaler er ikke alene nok til å fastslå vannbehov. '+context;
+  if (pressure && flow && pressure.value < 0.8 && flow.value > 5 && !!pressure.zone_id && pressure.zone_id===flow.zone_id && pressure.parcel_id===flow.parcel_id && pressure.tree_group_id===flow.tree_group_id && Math.abs(Date.parse(pressure.measured_at)-Date.parse(flow.measured_at))<=15*60*1000) {
+    severity='warning';action='inspect_dripline';title='Kontroller aktiv vanningssektor';
+    message='Lavt trykk og aktiv flow i samme registrerte område. Bekreft at målingene gjelder samme anlegg og tidspunkt før tiltak.';
+    reasons.push('Trykk '+pressure.value+' bar, flow '+flow.value+' L/min.');
   }
-
-  if (typeof soilEc?.value === 'number' && soilEc.value > 2.5) {
-    reasons.push(`Jord-EC er forhøyet (${soilEc.value}${soilEc.unit}).`);
-    if (severity !== 'warning') severity = 'watch';
-    if (action === 'no_action') action = 'check_salinity';
+  if ((soilEc && soilEc.value>2.5)||(waterEc && waterEc.value>1.8)){
+    reasons.push('EC over generell varslingsgrense. Kontroller målemetode, jord og vannkilde.');
+    if(action==='monitor'){severity='warning';action='check_salinity';title='Kontroller saltstatus';message='Bekreft målemetode og vannkvalitet før tiltak.';}
   }
-
-  if (typeof waterEc?.value === 'number' && waterEc.value > 1.8) {
-    reasons.push(`Vann-EC er forhøyet (${waterEc.value}${waterEc.unit}).`);
-    if (severity !== 'warning') severity = 'watch';
-    if (action === 'no_action') action = 'check_salinity';
+  if((m60&&m60.value<28)||(m30&&m30.value<30)){
+    severity='critical';
+    reasons.push('Lav jordfuktmåling etter generell varslingsgrense. Grensen er ikke kalibrert til tregruppe eller jordtype.');
+    if(action==='monitor'){title='Prioriter feltkontroll av jordfuktighet';message=context+' Ingen automatisk vanningsdose eller tidspunkt.';}
+  }else if(m30&&m30.value<38){
+    reasons.push('Følg utviklingen i jordfuktighet; generell terskel er kun et kontrollsignal.');
   }
-
-  if (typeof m60?.value === 'number' && m60.value < 28) {
-    reasons.push(`Dyp jordfukt er kritisk lav (${m60.value}${m60.unit} på ca. ${m60.depth_cm || 60} cm).`);
-    severity = 'critical';
-    action = 'irrigate_evening';
-    title = 'Prioriter vanning i rotsonen';
-    message = 'Dyp jordfukt er lav. Vann etter solnedgang/kveld for bedre effekt og mindre fordamping.';
-  } else if (typeof m30?.value === 'number' && m30.value < 30) {
-    reasons.push(`Overflate-/middels jordfukt er kritisk lav (${m30.value}${m30.unit}).`);
-    severity = 'critical';
-    action = 'irrigate_evening';
-    title = 'Kritisk lav jordfuktighet';
-    message = 'Sonen bør vannes eller kontrolleres i felt så snart som praktisk mulig.';
-  } else if (typeof m30?.value === 'number' && m30.value < 38) {
-    reasons.push(`Jordfukt nærmer seg lavt nivå (${m30.value}${m30.unit}).`);
-    if (severity === 'optimal') severity = 'watch';
-    if (action === 'no_action') action = 'monitor';
-    title = 'Følg med på jordfuktighet';
-    message = 'Overvåk neste målinger. Vurder lett kvelds-/nattvanning hvis nivået fortsetter ned.';
+  if(!m30&&!m60)reasons.push('Ingen fersk, egnet jordfuktmåling på ca. 30 eller 60 cm. Kontroller relevant rotdybde i felt.');
+  if(typeof climate.deficit7d==='number'&&climate.deficit7d>25)reasons.push('Modellert klimatisk underskudd '+Math.round(climate.deficit7d)+' mm siste 7 dager. Ikke direkte vannbehov.');
+  if(typeof climate.forecastRain7d==='number')reasons.push('Modellert regnvarsel '+Math.round(climate.forecastRain7d)+' mm neste 7 dager. Kontroller faktisk regn.');
+  if(recentIrrigation){
+    const hoursSince=(Date.now()-Date.parse(recentIrrigation.started_at))/36e5;
+    if(hoursSince>=0&&hoursSince<24)reasons.push('Registrert vanning i sonen for ca. '+Math.round(hoursSince)+' timer siden.');
   }
-
-  if (typeof climate.deficit7d === 'number' && climate.deficit7d > 25) {
-    reasons.push(`Siste 7 dager har klimatisk vannunderskudd på ca. ${Math.round(climate.deficit7d)} mm.`);
-    if (severity === 'optimal') severity = 'watch';
-    if (action === 'no_action') action = 'monitor';
-  }
-
-  if (typeof climate.rain7d === 'number' && climate.rain7d < 5) {
-    reasons.push(`Lite regn siste 7 dager (${Math.round(climate.rain7d)} mm).`);
-  }
-
-  if (typeof climate.forecastRain7d === 'number' && climate.forecastRain7d > 15 && severity !== 'critical') {
-    reasons.push(`Det er meldt ca. ${Math.round(climate.forecastRain7d)} mm regn de neste 7 dagene.`);
-    if (action === 'irrigate_evening') action = 'monitor';
-    if (severity === 'warning') severity = 'watch';
-    message = 'Det er regn i prognosen. Vent med større vanning hvis felt og jordfukt tillater det.';
-  }
-
-  if (recentIrrigation) {
-    const hoursSince = (Date.now() - new Date(recentIrrigation.started_at).getTime()) / 36e5;
-    if (hoursSince < 24) {
-      reasons.push(`Sonen ble vannet for ca. ${Math.round(hoursSince)} timer siden.`);
-      if (severity !== 'critical' && action === 'irrigate_evening') action = 'monitor';
-    }
-  }
-
-  const recommended_minutes = undefined;
-  if(action==='irrigate_evening'){
-    reasons.push('Varighet beregnes ikke automatisk før Olivia har dokumentert kapasitet/emitterdata for sonen.');
-  }
+  const recommended_minutes=undefined;
   const confidence = confidenceScore(reasons, values);
 
   return {
@@ -220,7 +177,7 @@ export function buildIrrigationZoneAdvice(params: {
     title,
     message,
     recommended_minutes,
-    recommended_timing: action === 'irrigate_evening' ? 'Etter kl. 20:00 / kveld-natt' : undefined,
+    recommended_timing: undefined,
     confidence,
     reasons: reasons.length ? reasons : ['Ingen tydelige avvik i tilgjengelige sensorer og klimadata.'],
     values,
@@ -232,17 +189,22 @@ export function buildIrrigationAdvice(params: {
   climate?: ClimateWaterInput;
   irrigationEvents?: IrrigationEvent[];
   zoneNames?: Record<string, string>;
+  treeGroups?: TreeGroup[];
 }): IrrigationZoneAdvice[] {
-  const zones = uniqueZones(params.readings);
-  const relevantZones = zones.length ? zones : ['farm'];
-  return relevantZones
-    .map(zoneId => buildIrrigationZoneAdvice({
-      zoneId,
-      zoneName: params.zoneNames?.[zoneId],
-      readings: params.readings,
-      climate: params.climate,
-      irrigationEvents: params.irrigationEvents,
-    }))
+  const scoped=new Map<string,SensorReading[]>();
+  for(const reading of params.readings){
+    const key=scopeKey(reading);
+    scoped.set(key,[...(scoped.get(key)||[]),reading]);
+  }
+  for(const group of params.treeGroups||[])if(!scoped.has('group:'+group.id))scoped.set('group:'+group.id,[]);
+  if(!scoped.size)scoped.set('unmapped',[]);
+  return [...scoped.entries()].map(([key,readings])=>{
+    const group=(params.treeGroups||[]).find(g=>key==='group:'+g.id && readings.every(r=>(!r.parcel_id||r.parcel_id===g.parcel_id)&&(!r.zone_id||!g.zone_id||r.zone_id===g.zone_id)));
+    return buildIrrigationZoneAdvice({
+      zoneId:key,zoneName:group?.name||params.zoneNames?.[key.slice(5)]||(key==='unmapped'?'Ikke kartlagt':key),
+      readings,climate:params.climate,irrigationEvents:params.irrigationEvents,treeGroup:group,
+    });
+  })
     .sort((a, b) => {
       const order = { critical: 4, warning: 3, watch: 2, optimal: 1 };
       return order[b.severity] - order[a.severity] || b.confidence - a.confidence;
