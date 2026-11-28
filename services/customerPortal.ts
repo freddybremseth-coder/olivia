@@ -9,9 +9,7 @@ import {
   UserProfile,
 } from '../types';
 import { isSupabaseConfigured, supabase } from './supabaseClient';
-import { upsertProfile } from './auth';
 
-const PROFILE_KEY = 'olivia_b2b_customer_profile_v1';
 const ORDERS_KEY = 'olivia_b2b_orders_v1';
 const MESSAGES_KEY = 'olivia_b2b_messages_v1';
 
@@ -54,10 +52,8 @@ export function customerFromUser(user: UserProfile): B2BCustomerProfile {
 }
 
 export async function fetchCustomerPortalData(user: UserProfile): Promise<CustomerPortalData> {
-  const fallbackCustomer = loadLocalProfile(user);
-  if (!isSupabaseConfigured) return localPortalData(fallbackCustomer);
-
-  const customer = await ensureCustomer(fallbackCustomer);
+  if (!isSupabaseConfigured) throw new Error('Kundeportalen krever aktiv servertilkobling.');
+  const customer = await ensureCustomer(customerFromUser(user));
   const [orders, invoices, shipments, messages] = await Promise.all([
     fetchOrders(customer.id),
     fetchInvoices(customer.id),
@@ -75,26 +71,15 @@ export async function fetchCustomerPortalData(user: UserProfile): Promise<Custom
 }
 
 export async function saveCustomerProfile(user: UserProfile, customer: B2BCustomerProfile): Promise<B2BCustomerProfile> {
-  const nextUser: UserProfile = {
-    ...user,
-    name: customer.contactName,
-    email: customer.email,
-    company: customer.company,
-    phone: customer.phone,
-    billingAddress: customer.billingAddress,
-    shippingAddress: customer.shippingAddress,
-    taxId: customer.taxId,
-  };
-
-  localStorage.setItem(PROFILE_KEY, JSON.stringify(customer));
-  if (!isSupabaseConfigured) return customer;
-
-  await upsertProfile(nextUser);
-  const { error } = await supabase
-    .from('commerce_customers')
-    .upsert(customerToRow(customer), { onConflict: 'id' });
-  if (error) throw new Error(error.message);
-  return customer;
+  if(!isSupabaseConfigured)throw new Error('Kundeprofilen ble ikke lagret: servertilkobling mangler.');
+  if(customer.profileId!==user.id)throw new Error('Kundeprofilen tilhører ikke innlogget konto.');
+  const {data,error}=await supabase.from('commerce_customers').update({
+    company:customer.company,contact_name:customer.contactName,email:customer.email,phone:customer.phone||null,
+    billing_address:customer.billingAddress||null,shipping_address:customer.shippingAddress||null,tax_id:customer.taxId||null,
+    preferred_locale:(customer as any).preferredLocale||'no',
+  }).eq('id',customer.id).eq('profile_id',user.id).select('*').single();
+  if(error)throw new Error(error.message);
+  return rowToCustomer(data);
 }
 
 export async function placeCustomerOrder(customer: B2BCustomerProfile, product: CommerceProduct, quantity: number, notes: string): Promise<CommerceOrder> {
@@ -176,11 +161,7 @@ export async function sendCustomerMessage(customer: B2BCustomerProfile, profileI
     createdAt: new Date().toISOString(),
   };
 
-  if (!isSupabaseConfigured) {
-    const localMessages = loadLocalMessages();
-    localStorage.setItem(MESSAGES_KEY, JSON.stringify([message, ...localMessages]));
-    return message;
-  }
+  if (!isSupabaseConfigured) throw new Error('Meldingen ble ikke sendt: servertilkobling mangler.');
 
   const { error } = await supabase
     .from('commerce_messages')
@@ -249,16 +230,6 @@ export async function fetchCommerceBusinessMetrics(strict = false): Promise<Comm
   return calculateMetrics(orders, invoices, messages);
 }
 
-function loadLocalProfile(user: UserProfile): B2BCustomerProfile {
-  try {
-    const stored = localStorage.getItem(PROFILE_KEY);
-    if (stored) return { ...customerFromUser(user), ...JSON.parse(stored) };
-  } catch {
-    // Keep the portal usable if stored demo data is malformed.
-  }
-  return customerFromUser(user);
-}
-
 function loadLocalOrders(): CommerceOrder[] {
   try {
     return JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
@@ -275,18 +246,6 @@ function loadLocalMessages(): CommerceMessage[] {
   }
 }
 
-function localPortalData(customer: B2BCustomerProfile): CustomerPortalData {
-  const orders = loadLocalOrders().filter(order => !order.customerId || order.customerId === customer.id);
-  const messages = loadLocalMessages().filter(message => !message.customerId || message.customerId === customer.id);
-  return {
-    customer,
-    orders: orders.filter(order => order.status.toLowerCase() !== 'test' && order.totalAmount > 0),
-    invoices: [],
-    shipments: [],
-    messages,
-  };
-}
-
 function calculateMetrics(
   orders: CommerceOrder[],
   invoices: CommerceInvoice[],
@@ -301,10 +260,10 @@ function calculateMetrics(
     const status = normalizedStatus(order.status);
     return ['sendt', 'shipped', 'på vei', 'levert'].some(term => status.includes(term));
   }).length;
-  const paidInvoices = invoices.filter(invoice => normalizedStatus(invoice.status).includes('betalt') || normalizedStatus(invoice.status).includes('paid')).length;
+  const paidInvoices = invoices.filter(invoice => ['betalt','paid'].includes(normalizedStatus(invoice.status).trim())).length;
   const outstandingInvoices = invoices.filter(invoice => {
     const status = normalizedStatus(invoice.status);
-    return !status.includes('betalt') && !status.includes('paid') && !status.includes('kreditert');
+    return !['betalt','paid','kreditert','credited','cancelled','canceled','kansellert','utkast','draft'].includes(status.trim());
   });
   const invoicedOrderIds = new Set(invoices.map(invoice => invoice.orderId).filter(Boolean));
 
@@ -316,7 +275,7 @@ function calculateMetrics(
     paidInvoices,
     unpaidAmount: outstandingInvoices.reduce((sum, invoice) => sum + invoice.totalAmount, 0),
     paidAmount: invoices
-      .filter(invoice => normalizedStatus(invoice.status).includes('betalt') || normalizedStatus(invoice.status).includes('paid'))
+      .filter(invoice => ['betalt','paid'].includes(normalizedStatus(invoice.status).trim()))
       .reduce((sum, invoice) => sum + invoice.totalAmount, 0),
     orderValue: orders.reduce((sum, order) => sum + order.totalAmount, 0),
     openMessages: messages.filter(message => {

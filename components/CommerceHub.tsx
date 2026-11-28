@@ -95,7 +95,7 @@ interface CommerceHubProps {
 }
 
 const CommerceHub: React.FC<CommerceHubProps> = ({ user, mode = 'backend' }) => {
-  if (mode === 'customer' && user) return <CustomerPortal user={user} />;
+  if (mode === 'customer' && user) return <CustomerPortal key={user.id} user={user} />;
 
   const [activeTab, setActiveTab] = useState<CommerceTab>('products');
   const [adminRows, setAdminRows] = useState<AdminRows>({
@@ -263,6 +263,8 @@ function CustomerPortal({ user }: { user: UserProfile }) {
   const [messageSubject, setMessageSubject] = useState('');
   const [messageBody, setMessageBody] = useState('');
   const [statusMessage, setStatusMessage] = useState('Henter kundeportal...');
+  const [portalReady,setPortalReady]=useState(false);
+  const [busy,setBusy]=useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -274,10 +276,12 @@ function CustomerPortal({ user }: { user: UserProfile }) {
       setProducts(productRows);
       setSelectedProductId(productRows[0]?.id ?? '');
       setPortalData(data);
+      setPortalReady(true);
       setStatusMessage('Kundeportalen er koblet til Olivia OS.');
     }).catch(error => {
       if (cancelled) return;
-      setStatusMessage(error instanceof Error ? error.message : 'Kundeportalen bruker lokale data akkurat nå.');
+      setPortalReady(false);
+      setStatusMessage(error instanceof Error ? error.message : 'Kundeportalen kunne ikke lastes fra serveren.');
     });
     return () => { cancelled = true; };
   }, [user]);
@@ -295,7 +299,8 @@ function CustomerPortal({ user }: { user: UserProfile }) {
   ];
 
   const submitOrder = async () => {
-    if (!selectedProduct) return;
+    if (!selectedProduct||!portalReady||busy) return;
+    setBusy(true);
     setStatusMessage('Sender ordre til Olivia OS...');
     try {
       const order = await placeCustomerOrder(portalData.customer, selectedProduct, quantity, orderNote);
@@ -304,11 +309,12 @@ function CustomerPortal({ user }: { user: UserProfile }) {
       setStatusMessage('Ordren er sendt. Du ser den nå i portalen, og Olivia OS mottar den i ordrelisten.');
     } catch (error) {
       setStatusMessage(error instanceof Error ? error.message : 'Kunne ikke sende ordren akkurat nå.');
-    }
+    } finally {setBusy(false);}
   };
 
   const submitMessage = async () => {
-    if (!messageSubject.trim() || !messageBody.trim()) return;
+    if (!portalReady||busy||!messageSubject.trim() || !messageBody.trim()) return;
+    setBusy(true);
     setStatusMessage('Sender melding til Olivia OS...');
     try {
       const message = await sendCustomerMessage(portalData.customer, user.id, messageSubject.trim(), messageBody.trim());
@@ -318,18 +324,20 @@ function CustomerPortal({ user }: { user: UserProfile }) {
       setStatusMessage('Meldingen er sendt til Olivia OS.');
     } catch (error) {
       setStatusMessage(error instanceof Error ? error.message : 'Kunne ikke sende meldingen akkurat nå.');
-    }
+    } finally {setBusy(false);}
   };
 
   const saveProfile = async (customer: B2BCustomerProfile) => {
+    if(!portalReady||busy)return;
+    setBusy(true);
     setStatusMessage('Oppdaterer kundedata i Supabase...');
     try {
       const saved = await saveCustomerProfile(user, customer);
       setPortalData(current => ({ ...current, customer: saved }));
       setStatusMessage('Kundedata er oppdatert og brukes videre på ordre, faktura og forsendelser.');
     } catch (error) {
-      setStatusMessage(error instanceof Error ? error.message : 'Kundedata ble bare lagret lokalt.');
-    }
+      setStatusMessage(error instanceof Error ? error.message : 'Kundedata ble ikke bekreftet lagret.');
+    } finally {setBusy(false);}
   };
 
   return (
@@ -581,7 +589,7 @@ function CustomerProfilePanel({ customer, onSave }: { customer: B2BCustomerProfi
         <Field label="E-post"><input value={draft.email} onChange={event => update('email', event.target.value)} className="form-input" /></Field>
         <Field label="Telefon"><input value={draft.phone || ''} onChange={event => update('phone', event.target.value)} className="form-input" /></Field>
         <Field label="VAT / org.nr."><input value={draft.taxId || ''} onChange={event => update('taxId', event.target.value)} className="form-input" /></Field>
-        <Field label="Betalingsvilkår"><input value={draft.paymentTerms} onChange={event => update('paymentTerms', event.target.value)} className="form-input" /></Field>
+        <Field label="Betalingsvilkår (fastsatt av Doña Anna)"><input value={customer.paymentTerms} readOnly className="form-input opacity-70" /></Field>
         <Field label="Språk for meldinger">
           <select value={(draft as any).preferredLocale || 'no'} onChange={event => setDraft(current => ({ ...current, preferredLocale: event.target.value } as any))} className="form-input">
             <option value="no">Norsk</option>
