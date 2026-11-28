@@ -42,6 +42,7 @@ import {
   fetchRecentIrrigationEvents,
   type FarmDecisionAdvice,
 } from '../services/farmIoT';
+import FarmQuickActions from './FarmQuickActions';
 import DonaAnnaBrandMark from './DonaAnnaBrandMark';
 import { fetchCommerceAttention, type CommerceAttention } from '../services/commerceAttention';
 import { fetchCommercialReadiness, type CommercialReadiness } from '../services/commerceReadiness';
@@ -291,12 +292,12 @@ function buildActionCards(advice: FarmDecisionAdvice, readings: SensorReading[],
 
   if (advice.recommended_action === 'irrigate') {
     cards.push({
-      title: 'Prioriter vanning',
-      description: 'Sjekk jordfukt på riktig dybde og vann unge/svake trær først.',
+      title: 'Kontroller lav jordfuktighet',
+      description: 'Sjekk jordfukt på riktig dybde, treets alder og faktisk tilstand før du vurderer vanning.',
       priority: 'Kritisk',
       icon: <Droplets size={18} />,
       targetTab: 'irrigation',
-      actionLabel: 'Åpne vanning',
+      actionLabel: 'Vurder vannbehov',
     });
   }
 
@@ -789,7 +790,7 @@ const DonaAnnaDailyDashboard: React.FC<{ onNavigate?: (tab: string) => void; onS
   const [fixedPointReviews,setFixedPointReviews]=useState<FarmGeoLandmark[]>([]);
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [isLoading, setIsLoading] = useState(false);
-  const [lastRefresh, setLastRefresh] = useState(new Date());
+  const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [sourceFailures, setSourceFailures] = useState<string[]>([]);
 
@@ -801,10 +802,10 @@ const DonaAnnaDailyDashboard: React.FC<{ onNavigate?: (tab: string) => void; onS
     try {
       const failures:string[]=[];
       const [latestReadings, openAlerts, recentIrrigation, recentObservations, commerceRows, readiness, seasonStatus, executionStatus, truthStatus, intelligenceStatus, questionRows, issueRows, forecast, mappingCoverage, dueFixedPoints] = await Promise.all([
-        safeLoad(fetchLatestSensorReadings(300),'Sensorer',[],failures),
-        safeLoad(fetchOpenSensorAlerts(),'Sensorvarsler',[],failures),
-        safeLoad(fetchRecentIrrigationEvents(10),'Vanningslogg',[],failures),
-        safeLoad(fetchRecentFarmObservations(10),'Feltobservasjoner',[],failures),
+        safeLoad(fetchLatestSensorReadings(300, true),'Sensorer',[],failures),
+        safeLoad(fetchOpenSensorAlerts(true),'Sensorvarsler',[],failures),
+        safeLoad(fetchRecentIrrigationEvents(10, true),'Vanningslogg',[],failures),
+        safeLoad(fetchRecentFarmObservations(10, true),'Feltobservasjoner',[],failures),
         safeLoad(fetchCommerceAttention(),'Ordre og faktura',[],failures),
         safeLoad(fetchCommercialReadiness(),'Kommersiell klargjøring',null,failures),
         safeLoad(fetchSeasonReadiness(),'Sesongklarhet',null,failures),
@@ -873,7 +874,8 @@ const DonaAnnaDailyDashboard: React.FC<{ onNavigate?: (tab: string) => void; onS
     };
   }, [loadDashboard]);
 
-  const actions = buildActionCards(advice, readings, alerts, irrigationEvents, observations);
+  const fieldSourceFailure = sourceFailures.some(source => ['Sensorer','Sensorvarsler','Vanningslogg','Feltobservasjoner','Daily'].includes(source));
+  const actions = fieldSourceFailure || loadState === 'loading' ? [] : buildActionCards(advice, readings, alerts, irrigationEvents, observations);
   const topFive = buildDailyTopFive({farmTruth,farmQuestions,seasonExecution,actions,activeIssues,fixedPointReviews});
   const delaySummary = buildDelaySummary(farmTruth);
   const parcelAttention = buildParcelAttention(farmTruth);
@@ -889,7 +891,7 @@ const DonaAnnaDailyDashboard: React.FC<{ onNavigate?: (tab: string) => void; onS
   const dueSoonInvoices = commerceAttention.filter(item => item.event_type === 'invoice_due_soon');
   const workActivities=workActivitiesForContext({
     yearWheel:farmTruth?.yearWheel||[],
-    includeIrrigation:advice.recommended_action==='irrigate',
+    includeIrrigation:!fieldSourceFailure && loadState!=='loading' && advice.recommended_action==='irrigate',
   });
   const workWindows=workActivities.map(activity=>bestWorkWindow(activity,workForecast));
 
@@ -902,12 +904,12 @@ const DonaAnnaDailyDashboard: React.FC<{ onNavigate?: (tab: string) => void; onS
             <DonaAnnaBrandMark variant="symbol" size="md" showText={false} />
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.35em] text-[#d9b657]">Doña Anna · Olivia</p>
-              <h2 className="text-3xl font-bold text-white tracking-tight flex items-center gap-3 mt-1"><Leaf className="text-green-400" /> Daily Dashboard</h2>
-              <p className="text-slate-400 text-sm mt-2">Dagsbilde basert på ekte Supabase-data fra sensorer, varsler, vanning og feltobservasjoner.</p>
-              <p className="text-slate-500 text-xs font-bold uppercase tracking-widest mt-2">Biar · {sourceLabel} · Oppdatert {lastRefresh.toLocaleTimeString('no-NO', { hour: '2-digit', minute: '2-digit' })}</p>
+              <h2 className="text-3xl font-bold text-white tracking-tight flex items-center gap-3 mt-1"><Leaf className="text-green-400" /> Min arbeidsdag</h2>
+              <p className="text-slate-400 text-sm mt-2">Dagens prioriteringer, høsting og gårdsdrift – fra registrerte data og tydelig merkede råd.</p>
+              <p className="text-slate-500 text-xs font-bold uppercase tracking-widest mt-2">Biar · {sourceLabel} · {lastRefresh ? `Sist kontrollert ${lastRefresh.toLocaleTimeString('no-NO', { hour: '2-digit', minute: '2-digit' })}` : 'Ikke kontrollert ennå'}</p>
             </div>
           </div>
-          <button onClick={loadDashboard} className="p-3.5 glass border border-white/10 rounded-2xl text-[#d9b657] hover:bg-white/5 transition-all">
+          <button aria-label="Oppdater dagsdata" disabled={isLoading} onClick={loadDashboard} className="p-3.5 glass border border-white/10 rounded-2xl text-[#d9b657] hover:bg-white/5 transition-all">
             <RefreshCcw size={18} className={isLoading ? 'animate-spin' : ''} />
           </button>
         </div>
@@ -932,6 +934,35 @@ const DonaAnnaDailyDashboard: React.FC<{ onNavigate?: (tab: string) => void; onS
       {isLoading && loadState === 'loading' ? (
         <div className="glass rounded-[2rem] p-8 border border-white/10 text-slate-400 flex items-center gap-3"><Loader2 size={18} className="animate-spin" /> Henter dagsdata fra Supabase...</div>
       ) : null}
+
+      <FarmQuickActions onNavigate={onNavigate} />
+      {onNavigate && <button onClick={()=>onNavigate('farm_overview')} className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-bold text-slate-200">Se gårdens nøkkeltall →</button>}
+      {loadState !== 'loading' && (<div className="glass rounded-[2rem] p-6 border border-[#d9b657]/20 bg-[#d9b657]/[0.035]">
+        <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
+          <div>
+            <p className="text-[10px] uppercase tracking-[0.26em] font-black text-[#d9b657]">Dette bør du gjøre i dag</p>
+            <h3 className="text-2xl font-black text-white mt-1">Olivia Top 5</h3>
+            <p className="text-xs text-slate-500 mt-2">Prioritert fra årshjul, åpne avklaringer, sesongstatus og feltdata. Utført arbeid registreres fortsatt bare når du bekrefter det.</p>
+          </div>
+          <div className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-xs text-slate-400">{topFive.length} prioritert{topFive.length===1?'':'e'}</div>
+        </div>
+        <div className="space-y-3 mt-5">
+          {topFive.map((item,index)=><div key={item.id} className={`rounded-2xl border p-4 ${priorityClass(item.priority)}`}>
+            <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
+              <div className="flex gap-3 min-w-0">
+                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border border-white/10 bg-black/20 text-xs font-black">{index+1}</div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2"><span className="text-[9px] font-black uppercase tracking-widest">{item.priority}</span><span className="rounded-full border border-white/10 bg-black/20 px-2 py-0.5 text-[9px] text-slate-400">{item.source}</span></div>
+                  <p className="text-sm font-black text-white mt-1">{item.title}</p>
+                  <p className="text-xs text-slate-400 mt-1 leading-relaxed">{item.description}</p>
+                </div>
+              </div>
+              {item.targetTab&&onNavigate&&<button onClick={()=>onNavigate(item.targetTab!)} className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-xs font-bold text-white hover:bg-black/30 whitespace-nowrap">{item.actionLabel||'Åpne'} →</button>}
+            </div>
+          </div>)}
+          {!topFive.length&&<div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-slate-300 flex items-center gap-3"><CheckCircle2 size={18}/><div><p className="font-bold">{sourceFailures.length || loadState==='loading' ? 'Prioriteringer kan ikke bekreftes ennå' : 'Ingen prioriterte handlinger funnet'}</p><p className="text-xs text-slate-500 mt-1">{sourceFailures.length || loadState==='loading' ? 'Én eller flere datakilder er ikke ferdig kontrollert.' : 'Ingen forsinkede, pågående eller kritiske oppgaver funnet i de tilgjengelige kildene.'}</p></div></div>}
+        </div>
+      </div>)}
 
       <div className="glass rounded-[2rem] p-6 border border-white/10">
         <div>
@@ -1055,36 +1086,9 @@ const DonaAnnaDailyDashboard: React.FC<{ onNavigate?: (tab: string) => void; onS
         </div>
       </div>
 
-      <div className="glass rounded-[2rem] p-6 border border-[#d9b657]/20 bg-[#d9b657]/[0.035]">
-        <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
-          <div>
-            <p className="text-[10px] uppercase tracking-[0.26em] font-black text-[#d9b657]">Dette bør du gjøre i dag</p>
-            <h3 className="text-2xl font-black text-white mt-1">Olivia Top 5</h3>
-            <p className="text-xs text-slate-500 mt-2">Prioritert fra årshjul, åpne avklaringer, sesongstatus og feltdata. Utført arbeid registreres fortsatt bare når du bekrefter det.</p>
-          </div>
-          <div className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-xs text-slate-400">{topFive.length} prioritert{topFive.length===1?'':'e'}</div>
-        </div>
-        <div className="space-y-3 mt-5">
-          {topFive.map((item,index)=><div key={item.id} className={`rounded-2xl border p-4 ${priorityClass(item.priority)}`}>
-            <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
-              <div className="flex gap-3 min-w-0">
-                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border border-white/10 bg-black/20 text-xs font-black">{index+1}</div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2"><span className="text-[9px] font-black uppercase tracking-widest">{item.priority}</span><span className="rounded-full border border-white/10 bg-black/20 px-2 py-0.5 text-[9px] text-slate-400">{item.source}</span></div>
-                  <p className="text-sm font-black text-white mt-1">{item.title}</p>
-                  <p className="text-xs text-slate-400 mt-1 leading-relaxed">{item.description}</p>
-                </div>
-              </div>
-              {item.targetTab&&onNavigate&&<button onClick={()=>onNavigate(item.targetTab!)} className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-xs font-bold text-white hover:bg-black/30 whitespace-nowrap">{item.actionLabel||'Åpne'} →</button>}
-            </div>
-          </div>)}
-          {!topFive.length&&<div className="rounded-2xl border border-green-500/15 bg-green-500/[0.04] p-4 text-sm text-green-100 flex items-center gap-3"><CheckCircle2 size={18}/><div><p className="font-bold">Ingen prioriterte handlinger akkurat nå</p><p className="text-xs text-slate-500 mt-1">Daily finner ingen forsinkede, pågående eller kritiske oppgaver i de tilgjengelige kildene.</p></div></div>}
-        </div>
-      </div>
-
       <div className={`glass rounded-[2rem] p-6 border ${advice.severity === 'critical' ? 'border-red-500/20 bg-red-500/5' : advice.severity === 'warning' ? 'border-yellow-500/20 bg-yellow-500/5' : 'border-green-500/20 bg-green-500/5'}`}>
         <p className="text-[10px] text-green-400 font-bold uppercase tracking-widest mb-2">Dagens beslutning</p>
-        {loadState === 'empty' ? (
+        {fieldSourceFailure || loadState === 'loading' ? <p className="text-sm text-slate-400">Dagens feltbeslutning kan ikke bekreftes før datakildene er kontrollert.</p> : loadState === 'empty' ? (
           <>
             <p className="text-xl text-white font-bold">Ingen driftsdata registrert ennå</p>
             <p className="text-sm text-slate-400 mt-2">Registrer en sensor, manuell måling, vanningshendelse eller feltobservasjon. Dashboardet viser ikke demo-data.</p>
