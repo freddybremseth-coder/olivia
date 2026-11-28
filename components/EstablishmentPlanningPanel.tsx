@@ -32,7 +32,7 @@ export default function EstablishmentPlanningPanel({onUsePlan}:{onUsePlan:(notes
      'Vann per uke: '+fmt(result.week)+' L',
      'Hele vanninger fra oppgitt brukbart lager uten påfyll: '+fmt(result.storageEvents,0),
      'Leveringstid per vanning ved oppgitt kapasitet: '+fmt(result.hours)+' timer',
-     'Budsjettgrunnlag, IVA, faktisk plassering og vannkapasitet må avklares. Ingen automatisk vanningsordre.'].join('\n');
+     'Budsjettgrunnlag, IVA, faktisk plassering og vannkapasitet må avklares. Ingen automatisk vanningsordre.','SLUTT ETABLERINGSPLAN 2027'].join('\n');
    onUsePlan(notes);setNotice('Beregningen er overført til planforslaget nedenfor. Velg måned og lagre selv.');
  };
  return <section className="rounded-2xl border border-[#d9b657]/25 bg-[#d9b657]/[0.04] p-5 space-y-3">
@@ -47,7 +47,7 @@ export default function EstablishmentPlanningPanel({onUsePlan}:{onUsePlan:(notes
     <div className="grid gap-3 sm:grid-cols-2">{water.map(renderField)}</div>
     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{[['Per vanning',result.event==null?'—':fmt(result.event)+' L'],['Per uke',result.week==null?'—':fmt(result.week)+' L'],['Hele vanninger fra lager uten påfyll',fmt(result.storageEvents,0)],['Leveringstid per vanning',result.hours==null?'—':fmt(result.hours)+' t']].map(([label,value])=><div key={label} className="rounded-xl bg-black/25 p-3"><p className="text-xs text-slate-400">{label}</p><p className="text-xl font-bold text-white">{value}</p></div>)}</div>
     <p className="text-xs text-amber-200">Kontroller vannkilde, brukbart volum, tap, vannkvalitet og faktisk kapasitet. Ingen reserve eller påfyll er antatt, og ingen vanning igangsettes.</p>
-    <button disabled={!result.trees} onClick={usePlan} className="w-full rounded-xl bg-[#d9b657] py-3 font-black text-black disabled:opacity-40">Overfør anslag til nytt planforslag</button>
+    <button disabled={!result.trees} onClick={usePlan} className="w-full rounded-xl bg-[#d9b657] py-3 font-black text-black disabled:opacity-40">Overfør anslag til planforslaget</button>
     {notice&&<p role="status" className="text-xs text-green-200">{notice}</p>}
    </>}
  </section>;
