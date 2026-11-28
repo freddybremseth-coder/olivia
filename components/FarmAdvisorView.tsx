@@ -65,12 +65,13 @@ function buildRecommendations(params: {
   const irrigationAdvice = buildIrrigationAdvice({ readings: freshReadings, treeGroups:params.treeGroups, climate: params.climate, irrigationEvents: params.irrigationEvents });
   const criticalIrrigation = irrigationAdvice.filter(item => item.severity === 'critical');
   const warningIrrigation = irrigationAdvice.filter(item => item.severity === 'warning');
-  const highEc = freshReadings.filter(r => ['soil_ec', 'water_ec'].includes(r.type) && Number(r.value) >= (r.type === 'soil_ec' ? 2.5 : 1.8));
+  const highEc = freshReadings.filter(r => ['soil_ec', 'water_ec'].includes(r.type) && r.unit?.trim().toLowerCase()==='ds/m' && Number(r.value) >= (r.type === 'soil_ec' ? 2.5 : 1.8));
   const lowBattery = freshReadings.filter(r => typeof r.battery_percent === 'number' && r.battery_percent < 25);
   const recentProblems = params.observations.filter(obs => ['irrigation', 'pest', 'disease', 'soil', 'water'].includes(obs.category));
   const organicTasks = params.tasks.filter(task => task.status !== 'DONE' && /øko|organic|sertif|støtte|kompensasjon|catastro|befaring|caecv/i.test(`${task.title} ${task.category}`));
   if (params.unavailable.length) recommendations.push({id:'source-failure', priority:'high', title:'Datakilder utilgjengelige', summary:params.unavailable.join(', '), action:'Oppdater rådgiveren. Ikke bruk manglende data som bevis på normal drift.', source:'Datakvalitet'});
   if (!params.unavailable.includes('Sensorer') && !freshReadings.length) recommendations.push({id:'missing-sensor-data', priority:'medium', title:params.readings.length ? 'Ingen ferske, brukbare sensormålinger' : 'Ingen sensormålinger registrert', summary:'Jordfuktighet og saltstatus kan ikke bekreftes.', action:'Registrer manuell feltkontroll eller måling ved behov. Fravær av sensorer er ikke i seg selv et vanningsbehov.', source:'Datakvalitet'});
+  if (!params.unavailable.includes('Tregrupper') && !params.treeGroups.length) recommendations.push({id:'missing-tree-groups',priority:'medium',title:'Tregrupper er ikke kartlagt',summary:'Olivia kan ikke skille nye, etablerte og historiske trær i sensorgrunnlaget.',action:'Registrer faktiske tregrupper med alder og parsell i Feltmodus.',source:'Tregrupperegister'});
   if (!params.unavailable.includes('Feltlogg') && !params.observations.length) recommendations.push({id:'missing-field-data', priority:'medium', title:'Ingen feltobservasjoner registrert', summary:'Olivia mangler dokumentert grunnlag for å vurdere trærnes tilstand.', action:'Registrer en observasjon i feltloggen når du besøker gården.', source:'Datakvalitet'});
 
   if (criticalIrrigation.length) {
@@ -237,7 +238,7 @@ const FarmAdvisorView: React.FC = () => {
         </button>
       </div>
 
-      {isLoading ? <p role="status" className="text-sm text-slate-400">Kontrollerer datakilder…</p> : <div role="status" className="rounded-2xl border border-white/10 p-4 text-sm text-slate-300">{7 - unavailable.length}/7 datakilder tilgjengelige.{unavailable.length ? ` Mangler: ${unavailable.join(", ")}.` : " Tilgjengelig betyr ikke at kilden inneholder registreringer."}</div>}
+      {isLoading ? <p role="status" className="text-sm text-slate-400">Kontrollerer datakilder…</p> : <div role="status" className="rounded-2xl border border-white/10 p-4 text-sm text-slate-300">{8 - unavailable.length}/8 datakilder tilgjengelige.{unavailable.length ? ` Mangler: ${unavailable.join(", ")}.` : " Tilgjengelig betyr ikke at kilden inneholder registreringer."}</div>}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
           { label: 'Kritisk', value: critical, icon: <AlertTriangle size={18} />, cls: 'border-red-500/20 bg-red-500/10 text-red-400' },
