@@ -208,7 +208,7 @@ const ProfitabilityOliviaSeasonView: React.FC<Props> = ({ parcels }) => {
 
       <CommercialFinancePanel />
 
-      <ProductionCostAllocationPanel />
+      <ProductionCostAllocationPanel season={season} />
 
       {sIncome.length > 0 && (
         <div className="glass rounded-3xl p-6 border border-green-500/20">
