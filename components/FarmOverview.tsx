@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { Batch, Parcel, Recipe, Task, HarvestRecord, Language, FarmExpense, SubsidyIncome } from '../types';
 import {
-  fetchBatches, upsertBatch,
+  fetchBatches,
   fetchTasks,
   fetchHarvests,
   fetchRecipes,
@@ -31,6 +31,7 @@ import {
 import { geminiService, FarmInsight } from '../services/geminiService';
 import { useTranslation } from '../services/i18nService';
 import GlossaryText from './GlossaryText';
+import FarmQuickActions from './FarmQuickActions';
 import BatchTimeline from './BatchTimeline';
 import Sesonghjul from './Sesonghjul';
 import { currentHarvestSeason } from '../services/harvestSeason';
@@ -123,7 +124,7 @@ const FarmOverview: React.FC<Props> = ({ language, weatherData, locationName, pa
 
   // ── AI insights ──────────────────────────────────────────────────────────
   const fetchInsights = async () => {
-    if (!weatherData) return;
+    if (!weatherData?.current) { setInsightsLoading(false); return; }
     setInsightsLoading(true);
     try {
       const data = await geminiService.getFarmInsights(weatherData, null, language, locationName);
@@ -185,25 +186,6 @@ const FarmOverview: React.FC<Props> = ({ language, weatherData, locationName, pa
 
   const recentHarvests = harvests.slice(0, 5);
 
-  const handleAdvance = async (batchId: string) => {
-    const target = batches.find(b => b.id === batchId);
-    if (!target) return;
-    const idx = STAGES.indexOf(target.currentStage as typeof STAGES[number]);
-    let updated: Batch;
-    if (idx < STAGES.length - 1) {
-      const next = STAGES[idx + 1];
-      updated = {
-        ...target,
-        currentStage: next,
-        stageStartDate: new Date().toISOString().slice(0, 10),
-        logs: [...(target.logs || []), { stage: next, startDate: new Date().toISOString().slice(0, 10), notes: '' }],
-      };
-    } else {
-      updated = { ...target, status: 'ARCHIVED' };
-    }
-    await upsertBatch(updated);
-    setBatches(prev => prev.map(b => b.id === batchId ? updated : b));
-  };
 
   const parcelName = (id: string) => parcels.find(p => p.id === id)?.name ?? id;
 
@@ -228,6 +210,8 @@ const FarmOverview: React.FC<Props> = ({ language, weatherData, locationName, pa
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
+      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-3xl font-black text-white">Gårdens nøkkeltall</h2>{onNavigate && <button onClick={()=>onNavigate('dashboard')} className="rounded-xl bg-green-500 px-4 py-3 text-sm font-bold text-black">Min arbeidsdag →</button>}</div>
+      <FarmQuickActions onNavigate={onNavigate} />
       {/* ── KPI row ─────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <KpiCard
@@ -427,12 +411,13 @@ const FarmOverview: React.FC<Props> = ({ language, weatherData, locationName, pa
       </div>
 
       {/* ── Pipeline timeline (full width on mobile) ───────────────────── */}
+      {batches.some(batch=>batch.yieldType==='Oil'&&batch.status==='ACTIVE') && <div className="rounded-2xl border border-white/10 bg-white/5 p-4 flex flex-wrap items-center justify-between gap-3"><div><p className="font-bold text-white">Aktive oljebatcher: {batches.filter(batch=>batch.yieldType==='Oil'&&batch.status==='ACTIVE').length}</p><p className="text-xs text-slate-400">Olje følger sin egen produksjonsflyt. Endringer gjøres i Produksjon.</p></div>{onNavigate && <button onClick={()=>onNavigate('production')} className="rounded-xl bg-white/10 px-4 py-3 text-sm font-bold">Åpne produksjon →</button>}</div>}
       <BatchTimeline
-        batches={batches}
+        batches={batches.filter(batch=>batch.yieldType==='Table')}
         parcels={parcels}
         recipes={recipes}
         language={language}
-        onAdvance={handleAdvance}
+        onSelect={onNavigate ? ()=>onNavigate('production') : undefined}
       />
 
       {/* ── Sesonghjul + Recent harvests + Weather ──────────────────────── */}
@@ -495,7 +480,7 @@ const FarmOverview: React.FC<Props> = ({ language, weatherData, locationName, pa
               <h4 className="text-slate-400 text-xs font-medium uppercase tracking-widest">
                 {locationName} · {t('weather_now')}
               </h4>
-              {weatherData ? (
+              {weatherData?.current ? (
                 <>
                   <div className="flex items-center gap-4">
                     <Thermometer className="text-yellow-400" size={28} />
