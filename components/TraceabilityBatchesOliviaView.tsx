@@ -205,8 +205,7 @@ const TraceabilityBatchesOliviaView: React.FC<{
     setLotPackedAt(new Date().toISOString().slice(0, 10));
     setLotBestBefore('');
     setCreatedLotId('');
-    const source=eligibleSourceBatches.find(b=>b.id===sourceBatchId);
-    setLotProductId(source?packingProducts.find(p=>packingKind(p)===(source.type==='evoo'?'oil':'table'))?.id||'':'');
+    setLotProductId('');
     setLotOpen(true);
   };
 
@@ -234,7 +233,7 @@ const TraceabilityBatchesOliviaView: React.FC<{
 
   const saveProductLot = async () => {
     const units = Number(lotUnits);
-    if (!loaded||lotSaving) return;
+    if (!loaded||loading||lotSaving) return;
     if (!selectedProduct || !lotCode.trim() || !Number.isSafeInteger(units) || units <= 0) {
       setError('Velg produkt, lotkode og et gyldig antall enheter.');
       return;
@@ -259,7 +258,7 @@ const TraceabilityBatchesOliviaView: React.FC<{
     try {
       if(!lotPackedAt)throw new Error('Pakkedato må fylles ut.');
       if(lotBestBefore&&lotBestBefore<lotPackedAt)throw new Error('Best før kan ikke være før pakkedato.');
-      if(lotSourceIds.some(id=>{const b=compatibleSources.find(x=>x.id===id);return !b||lotPackedAt<b.harvest_date.slice(0,10);}))throw new Error('Pakkedato kan ikke være før høsting.');
+      if(lotSourceIds.some(id=>{const b=compatibleSources.find(x=>x.id===id);return !b||!b.harvest_date||lotPackedAt<b.harvest_date.slice(0,10);}))throw new Error('Pakkedato kan ikke være før høsting.');
       validatePacking(selectedProduct,units,lotSourceIds.map(id=>({batchId:id,...(kind==='oil'?{inputLiters:Number(lotAllocations[id])}:{inputKg:Number(lotAllocations[id])})})));
     } catch(e:any){setError(e.message);return;}
     setLotSaving(true);
@@ -482,7 +481,7 @@ const TraceabilityBatchesOliviaView: React.FC<{
             </div>
             {!createdLotId ? <>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-5">
-              <label className="text-xs text-slate-400">Produkt<select value={lotProductId} onChange={e=>{setLotProductId(e.target.value);setLotSourceIds([]);setLotAllocations({});}} className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white"><option value="">Velg produkt</option>{packingProducts.map(p=><option key={p.id} value={p.id}>{p.name} · {p.size}</option>)}</select></label>
+              <label className="text-xs text-slate-400">Produkt<select value={lotProductId} onChange={e=>{const next=packingKind(packingProducts.find(p=>p.id===e.target.value));const ids=lotSourceIds.filter(id=>eligibleSourceBatches.some(b=>b.id===id&&(next==='oil'?b.type==='evoo':next==='table'?b.type==='table_olives':false)));setLotProductId(e.target.value);setLotSourceIds(ids);setLotAllocations(prev=>Object.fromEntries(Object.entries(prev).filter(([id])=>ids.includes(id))));}} className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white"><option value="">Velg produkt</option>{packingProducts.map(p=><option key={p.id} value={p.id}>{p.name} · {p.size}</option>)}</select></label>
               <label className="text-xs text-slate-400">Antall ferdige enheter<input type="number" min="1" step="1" value={lotUnits} onChange={e=>setLotUnits(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white"/></label>
             </div>
             <label className="block text-xs text-slate-400 mt-3">Lotkode<input value={lotCode} onChange={e=>setLotCode(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white"/></label>
