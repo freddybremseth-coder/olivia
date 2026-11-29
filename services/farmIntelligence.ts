@@ -217,6 +217,13 @@ export async function fetchFarmKnowledge(params:{parcelId?:string;limit?:number}
   return(data||[]) as FarmKnowledgeItem[];
 }
 
+// Retrieve exactly the selected open question, independent of list limits and sorting.
+export async function fetchOpenFarmQuestionById(id:string):Promise<FarmQuestion|null>{
+  const {data,error}=await supabase.from('farm_questions').select('*').eq('id',id).eq('status','open').maybeSingle();
+  if(error)throw new Error(error.message);
+  return data as FarmQuestion|null;
+}
+
 export async function fetchOpenFarmQuestions(params:{parcelId?:string;agentType?:FarmAgentType;limit?:number}={}):Promise<FarmQuestion[]>{
   const requestedLimit=params.limit||50;
   let query=supabase.from('farm_questions')
