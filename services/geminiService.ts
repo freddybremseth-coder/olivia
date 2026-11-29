@@ -4,6 +4,7 @@ import { Sensor, Recipe, Ingredient } from "../types";
 import { isSupabaseConfigured, supabase } from './supabaseClient';
 import { canonicalVarietyName, scoreReferenceEvidence } from './varietyReference';
 import { buildOliveReferenceContext } from './oliveKnowledgeLibrary';
+import { buildReviewedOliveContext } from './oliveReferenceReviews';
 import { guardPruningPlan } from './pruningEvidenceGuard';
 
 export interface FarmInsight {
@@ -983,6 +984,7 @@ export class GeminiService {
 
     const fullPrompt = `Du er en ekspert på produksjon av bordoliven og matvaresikkerhet med 20 års erfaring fra Spania og Italia.
 ${buildOliveReferenceContext('recipe')}
+${await buildReviewedOliveContext('recipe')}
 Kun smaksutvikling. Bevar validert sikkerhetsprosess, ikke juster konserveringskritiske grenser eller angi holdbarhet/frigivelse uten dokumentert validering. Ved slik forespørsel, behold opprinnelige ingredienser og forklar i notes hvorfor.
 
 Juster denne oppskriften for bordoliven basert på brukerens ønske.
@@ -1052,6 +1054,7 @@ Svar i JSON med feltene: name, description, flavorProfile, ingredients (array av
 
     const fullPrompt = `Du er ekspert på produksjon av bordoliven med 20 års erfaring.
 ${buildOliveReferenceContext('recipe')}
+${await buildReviewedOliveContext('recipe')}
 Kun smaksforslag innen en allerede validert prosess. Hvis ingrediensen påvirker konservering eller sikkerhet og grunnlag mangler, returner amount='Ikke beregnbart' og forklar behov for faglig kontroll.
 
 Nåværende oppskrift (per 1 liter saltlake): ${JSON.stringify(currentIngredients)}
@@ -1164,6 +1167,7 @@ Svar i JSON med feltene: amount (string), unit (string), rationale (string).`;
   }):Promise<OliveExpertReview>{
     const prompt=`Du er KRITIKER i et ekspertpanel for profesjonell olivendrift i Alicante. Du ser IKKE originalbildene. Du skal derfor aldri finne på nye visuelle fakta.
 ${buildOliveReferenceContext('pruning')}
+${await buildReviewedOliveContext('pruning')}
 Vurder særlig feilaktige sikre diagnoser, irreversible kutt, manglende lokal godkjenning og eksakte doser uten grunnlag. Du skal kontrollere om ekspertens konklusjoner faktisk følger av den strukturerte visuelle inspeksjonen og kjent gårdskontekst.
 
 MODUS: ${input.mode}
@@ -1371,6 +1375,7 @@ ${languageInstruction}
 Sted: Biar, Alicante. Dato: ${new Date().toISOString().slice(0,10)}.
 ${LOCAL_OLIVE_CONTEXT}
 ${buildOliveReferenceContext('inspection')}
+${await buildReviewedOliveContext('inspection')}
 
 ${farmContext?'KJENT GÅRDSKONTEKST (bruk bare som prior, aldri som erstatning for synlige trekk):\\n'+farmContext:''}
 
@@ -1425,6 +1430,7 @@ ${languageInstruction}
 Sted: Biar, Alicante. Dato: ${new Date().toISOString().slice(0,10)}.
 ${LOCAL_OLIVE_CONTEXT}
 ${buildOliveReferenceContext('field',JSON.stringify({observations:inspection.observations,leafSymptoms:inspection.leafSymptoms,fruitTraits:inspection.fruitTraits,canopy:inspection.canopy})+' '+farmContext.slice(0,2000))}
+${await buildReviewedOliveContext('field')}
 
 
 VERIFISERT GÅRDSKONTEKST:
@@ -1505,6 +1511,7 @@ Returner KUN JSON:
   async analyzeDrone(imagesBase64: string[], lang: string): Promise<DroneAnalysisResult> {
     const dronePrompt = `Du er en presisjonsjordbruksekspert for olivenlund i Biar/Alicante.
 ${buildOliveReferenceContext('field')}
+${await buildReviewedOliveContext('field')}
 Flyfoto er ikke en laboratorietest. Ikke identifiser sykdom sikkert, eller beregn vanningsdose fra farge alene.
 
 Gi:
@@ -1544,6 +1551,7 @@ ${languageInstruction}
 Dato: ${new Date().toISOString().slice(0,10)}.
 ${LOCAL_OLIVE_CONTEXT}
 ${buildOliveReferenceContext('pruning',JSON.stringify({observations:inspection.observations,canopy:inspection.canopy})+' '+farmContext.slice(0,2000))}
+${await buildReviewedOliveContext('pruning')}
 
 
 GÅRDSHISTORIKK:
@@ -1641,6 +1649,7 @@ Svar i JSON: { "amount": number, "date": "YYYY-MM-DD", "category": "...", "note"
     const fullPrompt = `Du er en erfaren oliven-agro-konsulent for ${location} (Sør-Spania, Alicante-provinsen).
 ${LOCAL_OLIVE_CONTEXT}
 ${buildOliveReferenceContext('season')}
+${await buildReviewedOliveContext('season')}
 Ikke anta aktuelle skadedyrvarsler eller godkjente preparater. Bruk målinger og sesong som grunnlag for feltkontroll, ikke automatisk sprøyting.
 
 Nåværende værbetingelser: ${weatherSummary}
@@ -1683,6 +1692,7 @@ Bruk ${lang === 'no' ? 'norsk' : 'engelsk'} språk.`;
     const fullPrompt = `Du er en olivenirrigeringsspesialist.
 ${LOCAL_OLIVE_CONTEXT}
 ${buildOliveReferenceContext('water')}
+${await buildReviewedOliveContext('water')}
 
 SENSORER:
 - Jordfuktighet: ${moistureSensors.map(s => `${s.name}: ${s.value}${s.unit}`).join(', ') || 'Ingen data'}
@@ -1723,6 +1733,7 @@ Svar i JSON: { "recommendation": "...", "criticalFactors": [...], "amount": "...
     const fullPrompt = `Du er Olivias faglige beslutningsstøtte for oliven, med kildebelagt referansekunnskap om middelhavsdyrking.
 ${LOCAL_OLIVE_CONTEXT}
 ${buildOliveReferenceContext('expert',topic+' '+context)}
+${await buildReviewedOliveContext('expert',topic+' '+context)}
 Ikke påstå doktorgrad eller faktisk inspeksjon. Oppgi hvilke kilder som støtter svaret og hvilke feltdata som mangler.
 
 Emne: ${topic}
@@ -1766,6 +1777,7 @@ Svar i JSON: { "title": "...", "content": "...", "actionItems": ["...", "..."], 
   }> {
     const fullPrompt = `Du er en landbruksøkonom spesialisert i oliven-produksjon.
 ${buildOliveReferenceContext('economy')}
+${await buildReviewedOliveContext('economy')}
 Ikke presenter ufullstendige transaksjonsutvalg som årsresultat; ukjent resultat må merkes i insights. Ikke anta lokale oppgjørspriser.
 
 PRODUKSJONSDATA:
