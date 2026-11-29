@@ -1,6 +1,6 @@
 // Versioned editorial field reference, not a model fine-tune or a live regulatory database.
 // Source-linked operational summaries; farm rules are explicitly separate.
-export const OLIVE_LIBRARY_VERSION='2026-11-29.4';
+export const OLIVE_LIBRARY_VERSION='2026-11-29.5';
 export const OLIVE_SOURCES={
   "IOC_GROW": {
     "title": "IOC · Production techniques in olive growing (2007)",
@@ -155,6 +155,31 @@ export const OLIVE_SOURCES={
   "IFAPA_EXTREME_RAIN": {
     "title": "IFAPA · Recomendaciones para olivar y otros frutales frente a fuertes lluvias (febrero 2026)",
     "url": "https://www.juntadeandalucia.es/agriculturaypesca/ifapa/web/recomendaciones_tras_inundaciones",
+    "kind": "technical"
+  },
+  "GVA_OLIVE_GUIDE": {
+    "title": "Generalitat Valenciana · Guía práctica del cultivo del olivo",
+    "url": "https://portalagrari.gva.es/documents/366567370/368758223/Ficha%2Bcultivo%2Bolivo%2BC.%2BValenciana.pdf/9e3f3e40-b4d0-47af-bd4e-709ca74ebf68?t=1688988151984",
+    "kind": "technical"
+  },
+  "IVIA_CHANGLOT": {
+    "title": "Paz (2020) · Ficha varietal Changlot Real",
+    "url": "https://redivia.gva.es/handle/20.500.11939/6813",
+    "kind": "technical"
+  },
+  "IVIA_PICUAL": {
+    "title": "Paz (2020) · Ficha varietal Picual",
+    "url": "https://redivia.gva.es/handle/20.500.11939/6818",
+    "kind": "technical"
+  },
+  "IVIA_ARBEQUINA": {
+    "title": "Paz (2020) · Ficha varietal Arbequina",
+    "url": "https://redivia.gva.es/handle/20.500.11939/6824",
+    "kind": "technical"
+  },
+  "IVIA_GORDAL": {
+    "title": "IVIA · Variedades de olivo cultivadas en la Comunitat Valenciana (2001)",
+    "url": "https://redivia.gva.es/bitstream/handle/20.500.11939/8499/2001_Paz_Variedades.pdf?isAllowed=y&sequence=1",
     "kind": "technical"
   }
 } as const;
@@ -810,6 +835,82 @@ export const OLIVE_REFERENCES:OliveReference[]=[
     "sources": [
       "IFAPA_FROST"
     ]
+  },
+  {
+    "id": "variety-04",
+    "topic": "sorter",
+    "title": "Changlot Real – regionalt sortsgrunnlag",
+    "principle": "Valenciansk sort med tidlig produksjonsstart, middels modningsperiode og rapportert toleranse mot kulde og tørke. Frukten kan sitte godt fast. IVIA beskriver godt oljeutbytte; dette dokumenterer ikke premiumkvalitet på gården.",
+    "check": "Registrer modenhet, avling, reelt utbytte og laboratorieresultat per parti. Ikke bruk anbefalinger for mekanisert nyplanting på gamle trær.",
+    "sources": [
+      "IVIA_CHANGLOT",
+      "GVA_OLIVE_GUIDE"
+    ]
+  },
+  {
+    "id": "variety-05",
+    "topic": "sorter",
+    "title": "Genoesa / Genovesa – bordoliven og olje",
+    "principle": "Den regionale guiden beskriver Genovesa som storfruktet, tidligmodnende og egnet til både bordoliven og olje, med rapportert god toleranse mot frost og tørke. Repilo og olivenflue er relevante risikofaktorer.",
+    "check": "Kontroller lokal sortsidentitet, fruktstørrelse, skader, fasthet og modningsutvikling. Bekreft kvalitet ved faktisk behandling og analyse.",
+    "sources": [
+      "GVA_OLIVE_GUIDE"
+    ]
+  },
+  {
+    "id": "variety-06",
+    "topic": "sorter",
+    "title": "Gordal – lokalt navn, ikke automatisk Gordal Sevillana",
+    "principle": "IVIA beskriver Gordal Sevillana med meget stor frukt og stein. Katalogen dokumenterer også bruk av ulike navn i ulike kommuner. Dette er sammenligningsmateriale, ikke bevis for at Doña Annas Gordal er samme sort.",
+    "check": "Bevar lokal betegnelse. Dokumenter blad, frukt og endokarp med målestokk og opprinnelse; bruk ekspertidentifikasjon eller genetisk analyse ved behov.",
+    "sources": [
+      "IVIA_GORDAL",
+      "IOC_VAR"
+    ]
+  },
+  {
+    "id": "variety-07",
+    "topic": "sorter",
+    "title": "Picual – oljeutbytte, stabilitet og plantehelse",
+    "principle": "IVIA beskriver tidlig produksjonsstart, høy produktivitet, betydelig oljeutbytte og god stabilitet. Sorten er særlig utsatt for Verticillium. Generelle egenskaper erstatter ikke lokale målinger.",
+    "check": "Ved nyplanting kontroller jordbrukshistorikk, planteskolemateriale, jord og drenering. Ved visning innhent diagnostikk; ikke anta smitte fra sortsnavnet.",
+    "sources": [
+      "IVIA_PICUAL"
+    ]
+  },
+  {
+    "id": "variety-08",
+    "topic": "sorter",
+    "title": "Arbequina – vekstkraft og oljestabilitet",
+    "principle": "IVIA beskriver lav vekstkraft og god produksjon, med fruktig, mild olje som normalt har lavere stabilitet. Egnethet for tett planting er ikke ensbetydende med egnethet for tørkedrift.",
+    "check": "Vurder vannreserve og dyrkingssystem før nyplanting. Følg modenhet, oksidasjonsindikatorer, sensorikk og faktisk lagringsstabilitet per parti.",
+    "sources": [
+      "IVIA_ARBEQUINA",
+      "GVA_OLIVE_GUIDE"
+    ]
+  },
+  {
+    "id": "variety-09",
+    "topic": "sorter",
+    "title": "Sammenligning av sorter på Doña Anna",
+    "principle": "Sort, alder, jord, mikroklima, vann, høstetid og prosess påvirker avling og kvalitet samtidig. Gårdens egen sammenligning må derfor bygge på sammenlignbare partier og dokumenterte målinger.",
+    "check": "Hold råvarepartier identifiserbare. Registrer kg, dato, modenhet, pressetid, oljeutbytte og laboratorieanalyse. Ikke rangér sorter på ett tilfeldig års resultat.",
+    "sources": [
+      "GVA_OLIVE_GUIDE",
+      "IOC_METHOD"
+    ]
+  },
+  {
+    "id": "variety-10",
+    "topic": "sorter",
+    "title": "Sortsvalg til 350 nye trær",
+    "principle": "Sortsvalg skal knyttes til planlagt produkt, frost- og tørkerisiko, jord, tilgjengelig vann, pollinering og høstesystem. Regionale beskrivelser kan brukes som screening, men ikke som garanti for etablering.",
+    "check": "Før bestilling: dokumenter vannplan, leverandørens sortsidentitet og plantesunnhet, pollineringsbehov, jord og lokal rådgivers vurdering. Ikke anbefal en bestemt prosentfordeling uten disse dataene.",
+    "sources": [
+      "GVA_OLIVE_GUIDE",
+      "IOC_VAR",
+      "IFAPA_WATER"
+    ]
   }
 ];
 export type OliveRole='field'|'pruning'|'water'|'season'|'recipe'|'expert'|'economy'|'inspection';
@@ -840,6 +941,13 @@ const signals:Record<OliveTopic,RegExp>={
 // Specific symptoms and decisions rank ahead of general background. Safety rules
 // remain in the context even when a query matches several unrelated topics.
 const targeted:Record<string,RegExp>={
+ 'variety-04':/changlot real|changlot|chancl[oó]/i,
+ 'variety-05':/genoesa|genovesa/i,
+ 'variety-06':/gordal/i,
+ 'variety-07':/picual/i,
+ 'variety-08':/arbequina/i,
+ 'variety-09':/sortssammenlign|sortsforskjell|monovariet|sortsblanding|sortsprofil/i,
+ 'variety-10':/350 nye|sortsvalg|nyplant|planteskole/i,
  'prune-03':/foryng|forny|renovaci|hovedgrein|old renewal|centenar|historisk/i,
  'prune-07':/foryng|forny|renovaci|hovedgrein|old renewal|erstatnings|vannskudd/i,
  'prune-01':/ung[e t]|nyplant|etabler|formaci|young|establish/i,
