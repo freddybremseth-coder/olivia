@@ -36,7 +36,8 @@ export function canonicalVarietyName(value:string){
     .replace(/[\u0300-\u036f]/g,'')
     .replace(/[^a-z0-9]+/g,' ')
     .trim();
-  if(normalized==='gordal'||normalized==='gordal sevillana')return'Gordal Sevillana';
+  if(normalized==='gordal sevillana')return'Gordal Sevillana';
+  if(normalized==='gordal')return'Gordal';
   if(normalized==='genovesa'||normalized==='genoesa')return'Genovesa';
   if(normalized==='changlot'||normalized==='changlot real')return'Changlot Real';
   if(normalized==='picual')return'Picual';
