@@ -29,6 +29,12 @@ export default async function handler(req: IncomingMessage & { url?: string; met
       return;
     }
 
+    const rawLat=currentUrl.searchParams.get('latitude'),rawLon=currentUrl.searchParams.get('longitude');
+    const lat=Number(rawLat),lon=Number(rawLon);
+    if(!rawLat?.trim()||!rawLon?.trim()||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180||(lat===0&&lon===0)){
+      res.writeHead(400,{'Content-Type':'application/json','Cache-Control':'no-store'});
+      res.end(JSON.stringify({error:'Invalid weather coordinates'}));return;
+    }
     currentUrl.searchParams.delete('endpoint');
     const baseUrl = endpoint === 'archive'
       ? 'https://archive-api.open-meteo.com/v1/archive'
@@ -37,11 +43,12 @@ export default async function handler(req: IncomingMessage & { url?: string; met
 
     const upstream = await fetch(upstreamUrl, {
       headers: { 'Accept': 'application/json' },
+      signal: AbortSignal.timeout(15000),
     });
     const text = await upstream.text();
     res.writeHead(upstream.status, {
       'Access-Control-Allow-Origin': '*',
-      'Cache-Control': 's-maxage=900, stale-while-revalidate=1800',
+      'Cache-Control': upstream.ok ? 's-maxage=900, stale-while-revalidate=1800' : 'no-store',
       'Content-Type': upstream.headers.get('content-type') || 'application/json',
     });
     res.end(text);

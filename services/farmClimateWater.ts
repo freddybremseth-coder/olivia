@@ -1,5 +1,6 @@
 import type { ClimateWaterInput } from './irrigationAdvisor';
-const BIAR = { lat: 38.6294, lon: -0.7667, elevation: 650 };
+import { fetchSettings } from './db';
+import { resolveFarmWeatherLocation } from './weatherLocation';
 function fmtDate(date: Date): string {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
   const part = (type: string) => parts.find(p => p.type === type)?.value;
@@ -11,10 +12,11 @@ function sum(values: number[]): number {
 }
 
 export async function fetchClimateInput(): Promise<ClimateWaterInput> {
+  const {coords}=resolveFarmWeatherLocation(await fetchSettings().catch(()=>null));
   const today = fmtDate(new Date());
   // Use recent model history from the same API as the forecast, without
   // treating the current partial day as an observed full day.
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${BIAR.lat}&longitude=${BIAR.lon}&elevation=${BIAR.elevation}&daily=precipitation_sum,et0_fao_evapotranspiration,temperature_2m_max&past_days=30&forecast_days=7&timezone=Europe%2FMadrid`;
+  const url = `/api/weather/open-meteo?endpoint=forecast&latitude=${coords.lat}&longitude=${coords.lon}&daily=precipitation_sum,et0_fao_evapotranspiration,temperature_2m_max&past_days=30&forecast_days=7&timezone=Europe%2FMadrid`;
   const response = await fetch(url,{signal:AbortSignal.timeout(15000)});
   if (!response.ok) throw new Error('Klimakilden svarte ikke.');
   const { daily } = await response.json();
