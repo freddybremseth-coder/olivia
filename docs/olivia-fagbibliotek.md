@@ -1,8 +1,8 @@
-# Olivia fagbibliotek · versjon 2026-11-29.2
+# Olivia fagbibliotek · versjon 2026-11-29.3
 
 Fagbiblioteket er en versjonert, kildebelagt referanse i `services/oliveKnowledgeLibrary.ts`. Det er ikke en modell-finetuning, et komplett fagverk eller en automatisk oppdatert myndighetsdatabase.
 
-55 fagpunkter, 12 emner og 25 kildehenvisninger. Hvert punkt har ID, fagprinsipp, kontrollspørsmål og kilde-ID, eller merkes som intern Olivia-arbeidsregel. Innholdet er redaksjonelle handlingsregler basert på de lenkede referansene, ikke komplette gjengivelser av publikasjonene.
+58 fagpunkter, 12 emner og 28 kildehenvisninger. Hvert punkt har ID, fagprinsipp, kontrollspørsmål og kilde-ID, eller merkes som intern Olivia-arbeidsregel. Innholdet er redaksjonelle handlingsregler basert på de lenkede referansene, ikke komplette gjengivelser av publikasjonene.
 
 ## Bruk
 - Feltkonsulent, visuell inspeksjon, beskjæring, ekspertspørsmål, sesongråd, vanningsråd, droneanalyse, oppskrift og økonomianalyse får relevante punkter i sine eksisterende AI-prompter. Ingen ny AI-leverandør eller separat modell er opprettet.
@@ -28,3 +28,6 @@ Statisk kontroll av 55 unike ID-er, 12 emner, 25 kilde-ID-er, lenkestruktur og i
 
 ## Versjon 2 – målrettede referanser og beskjæringskontroll
 12 nye fagpunkter og 8 nye kildehenvisninger. IFAPA-manualens dokumentbeskrivelse og veiledning om fornyelse er kontrollert; UC IPM er kun biologisk referanse for California, ikke spansk preparatgodkjenning. GVA-varslingsportalen er en inngang til aktuell lokal kontroll, ikke en automatisert feed. Spesifikke symptomer og arbeidsoppgaver prioriteres fra den strukturerte bildeinspeksjonen, og sikkerhetspunkter inkluderes uavhengig av søket. Etter AI og eventuell kritiker kontrollerer en deterministisk funksjon beskjæringsforslag for strukturinngrep, rødt risikonivå, svakt bildegrunnlag, manglende evidens og erstatningsskudd på gamle trær. Den kan omgjøre et kutt til feltvurdering; den er ikke en garanti for sikkerhet eller en uavhengig bildediagnose. 14 representative scenariotester passerte ved kjøring av de hentede funksjonene etter fjerning av TypeScript-typeannotasjoner. Ingen live AI-inferens eller innlogget nettlesertest utført.
+
+## Versjon 3 – forskningsoversikt og regionale kilder
+Fagbiblioteket har 58 fagpunkter og 28 kildehenvisninger. Tre nye punkter om CAECV-regler, produksjonsregister og IFAPA-veiledning om knapp nedbør. Under Forskning og myndighetsvarsler kan brukeren hente bibliografiske treff fra Europe PMC for fem faste emner, siste to år. Serveren aksepterer ikke vilkårlige oppstrømsadresser eller fritekstsøk, returnerer maksimalt 15 normaliserte treff og cacher vellykkede svar i seks timer. Det vises kilde, hentetidspunkt, publikasjonsdato eller år, og preprintmerking når dette framgår av metadata. Ingen artikkeltekst, brukerdata eller AI-analyse sendes til Europe PMC. Titler og metadata er ikke godkjent fagkunnskap; treff blir ikke automatisk brukt i rådgiverprompter. Myndighetsportaler er manuelle kontrollinnganger, ikke en automatisk varslingsfeed. 12 scenariotester av normaliserings- og søkelogikk passerte ved kjøring etter fjerning av TS-typeannotasjoner. Direkte API-tilgang via nettleserverktøy var ikke tilgjengelig; bekreft derfor den faktiske oppstrømsresponsen i produksjon før funksjonen regnes som verifisert. Ingen databaseendringer.
