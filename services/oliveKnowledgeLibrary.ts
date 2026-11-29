@@ -1,6 +1,6 @@
 // Versioned editorial field reference, not a model fine-tune or a live regulatory database.
 // Source-linked operational summaries; farm rules are explicitly separate.
-export const OLIVE_LIBRARY_VERSION='2026-11-29.3';
+export const OLIVE_LIBRARY_VERSION='2026-11-29.4';
 export const OLIVE_SOURCES={
   "IOC_GROW": {
     "title": "IOC · Production techniques in olive growing (2007)",
@@ -140,6 +140,21 @@ export const OLIVE_SOURCES={
   "IFAPA_WATER": {
     "title": "IFAPA · Recomendaciones de riego en olivar en la campaña 2022–2023",
     "url": "https://www.juntadeandalucia.es/agriculturaypesca/ifapa/servifapa/registro-servifapa/7257cf50-7f90-4212-b8e8-adbf02e922c2",
+    "kind": "technical"
+  },
+  "IFAPA_EROSION": {
+    "title": "IFAPA · Chequeo en campo: indicadores de riesgo de erosión (2017)",
+    "url": "https://www.juntadeandalucia.es/agriculturaypesca/ifapa/servifapa/registro-servifapa/0923590b-da9f-408d-80f4-c6a47f5137c6",
+    "kind": "technical"
+  },
+  "IFAPA_FROST": {
+    "title": "IFAPA · Recomendaciones agronómicas en plantaciones de olivo que han sufrido heladas (2005)",
+    "url": "https://www.juntadeandalucia.es/agriculturaypesca/ifapa/servifapa/registro-servifapa/36c72f02-2833-4941-bdd1-3a962ea6f6e6",
+    "kind": "technical"
+  },
+  "IFAPA_EXTREME_RAIN": {
+    "title": "IFAPA · Recomendaciones para olivar y otros frutales frente a fuertes lluvias (febrero 2026)",
+    "url": "https://www.juntadeandalucia.es/agriculturaypesca/ifapa/web/recomendaciones_tras_inundaciones",
     "kind": "technical"
   }
 } as const;
@@ -754,6 +769,47 @@ export const OLIVE_REFERENCES:OliveReference[]=[
       "IFAPA_WATER",
       "FAO56"
     ]
+  },
+  {
+    "id": "soil-04",
+    "topic": "jord",
+    "title": "Erosjonskontroll i felt",
+    "principle": "Vurder jordpakking, overflateskorpe, erosjonsrenner, større erosjonsgroper og jorddekke som separate tegn. Risikoen må vurderes for hver parsell.",
+    "check": "Dokumenter samme punkter før og etter kraftig regn. Ikke gi en tallfestet erosjonsindeks uten den faktiske metoden og målingene.",
+    "sources": [
+      "IFAPA_EROSION"
+    ]
+  },
+  {
+    "id": "water-07",
+    "topic": "vann",
+    "title": "Vannmettet jord og rotstress",
+    "principle": "Langvarig vannmetning kan gi oksygenmangel i rotsonen, svekket vekst og gulning. Unge trær og dårlig drenerte lavpunkter kan være særlig utsatt.",
+    "check": "Kontroller nedbørshistorikk, jordtype, drenering og hvor lenge vannet blir stående. Ikke øk vanningen bare fordi bladene visner.",
+    "sources": [
+      "IFAPA_EXTREME_RAIN"
+    ]
+  },
+  {
+    "id": "soil-05",
+    "topic": "jord",
+    "title": "Jordvern ved kraftig regn",
+    "principle": "Helning, jordstruktur, regnintensitet og jorddekke påvirker erosjonsrisiko. Både organisk dekke og vegetasjon kan beskytte jordoverflaten; tung trafikk på sårbar jord kan svekke infiltrasjonen.",
+    "check": "Kartlegg avrenning, jorddekke og komprimering. Større terreng- eller dreneringsarbeid må vurderes lokalt; avvei levende dekkes vannkonkurranse i tørre perioder.",
+    "sources": [
+      "IFAPA_EXTREME_RAIN",
+      "IFAPA_EROSION"
+    ]
+  },
+  {
+    "id": "prune-09",
+    "topic": "beskjæring",
+    "title": "Beskjæring etter frostskade",
+    "principle": "Frostskade påvirkes av intensitet, varighet, sort, alder, vannstatus og herding. Ved alvorlig skade kan omfanget bli tydelig først når vårveksten kommer.",
+    "check": "Utsett irreversible inngrep ved usikker skade, dokumenter utviklingen og innhent faglig vurdering. Ikke overfør eldre behandlingsråd eller faste temperaturgrenser ukritisk.",
+    "sources": [
+      "IFAPA_FROST"
+    ]
   }
 ];
 export type OliveRole='field'|'pruning'|'water'|'season'|'recipe'|'expert'|'economy'|'inspection';
@@ -798,6 +854,10 @@ const targeted:Record<string,RegExp>={
  'health-09':/olivenknute|olive knot|tuberculosis|knuter|gall/i,
  'health-07':/xylella|bladsviing|leaf scorch/i,
  'water-02':/jordfukt|soil moisture|sensor|kalibrer/i,
+ 'water-07':/vannmett|vannmetn|stående vann|flom|encharc|waterlog|root hypoxia|rotstress/i,
+ 'soil-04':/erosj|erosi|jordpakk|overflateskorpe|compact|c[aá]rcava/i,
+ 'soil-05':/erosj|kraftig regn|styrtregn|flom|avrenning|infiltras|flood/i,
+ 'prune-09':/frost|helada|fryseskad|kuldeskade/i,
  'water-06':/knapp|vannreserve|underskudd|drought|tørk/i,
  'organic-05':/caecv|qnt|regelverk|normativa/i,
  'organic-06':/produksjonsregister|kontrollskjema|registro de producci/i,
