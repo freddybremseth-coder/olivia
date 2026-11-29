@@ -3,6 +3,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { Sensor, Recipe, Ingredient } from "../types";
 import { isSupabaseConfigured, supabase } from './supabaseClient';
 import { canonicalVarietyName, scoreReferenceEvidence } from './varietyReference';
+import { buildOliveReferenceContext } from './oliveKnowledgeLibrary';
 
 export interface FarmInsight {
   id: string;
@@ -284,9 +285,10 @@ function shouldFallback(err: unknown): boolean {
 }
 
 const LOCAL_OLIVE_CONTEXT = `
-Gårdskontekst: Doña Anna ligger i Biar, Alicante, Spania.
-Kjente eller sannsynlige sorter på gården: Gordal/Gordal Sevillana ("gordial" kan være lokal skrivevariant), Changlot Real, Genovesa/Genoesa og Picual. Det kan finnes andre sorter i miks på enkelte parseller, blant annet lokale Alicante/Valencia-sorter som Blanqueta, Alfafara/Alfafara, Manzanilla Villalonga eller Arbequina.
-Presisjonsregel: Sort kan ofte IKKE fastslås sikkert fra ett kronebilde. Krev synlige blad-nærbilder, fruktstørrelse/-form, stein, vekstform og helst parsellhistorikk. Ved usikkert grunnlag skal sort være "Ukjent sort" og ikke en gjetning.
+Gårdskontekst: Doña Anna, La Canya, Biar, Alicante. Innlandsklima med frost- og tørkerisiko.
+Driftsforutsetninger oppgitt av eier: etablert olivenlund drives uten tidligere dryppvanning; plan om ca. 350 nye trær i 2027, med separat vannbehov. Dette er plan/strategi, ikke dokumentasjon på faktisk treantall eller at alle trær er uten vann. Bruk oppdaterte gårdsdata hvis de finnes; ved konflikt be om avklaring. Premiumolje og tidlig høsting er kvalitetsmål, ikke bevis på høy fenolverdi.
+Lokale sortsnavn: Gordal (lokalt navn; ikke automatisk Gordal Sevillana), Changlot Real, Genoesa/Genovesa, Picual og Arbequina. Ikke tilordne sort eller alder til et bestemt tre uten evidens. Andre mulige lokale sorter er ikke bekreftet. Historiske Changlot Real-trær krever særskilt vern ved større inngrep.
+Presisjonsregel: Ett kronebilde er ikke tilstrekkelig for sikker sort. Bruk blad, frukt, stein, målestokk og gårdshistorikk; ved utilstrekkelig grunnlag, ukjent sort.
 `;
 
 function clampNumber(value: unknown, min: number, max: number, fallback: number) {
@@ -979,6 +981,8 @@ export class GeminiService {
       : '';
 
     const fullPrompt = `Du er en ekspert på produksjon av bordoliven og matvaresikkerhet med 20 års erfaring fra Spania og Italia.
+${buildOliveReferenceContext('recipe')}
+Kun smaksutvikling. Bevar validert sikkerhetsprosess, ikke juster konserveringskritiske grenser eller angi holdbarhet/frigivelse uten dokumentert validering. Ved slik forespørsel, behold opprinnelige ingredienser og forklar i notes hvorfor.
 
 Juster denne oppskriften for bordoliven basert på brukerens ønske.
 Alle mengder skal være per 1 liter saltlake/marinade (standardisert basis).
@@ -1046,6 +1050,8 @@ Svar i JSON med feltene: name, description, flavorProfile, ingredients (array av
     };
 
     const fullPrompt = `Du er ekspert på produksjon av bordoliven med 20 års erfaring.
+${buildOliveReferenceContext('recipe')}
+Kun smaksforslag innen en allerede validert prosess. Hvis ingrediensen påvirker konservering eller sikkerhet og grunnlag mangler, returner amount='Ikke beregnbart' og forklar behov for faglig kontroll.
 
 Nåværende oppskrift (per 1 liter saltlake): ${JSON.stringify(currentIngredients)}
 Batch-størrelse: ${batchKg} kg oliven
@@ -1155,7 +1161,9 @@ Svar i JSON med feltene: amount (string), unit (string), rationale (string).`;
     farmContext:string;
     mode:'field'|'pruning';
   }):Promise<OliveExpertReview>{
-    const prompt=`Du er KRITIKER i et ekspertpanel for profesjonell olivendrift i Alicante. Du ser IKKE originalbildene. Du skal derfor aldri finne på nye visuelle fakta. Du skal kontrollere om ekspertens konklusjoner faktisk følger av den strukturerte visuelle inspeksjonen og kjent gårdskontekst.
+    const prompt=`Du er KRITIKER i et ekspertpanel for profesjonell olivendrift i Alicante. Du ser IKKE originalbildene. Du skal derfor aldri finne på nye visuelle fakta.
+${buildOliveReferenceContext('pruning')}
+Vurder særlig feilaktige sikre diagnoser, irreversible kutt, manglende lokal godkjenning og eksakte doser uten grunnlag. Du skal kontrollere om ekspertens konklusjoner faktisk følger av den strukturerte visuelle inspeksjonen og kjent gårdskontekst.
 
 MODUS: ${input.mode}
 VISUELL INSPEKSJON:
@@ -1361,6 +1369,8 @@ Returner KUN JSON:
 ${languageInstruction}
 Sted: Biar, Alicante. Dato: ${new Date().toISOString().slice(0,10)}.
 ${LOCAL_OLIVE_CONTEXT}
+${buildOliveReferenceContext('inspection')}
+
 ${farmContext?'KJENT GÅRDSKONTEKST (bruk bare som prior, aldri som erstatning for synlige trekk):\\n'+farmContext:''}
 
 Arbeid i to adskilte deler:
@@ -1413,6 +1423,8 @@ Returner KUN JSON:
 ${languageInstruction}
 Sted: Biar, Alicante. Dato: ${new Date().toISOString().slice(0,10)}.
 ${LOCAL_OLIVE_CONTEXT}
+${buildOliveReferenceContext('field',farmContext)}
+
 
 VERIFISERT GÅRDSKONTEKST:
 ${farmContext||'Ingen ekstra historikk.'}
@@ -1491,6 +1503,8 @@ Returner KUN JSON:
 
   async analyzeDrone(imagesBase64: string[], lang: string): Promise<DroneAnalysisResult> {
     const dronePrompt = `Du er en presisjonsjordbruksekspert for olivenlund i Biar/Alicante.
+${buildOliveReferenceContext('field')}
+Flyfoto er ikke en laboratorietest. Ikke identifiser sykdom sikkert, eller beregn vanningsdose fra farge alene.
 
 Gi:
 - Kronedekning/canopy density (%) basert på synlige kroner
@@ -1528,6 +1542,8 @@ Svar i JSON med feltene: canopyDensity (string), ndviSimulated (number 0–1), w
 ${languageInstruction}
 Dato: ${new Date().toISOString().slice(0,10)}.
 ${LOCAL_OLIVE_CONTEXT}
+${buildOliveReferenceContext('pruning',farmContext)}
+
 
 GÅRDSHISTORIKK:
 ${farmContext||'Ingen ekstra historikk.'}
@@ -1622,6 +1638,9 @@ Svar i JSON: { "amount": number, "date": "YYYY-MM-DD", "category": "...", "note"
     // proxies available (Gemini, Claude, OpenAI) so we proceed unconditionally.
     const weatherSummary = weather ? `Temp: ${weather.temperature_2m}°C, Fuktighet: ${weather.relative_humidity_2m}%, Vind: ${weather.wind_speed_10m} km/t` : 'ukjent vær';
     const fullPrompt = `Du er en erfaren oliven-agro-konsulent for ${location} (Sør-Spania, Alicante-provinsen).
+${LOCAL_OLIVE_CONTEXT}
+${buildOliveReferenceContext('season')}
+Ikke anta aktuelle skadedyrvarsler eller godkjente preparater. Bruk målinger og sesong som grunnlag for feltkontroll, ikke automatisk sprøyting.
 
 Nåværende værbetingelser: ${weatherSummary}
 Tidspunkt: ${new Date().toLocaleDateString('no-NO', { month: 'long', year: 'numeric' })}
@@ -1661,6 +1680,8 @@ Bruk ${lang === 'no' ? 'norsk' : 'engelsk'} språk.`;
     const forecastSummary = forecast.slice(0, 5).map((d: any) => `${d.date}: ${d.rainSum}mm nedbør, ET0: ${d.evap}mm`).join('; ');
 
     const fullPrompt = `Du er en olivenirrigeringsspesialist.
+${LOCAL_OLIVE_CONTEXT}
+${buildOliveReferenceContext('water')}
 
 SENSORER:
 - Jordfuktighet: ${moistureSensors.map(s => `${s.name}: ${s.value}${s.unit}`).join(', ') || 'Ingen data'}
@@ -1668,12 +1689,12 @@ SENSORER:
 
 VÆRUTSIKT (neste 5 dager): ${forecastSummary || 'Ingen data'}
 
-For oliven er kritisk vannpunkt ved jordmfuktighet < 35%. Optimal: 45-65%.
+Ingen universell jordfuktighetsgrense gjelder. Input mangler kalibrert rotsonedata, aldersgruppe og jordtype. Gi derfor kun feltkontroll, ikke vanningsordre. Mengde skal være 'Ikke beregnbart fra disse dataene'.
 
 Gi:
-- Konkret anbefaling (vann NÅ / vent / juster)
+- Konkret anbefaling om kontroll av jord, tre og vannreserve
 - Kritiske faktorer som påvirker beslutningen
-- Nøyaktig mengde (liter/tre eller mm/m²)
+- Mengde: ikke beregnbart uten nødvendige målinger og lokal vannplan
 - Beste tidspunkt (tidlig morgen anbefales)
 - Konfidensnivå 0-100
 - Kortfattet begrunnelse
@@ -1698,6 +1719,9 @@ Svar i JSON: { "recommendation": "...", "criticalFactors": [...], "amount": "...
 
   async getOliveExpertAdvice(topic: string, context: string, lang: string): Promise<{ title: string; content: string; actionItems: string[]; urgency: 'low' | 'medium' | 'high' }> {
     const fullPrompt = `Du er VERDENS LEDENDE olivenekspert – agronomidoktor med spesialitet i Olea europaea, med erfaring fra Andalucia, Toscana og Kairouan.
+${LOCAL_OLIVE_CONTEXT}
+${buildOliveReferenceContext('expert',topic+' '+context)}
+Ikke påstå doktorgrad eller faktisk inspeksjon. Oppgi hvilke kilder som støtter svaret og hvilke feltdata som mangler.
 
 Emne: ${topic}
 Kontekst: ${context}
@@ -1739,6 +1763,8 @@ Svar i JSON: { "title": "...", "content": "...", "actionItems": ["...", "..."], 
     parcelROI: Array<{ parcelId: string; roi: number; revenue: number; costs: number }>;
   }> {
     const fullPrompt = `Du er en landbruksøkonom spesialisert i oliven-produksjon.
+${buildOliveReferenceContext('economy')}
+Ikke presenter ufullstendige transaksjonsutvalg som årsresultat; ukjent resultat må merkes i insights. Ikke anta lokale oppgjørspriser.
 
 PRODUKSJONSDATA:
 ${JSON.stringify({ batches: batches.slice(0, 10), transactions: transactions.slice(0, 20), parcels })}
