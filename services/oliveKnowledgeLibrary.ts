@@ -1,6 +1,6 @@
 // Versioned editorial field reference, not a model fine-tune or a live regulatory database.
 // Source-linked operational summaries; farm rules are explicitly separate.
-export const OLIVE_LIBRARY_VERSION='2026-11-29.2';
+export const OLIVE_LIBRARY_VERSION='2026-11-29.3';
 export const OLIVE_SOURCES={
   "IOC_GROW": {
     "title": "IOC · Production techniques in olive growing (2007)",
@@ -126,6 +126,21 @@ export const OLIVE_SOURCES={
     "title": "Generalitat Valenciana · Boletín de avisos (kontroller aktuell utgave)",
     "url": "https://portalagrari.gva.es/es/agricultura/boletin-de-avisos",
     "kind": "live_check"
+  },
+  "CAECV_RULES": {
+    "title": "CAECV · Normativa y Cuaderno de Normas Técnicas",
+    "url": "https://www.caecv.com/normativa/",
+    "kind": "live_check"
+  },
+  "CAECV_RECORDS": {
+    "title": "CAECV · Producción vegetal",
+    "url": "https://www.caecv.com/produccion-vegetal/",
+    "kind": "live_check"
+  },
+  "IFAPA_WATER": {
+    "title": "IFAPA · Recomendaciones de riego en olivar en la campaña 2022–2023",
+    "url": "https://www.juntadeandalucia.es/agriculturaypesca/ifapa/servifapa/registro-servifapa/7257cf50-7f90-4212-b8e8-adbf02e922c2",
+    "kind": "technical"
   }
 } as const;
 export type OliveSourceId=keyof typeof OLIVE_SOURCES;
@@ -705,6 +720,40 @@ export const OLIVE_REFERENCES:OliveReference[]=[
       "IOC_METHOD",
       "EU_HYGIENE"
     ]
+  },
+  {
+    "id": "organic-05",
+    "topic": "økologi",
+    "title": "CAECV-regler og tekniske kriterier",
+    "principle": "CAECV samler EU-regelverk og tekniske kriterier for økologisk drift i Valencia. En eldre kopi av reglene kan være utdatert.",
+    "check": "Åpne gjeldende regeltekst, QNT og aktuell produktdokumentasjon før en godkjenningspåstand.",
+    "sources": [
+      "CAECV_RULES",
+      "EU_ORG",
+      "EU_INPUT"
+    ]
+  },
+  {
+    "id": "organic-06",
+    "topic": "økologi",
+    "title": "Produksjonsregister ved kontroll",
+    "principle": "CAECV tilbyr egne skjemaer for planteproduksjon. Olivia-driftsjournalen er støtte for dokumentasjon, ikke i seg selv bekreftelse på at alle kontrollkrav er oppfylt.",
+    "check": "Sammenhold faktiske registreringer og bilag med gjeldende CAECV-skjema og krav.",
+    "sources": [
+      "CAECV_RECORDS",
+      "CAECV_RULES"
+    ]
+  },
+  {
+    "id": "water-06",
+    "topic": "vann",
+    "title": "Knapp vannressurs og lokal beslutning",
+    "principle": "IFAPA har publisert sesongspesifikk rådgivning for å begrense produksjonstap ved lite nedbør. Strategier fra Andalucía kan ikke overføres som en fast dose til Biar.",
+    "check": "Bruk lokal jord, fenologi, vannreserve, tregruppe og dokumentert vannplan før tiltak.",
+    "sources": [
+      "IFAPA_WATER",
+      "FAO56"
+    ]
   }
 ];
 export type OliveRole='field'|'pruning'|'water'|'season'|'recipe'|'expert'|'economy'|'inspection';
@@ -749,6 +798,9 @@ const targeted:Record<string,RegExp>={
  'health-09':/olivenknute|olive knot|tuberculosis|knuter|gall/i,
  'health-07':/xylella|bladsviing|leaf scorch/i,
  'water-02':/jordfukt|soil moisture|sensor|kalibrer/i,
+ 'water-06':/knapp|vannreserve|underskudd|drought|tørk/i,
+ 'organic-05':/caecv|qnt|regelverk|normativa/i,
+ 'organic-06':/produksjonsregister|kontrollskjema|registro de producci/i,
  'water-04':/nyplant|etabler|350 nye|young trees/i,
  'oil-04':/polyfen|phenol|bitter|pungens/i,
  'oil-06':/kaldpress|kald ekstr|cold extract|cold press|extracci[oó]n en fr[ií]o/i,
