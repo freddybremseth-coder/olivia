@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BarChart2,
@@ -32,6 +32,7 @@ import {
 } from 'recharts';
 import { Parcel, Language } from '../types';
 import { fetchSettings } from '../services/db';
+import { BIAR_FARM_NAME, FARM_TIMEZONE, resolveFarmWeatherLocation, parcelWeatherCoords } from '../services/weatherLocation';
 
 type WeatherTab = 'forecast' | 'history' | 'yearly';
 
@@ -89,38 +90,33 @@ async function fetchJson(url: string) {
 }
 
 const WeatherView: React.FC<WeatherViewProps> = ({
-  initialData,
-  initialLocationName,
-  initialCoords,
   parcels,
   onParcelSelect,
-  selectedParcel,
 }) => {
   const [locationSource, setLocationSource] = useState<string>('farm');
-  const [activeCoords, setActiveCoords] = useState(initialCoords);
-  const [activeLocationName, setActiveLocationName] = useState(initialLocationName || 'Gård');
-  const [forecastData, setForecastData] = useState<any>(initialData);
-  const [archiveData, setArchiveData] = useState<any>(null);
+  const [farmLocation,setFarmLocation]=useState(()=>resolveFarmWeatherLocation());
+  const selectedLocationParcel=parcels.find(p=>p.id===locationSource);
+  const parcelLocation=parcelWeatherCoords(selectedLocationParcel);
+  const activeCoords=locationSource==='farm' ? farmLocation.coords : (parcelLocation??farmLocation.coords);
+  const locationKey=activeCoords.lat+','+activeCoords.lon;
+  const [result,setResult]=useState<{key:string;forecast:any;archive:any}|null>(null);
+  const forecastData=result?.key===locationKey?result.forecast:null;
+  const archiveData=result?.key===locationKey?result.archive:null;
+  const requestId=useRef(0);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingArchive, setIsLoadingArchive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<WeatherTab>('forecast');
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchSettings()
-      .then(settings => {
-        if (cancelled || !settings) return;
-        const lat = Number(settings.farm_lat);
-        const lon = Number(settings.farm_lon);
-        if (Number.isFinite(lat) && Number.isFinite(lon)) setActiveCoords({ lat, lon });
-        setActiveLocationName(settings.farm_name || settings.farm_address || initialLocationName || 'Gård');
-      })
-      .catch(err => console.warn('[WeatherView] Could not load farm settings', err));
-    return () => { cancelled = true; };
-  }, [initialLocationName]);
+  useEffect(()=>{
+    let cancelled=false;
+    fetchSettings().then(settings=>{if(!cancelled)setFarmLocation(resolveFarmWeatherLocation(settings));}).catch(()=>{});
+    return ()=>{cancelled=true;};
+  },[]);
 
   const fetchAll = useCallback(async (lat: number, lon: number) => {
+    const id=++requestId.current;
+    setResult(null);
     setIsLoading(true);
     setIsLoadingArchive(true);
     setError(null);
@@ -138,7 +134,7 @@ const WeatherView: React.FC<WeatherViewProps> = ({
           current: 'temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,weather_code,is_day,precipitation,surface_pressure',
           hourly: 'temperature_2m,precipitation_probability,precipitation,wind_speed_10m,weather_code',
           daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,et0_fao_evapotranspiration,sunrise,sunset',
-          timezone: 'auto',
+          timezone: FARM_TIMEZONE,
           forecast_days: 14,
         })),
         fetchJson(weatherProxyUrl('archive', {
@@ -147,57 +143,29 @@ const WeatherView: React.FC<WeatherViewProps> = ({
           start_date: archiveStart,
           end_date: fmt(yesterday),
           daily: 'precipitation_sum,et0_fao_evapotranspiration,temperature_2m_max,temperature_2m_min',
-          timezone: 'auto',
+          timezone: FARM_TIMEZONE,
         })),
       ]);
-      setForecastData(forecast);
-      setArchiveData(archive);
+      if(id!==requestId.current)return;
+      if(!Number.isFinite(forecast?.current?.temperature_2m)||!Array.isArray(forecast?.daily?.time)||!Array.isArray(archive?.daily?.time))throw new Error('Værkilden mangler gyldige data.');
+      setResult({key:lat+','+lon,forecast,archive});
     } catch (err: any) {
-      setError(err?.message || 'Failed to fetch værdata. Prøv refresh, eller sjekk at /api/weather/open-meteo bygger i Vercel.');
+      if(id===requestId.current)setError(err?.message || 'Kunne ikke hente værdata.');
     } finally {
-      setIsLoading(false);
-      setIsLoadingArchive(false);
+      if(id===requestId.current){setIsLoading(false);setIsLoadingArchive(false);}
     }
   }, []);
 
-  useEffect(() => {
-    fetchAll(activeCoords.lat, activeCoords.lon);
-  }, [activeCoords, fetchAll]);
+  useEffect(()=>{
+    fetchAll(activeCoords.lat,activeCoords.lon);
+    return ()=>{requestId.current++;};
+  },[activeCoords.lat,activeCoords.lon,fetchAll]);
 
-  useEffect(() => {
-    if (selectedParcel && locationSource === selectedParcel.id) {
-      const lat = selectedParcel.lat ?? selectedParcel.coordinates?.[0]?.[0];
-      const lon = selectedParcel.lon ?? selectedParcel.coordinates?.[0]?.[1];
-      if (lat && lon) {
-        setActiveCoords({ lat, lon });
-        setActiveLocationName(selectedParcel.name);
-      }
-    }
-  }, [selectedParcel, locationSource]);
-
-  const handleLocationChange = (value: string) => {
+  const handleLocationChange=(value:string)=>{
+    const parcel=parcels.find(p=>p.id===value);
+    if(value!=='farm'&&!parcelWeatherCoords(parcel))return;
     setLocationSource(value);
-    if (value === 'farm') {
-      fetchSettings().then(settings => {
-        const lat = Number(settings?.farm_lat || initialCoords.lat);
-        const lon = Number(settings?.farm_lon || initialCoords.lon);
-        setActiveCoords({ lat, lon });
-        setActiveLocationName(settings?.farm_name || settings?.farm_address || initialLocationName || 'Gård');
-      }).catch(() => {
-        setActiveCoords(initialCoords);
-        setActiveLocationName(initialLocationName || 'Gård');
-      });
-      return;
-    }
-    const parcel = parcels.find(p => p.id === value);
-    if (!parcel) return;
-    const lat = parcel.lat ?? parcel.coordinates?.[0]?.[0];
-    const lon = parcel.lon ?? parcel.coordinates?.[0]?.[1];
-    if (lat && lon) {
-      setActiveCoords({ lat, lon });
-      setActiveLocationName(parcel.name);
-      onParcelSelect(parcel);
-    }
+    if(parcel)onParcelSelect(parcel);
   };
 
   const cur = forecastData?.current;
@@ -231,7 +199,9 @@ const WeatherView: React.FC<WeatherViewProps> = ({
   const waterBalance30d = useMemo(() => {
     if (!archiveData?.daily?.time) return null;
     const total = archiveData.daily.time.length;
-    const start = Math.max(0, total - 30);
+    if(total<30)return null;
+    const start = total - 30;
+    if(!archiveData.daily.precipitation_sum?.slice(start).every((v:unknown)=>typeof v==='number'&&Number.isFinite(v))||!archiveData.daily.et0_fao_evapotranspiration?.slice(start).every((v:unknown)=>typeof v==='number'&&Number.isFinite(v)))return null;
     const rain = archiveData.daily.precipitation_sum.slice(start).reduce((a: number, b: number | null) => a + (b ?? 0), 0);
     const et0 = archiveData.daily.et0_fao_evapotranspiration.slice(start).reduce((a: number, b: number | null) => a + (b ?? 0), 0);
     return { rain: Math.round(rain), et0: Math.round(et0), deficit: Math.round(et0 - rain) };
@@ -272,10 +242,10 @@ const WeatherView: React.FC<WeatherViewProps> = ({
     : 'ok';
 
   const deficitStyle = {
-    critical: { text: 'text-red-400', border: 'border-red-500/40', bg: 'bg-red-500/10', label: 'Kritisk tørke' },
-    warning: { text: 'text-orange-400', border: 'border-orange-500/40', bg: 'bg-orange-500/10', label: 'Vanningsbehov' },
+    critical: { text: 'text-red-400', border: 'border-red-500/40', bg: 'bg-red-500/10', label: 'Stort modellert vannunderskudd' },
+    warning: { text: 'text-orange-400', border: 'border-orange-500/40', bg: 'bg-orange-500/10', label: 'Modellert vannunderskudd' },
     mild: { text: 'text-yellow-400', border: 'border-yellow-500/40', bg: 'bg-yellow-500/10', label: 'Lite underskudd' },
-    ok: { text: 'text-green-400', border: 'border-green-500/40', bg: 'bg-green-500/10', label: 'Tilstrekkelig nedbør' },
+    ok: { text: 'text-green-400', border: 'border-green-500/40', bg: 'bg-green-500/10', label: 'Lite eller intet modellert underskudd' },
   }[deficitStatus];
 
   const tooltipStyle = {
@@ -291,14 +261,14 @@ const WeatherView: React.FC<WeatherViewProps> = ({
             <MapPin size={16} className="text-green-400 flex-shrink-0" />
             <div className="relative flex-1">
               <select value={locationSource} onChange={e => handleLocationChange(e.target.value)} className="bg-transparent text-xl font-bold focus:outline-none appearance-none cursor-pointer pr-8 w-full">
-                <option value="farm" className="bg-slate-800">{activeLocationName}</option>
-                {parcels.map(p => <option key={p.id} value={p.id} className="bg-slate-800">{p.name}</option>)}
+                <option value="farm" className="bg-slate-800">{BIAR_FARM_NAME}</option>
+                {parcels.map(p => <option key={p.id} value={p.id} disabled={!parcelWeatherCoords(p)} className="bg-slate-800">{p.name}</option>)}
               </select>
               <ChevronDown className="absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400" size={18} />
             </div>
           </div>
           <p className="text-xs text-slate-500 font-mono pl-6">
-            {activeCoords.lat.toFixed(4)}, {activeCoords.lon.toFixed(4)} · via Olivia weather proxy
+            {activeCoords.lat.toFixed(4)}, {activeCoords.lon.toFixed(4)} · {locationSource==='farm'?(farmLocation.source==='configured'?'Gårdsinnstilling':'Referanse fra 7 parseller'):'Parsell / gårdsreferanse'} · Open-Meteo (modell)
           </p>
         </div>
         <button onClick={() => fetchAll(activeCoords.lat, activeCoords.lon)} disabled={isLoading} className="p-3 bg-white/5 rounded-full hover:bg-white/10 transition-colors disabled:opacity-50 flex-shrink-0">
