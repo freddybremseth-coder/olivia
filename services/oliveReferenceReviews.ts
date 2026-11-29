@@ -27,14 +27,16 @@ export async function fetchReferenceReviews(status?:ReviewStatus):Promise<Review
 export async function submitOliveReference(input:{url:string;title:string;topic:ReviewTopic;date?:string}):Promise<ReviewedReference>{
  const {data,error}=await supabase.rpc('submit_olive_reference',{p_url:safeReferenceUrl(input.url),p_title:input.title.trim(),p_topic:input.topic,p_source_date:input.date?.trim()||''});
  if(error)throw new Error(error.message);
- if(!data?.id)throw new Error('Registrering ikke bekreftet.');
- return data as ReviewedReference;
+ const row=Array.isArray(data)?(data.length===1?data[0]:null):data;
+ if(!row?.id)throw new Error('Registrering ikke bekreftet.');
+ return row as ReviewedReference;
 }
 export async function decideOliveReference(id:string,decision:ReferenceDecision):Promise<ReviewedReference>{
  const {data,error}=await supabase.rpc('review_olive_reference',{p_id:id,p_decision:decision.decision,p_summary:decision.summary.trim(),p_relevance:decision.relevance.trim(),p_limitations:decision.limitations.trim(),p_review_note:decision.note.trim(),p_read_source:decision.readSource});
  if(error)throw new Error(error.message);
- if(data?.id!==id||data?.status!==decision.decision)throw new Error('Vurdering ikke bekreftet.');
- return data as ReviewedReference;
+ const row=Array.isArray(data)?(data.length===1?data[0]:null):data;
+ if(row?.id!==id||row?.status!==decision.decision)throw new Error('Vurdering ikke bekreftet.');
+ return row as ReviewedReference;
 }
 const roleTopics:Record<OliveRole,ReviewTopic[]>={
  field:['health','cultivation','water','organic'],
