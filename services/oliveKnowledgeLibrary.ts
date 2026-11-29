@@ -977,6 +977,9 @@ const targeted:Record<string,RegExp>={
  'table-02':/haccp|mattrygg|ph|saltlake|brine|holdbar/i,
  'table-03':/mugg|slim|gass|hvitløk|garlic|botulis|mold/i,
 };
+// Source profiles are deliberately not the same as confirmed farm tree identities.
+export const FARM_VARIETY_PROFILE_IDS=['variety-04','variety-05','variety-06','variety-07','variety-08'] as const;
+export const FARM_VARIETY_PROFILES=FARM_VARIETY_PROFILE_IDS.map(id=>OLIVE_REFERENCES.find(r=>r.id===id)!).filter(Boolean);
 const essential:Record<OliveRole,string[]>={
  field:['health-07','organic-02','operations-02'],
  pruning:['prune-05','prune-03','operations-02'],
@@ -996,6 +999,9 @@ export function selectOliveReferences(role:OliveRole,query=''):OliveReference[]{
  const include=(row:OliveReference|undefined)=>{if(row&&!seen.has(row.id)){result.push(row);seen.add(row.id);}};
  essential[role].forEach(id=>include(OLIVE_REFERENCES.find(r=>r.id===id)));
  specific.forEach(include);
+ // The estate's key cultivar profiles are also available without a named sort.
+ // Do not insert unrelated profiles into a recipe or a narrow expert question.
+ if(['field','inspection','pruning','season'].includes(role))FARM_VARIETY_PROFILES.forEach(include);
  const groups=topics.map(t=>OLIVE_REFERENCES.filter(r=>r.topic===t));
  for(let i=0;i<Math.max(...groups.map(g=>g.length));i++)for(const g of groups)include(g[i]);
  return result;
