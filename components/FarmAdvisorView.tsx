@@ -22,6 +22,7 @@ import { fetchFarmIntelligenceSummary } from '../services/farmIntelligence';
 import type { Batch, Task } from '../types';
 import { fetchBatches, fetchTasks } from '../services/db';
 import FarmQuestionsPanel from './FarmQuestionsPanel';
+import OliveKnowledgePanel from './OliveKnowledgePanel';
 
 type AdvisorPriority = 'critical' | 'high' | 'medium' | 'low';
 
@@ -255,6 +256,7 @@ const FarmAdvisorView: React.FC = () => {
       </div>
 
       <FarmQuestionsPanel title="Spørsmål Olivia ikke vil gjette på" compact />
+      <OliveKnowledgePanel/>
 
       <div className="glass rounded-[2rem] p-6 border border-green-500/20 bg-green-500/5">
         <div className="flex items-start gap-4">

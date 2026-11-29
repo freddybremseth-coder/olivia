@@ -1036,6 +1036,8 @@ export async function buildFarmContext(parcelId?:string):Promise<string>{
     parcelId?supabase.from('parcels').select('id,name,tree_count,tree_variety,irrigation_status').eq('id',parcelId).maybeSingle():Promise.resolve({data:null,error:null} as any),
   ]);
   const lines:string[]=[];
+  const failed=[['Driftshistorikk',eventsRes.error],['Feltobservasjoner',obsRes.error],['Regnmålinger',rainRes.error],['Parsellregister',parcelRes.error]].filter(([,error])=>!!error).map(([label])=>label);
+  if(failed.length)lines.push('KILDER UTILGJENGELIGE: '+failed.join(', ')+'. Ikke tolk dette som at data ikke finnes.');
   const parcel:any=parcelRes.data;
   if(parcel)lines.push('PARSELL: '+parcel.name+' · registrert treantall '+(parcel.tree_count??'ukjent')+' · sort '+(parcel.tree_variety||'ukjent')+' · vanning '+(parcel.irrigation_status||'ukjent'));
   const events=(eventsRes.data||[]) as any[];

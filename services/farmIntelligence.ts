@@ -527,6 +527,19 @@ export async function buildLearningContext(parcelId?:string):Promise<string>{
   return lines.join('\n').slice(0,16000);
 }
 
+// Refresh at analysis time. With no selected parcel only farm-wide facts
+// are eligible; never borrow a confirmed fact from an unrelated tree/parcel.
+export async function buildCurrentOliveLearningContext(parcelId?:string):Promise<string>{
+  if(parcelId)return buildLearningContext(parcelId);
+  const {data,error}=await supabase.from('farm_knowledge_items')
+    .select('statement,status,source_ref,last_confirmed_at')
+    .eq('subject_type','farm').is('subject_id',null)
+    .in('status',['verified','provisional','disputed'])
+    .order('last_confirmed_at',{ascending:false,nullsFirst:false}).limit(30);
+  if(error)throw new Error(error.message);
+  return ['GÅRDSOMFATTENDE KUNNSKAP (ingen valgt parsell; ikke knytt til et enkelt tre):',...(data||[]).map(row=>'- ['+row.status+'] '+row.statement+(row.source_ref?' · kilde '+row.source_ref:''))].join('\n').slice(0,10000);
+}
+
 export async function fetchFarmIntelligenceSummary(){
   const [knowledgeRes,questionsRes,assessmentsRes]=await Promise.all([
     supabase.from('farm_knowledge_items').select('id,status').in('status',['verified','provisional','disputed']),
