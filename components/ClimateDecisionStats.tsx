@@ -27,6 +27,9 @@ import {
   YAxis,
 } from 'recharts';
 
+import { fetchSettings } from '../services/db';
+import { BIAR_FARM_COORDS, resolveFarmWeatherLocation } from '../services/weatherLocation';
+
 type ClimateDaily = {
   time: string[];
   precipitation_sum: Array<number | null>;
@@ -73,7 +76,6 @@ type Insight = {
   icon: React.ReactNode;
 };
 
-const BIAR_DEFAULT = { lat: 38.6294, lon: -0.7667, elevation: 650 };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Des'];
 
 function fmtDate(date: Date): string {
@@ -90,19 +92,7 @@ function avg(values: Array<number | null | undefined>): number | null {
   return valid.reduce((acc, value) => acc + value, 0) / valid.length;
 }
 
-function getFarmCoords() {
-  try {
-    const settings = JSON.parse(localStorage.getItem('olivia_settings') || '{}');
-    if (settings.farmLat && settings.farmLon) {
-      return {
-        lat: Number(settings.farmLat),
-        lon: Number(settings.farmLon),
-        elevation: Number(settings.farmElevation || BIAR_DEFAULT.elevation),
-      };
-    }
-  } catch { /* ignore */ }
-  return BIAR_DEFAULT;
-}
+
 
 function sliceLastDays<T>(values: T[], days: number): T[] {
   return values.slice(Math.max(0, values.length - days));
@@ -253,11 +243,12 @@ const ClimateDecisionStats: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
 
-  const coords = getFarmCoords();
+  const [coords,setCoords]=useState<{lat:number;lon:number}>(BIAR_FARM_COORDS);
 
   const fetchClimate = async () => {
     setIsLoading(true);
     setError(null);
+    setDaily(null);
 
     const today = new Date();
     const yesterday = new Date(today);
@@ -287,10 +278,12 @@ const ClimateDecisionStats: React.FC = () => {
     ].join(',');
 
     try {
-      const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${coords.lat}&longitude=${coords.lon}&elevation=${coords.elevation}&start_date=${start}&end_date=${end}&daily=${dailyParams}&timezone=auto&cell_selection=land`;
+      const {coords:location}=resolveFarmWeatherLocation(await fetchSettings().catch(()=>null));
+      setCoords(location);
+      const url = `/api/weather/open-meteo?endpoint=archive&latitude=${location.lat}&longitude=${location.lon}&start_date=${start}&end_date=${end}&daily=${dailyParams}&timezone=Europe%2FMadrid&cell_selection=land`;
       const response = await fetch(url);
       const json = await response.json() as ClimateResponse;
-      if (json.error || !json.daily) throw new Error(json.reason || 'Kunne ikke hente klimadata');
+      if (!response.ok || json.error || !json.daily) throw new Error(json.reason || 'Kunne ikke hente klimadata');
       setDaily(json.daily);
       setLastRefresh(new Date());
     } catch (err: any) {
@@ -342,7 +335,7 @@ const ClimateDecisionStats: React.FC = () => {
             <BarChart3 className="text-green-400" /> Klima og beslutningsstatistikk
           </h2>
           <p className="text-slate-500 text-sm font-bold uppercase tracking-widest mt-1">
-            DonaAnna · Biar {coords.elevation} moh. · {coords.lat.toFixed(4)}, {coords.lon.toFixed(4)} {lastRefresh && `· Oppdatert ${lastRefresh.toLocaleTimeString('no-NO', { hour: '2-digit', minute: '2-digit' })}`}
+            Doña Anna · La Canya, Biar · modelldata · {coords.lat.toFixed(4)}, {coords.lon.toFixed(4)} {lastRefresh && `· Oppdatert ${lastRefresh.toLocaleTimeString('no-NO', { hour: '2-digit', minute: '2-digit' })}`}
           </p>
         </div>
         <button onClick={fetchClimate} disabled={isLoading} className="p-3.5 glass border border-white/10 rounded-2xl text-green-400 hover:bg-white/5 transition-all disabled:opacity-50">
