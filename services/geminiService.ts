@@ -1250,7 +1250,7 @@ Returner KUN JSON:
         url:String(urls[0]),
         varietyName:variety,
         qualityScore:item.quality.score,
-        label:'BEKREFTET STERK REFERANSE · '+variety+' · kvalitet '+item.quality.score+'/100'+(row.tree_label?' · '+row.tree_label:'')+(parcelId&&row.parcel_id===parcelId?' · samme parsell':''),
+        label:'MENNESKELIG MERKET SORT · '+variety+' · referansesettets kvalitet '+item.quality.score+'/100 (ett bilde her)'+(row.tree_label?' · '+row.tree_label:'')+(parcelId&&row.parcel_id===parcelId?' · samme parsell':''),
       });
       perVariety.set(key,(perVariety.get(key)||0)+1);
       if(out.length>=6)break;
@@ -1276,9 +1276,9 @@ ${JSON.stringify(inspection.varietyAssessment,null,2)}
 
 Regler:
 - Sammenlign konkrete morfologiske trekk: fruktform/størrelse, bladproporsjon, spiss/base, krone/vekstform når relevant, og endokarp hvis synlig.
-- Alle referansebildene som sendes inn har bestått Olivias visuelle kvalitetsport. Likevel er de bare sammenligningsgrunnlag, ikke automatisk fasit.
+- Referansesettene har bestått en kvalitetsport på sett-nivå, men kun ett bilde fra hvert sett sendes her. Det enkelte bildet kan mangle diagnostiske organer. Menneskelig sortsmerking er ikke genetisk bekreftelse.
 - Ikke velg en referansesort bare fordi den finnes i biblioteket.
-- Hvis nytt bilde mangler organene som trengs for å skille sortene, behold lav sikkerhet.
+- Hvis nytt bilde eller selve referansebildet mangler diagnostiske organer, behold lav sikkerhet. Ikke bruk settets kvalitetsscore som sannsynlighet for korrekt sort.
 - Ved tydelig konflikt mellom opprinnelig vurdering og referansebilder, forklar konflikten.
 - Kandidater kan også være "Ukjent/annen sort".
 
