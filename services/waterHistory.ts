@@ -47,7 +47,7 @@ export function cumulativeComparison(daily:WaterDaily,end:string,years=10){
  const month=String(i+1).padStart(2,'0');
  const vals=history.map(row=>{
  const last=shiftDay(String(row.year)+(i===11?'-12-31':'-'+String(i+2).padStart(2,'0')+'-01'),i===11?0:-1);
- const through=row.year===year?(last<=end?last:(end.slice(5,7)===month?end:null)):last;
+ const through=i+1>Number(end.slice(5,7))&&row.year===year?null:i+1===Number(end.slice(5,7))?row.through:last;
  return through?period(daily,row.year+'-01-01',through).rain:null;
  });
  const prior=vals.slice(0,-1).filter((v):v is number=>v!==null);
