@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useState}from'react';
 import{CheckCircle2,Factory,FlaskConical,Loader2,Save,Scale,X}from'lucide-react';
 import type{Batch,ProductionStage}from'../types';
 import{upsertBatch}from'../services/db';
-import { readOilQualityEvidence, oilLitersPer100Kg, type OilQualityEvidence } from '../services/oilQualityEvidence';
+import { readOilQualityEvidence, oilLitersPer100Kg, oilEvidenceChecks, type OilQualityEvidence } from '../services/oilQualityEvidence';
 import CostSuggestionReview from './CostSuggestionReview';
 
 const input='w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white outline-none focus:border-green-500/50';
@@ -35,6 +35,7 @@ const BatchProductionWorkflow:React.FC<{
   onContextConsumed?.();
  },[initialBatchId,handledInitialBatchId,active,onContextConsumed]);
  const n=(v:string)=>v.trim()===''?undefined:Number(v);
+ const checks=selected?.yieldType==='Oil'?oilEvidenceChecks({...selected,oilYieldLiters:n(oilLiters),qualityMetrics:{...selected.qualityMetrics,acidity:n(acidity),peroxide:n(peroxide),phenols:n(phenols),k232:n(k232),k270:n(k270),deltaK:n(deltaK)},metadata:{...selected.metadata,tank_id:tank,oil_quality_evidence:{...evidence,harvest_to_press_hours:n(hours),processing_temperature_c:n(temperature),maturity_index:n(maturity)}}}):[];
  const save=async()=>{if(!selected)return;setSaving(true);setError('');try{
    const validStages=selected.yieldType==='Oil'?OIL_STAGES:TABLE_STAGES;
    if(!validStages.includes(stage))throw new Error('Velg et gyldig produksjonssteg.');
@@ -46,6 +47,7 @@ const BatchProductionWorkflow:React.FC<{
    if(['PAKKING','SALG'].includes(stage)&&!(output!=null&&output>0))throw new Error('Registrer dokumentert positivt produksjonsutbytte før pakking eller salg.');
    if(selected.yieldType==='Oil'){
      if([hours,temperature,maturity].some(v=>v.trim()!==''&&(!Number.isFinite(Number(v))||Number(v)<0)))throw new Error('Prosesstall må være gyldige, ikke-negative tall.');
+     if(evidence.malaxation_minutes!=null&&(!Number.isFinite(evidence.malaxation_minutes)||evidence.malaxation_minutes<0))throw new Error('Malakseringstid må være et gyldig, ikke-negativt tall.');
      if(maturity.trim()!==''&&Number(maturity)>7)throw new Error('Modningsindeks skal være mellom 0 og 7.');
      if(evidence.pressed_on&&evidence.pressed_on<selected.harvestDate.slice(0,10))throw new Error('Pressedato kan ikke være før høsting.');
      if(evidence.lab_analysis_date&&evidence.pressed_on&&evidence.lab_analysis_date<evidence.pressed_on)throw new Error('Analysedato kan ikke være før pressing.');
@@ -77,12 +79,17 @@ const BatchProductionWorkflow:React.FC<{
        <label className="text-xs text-slate-400">Målt prosesstemperatur (°C)<input type="number" min="0" step="0.1" value={temperature} onChange={e=>setTemperature(e.target.value)} className={input+' mt-1'}/></label>
        <label className="text-xs text-slate-400">Faktisk modningsindeks (0–7)<input type="number" min="0" max="7" step="0.1" value={maturity} onChange={e=>setMaturity(e.target.value)} className={input+' mt-1'}/></label>
      </div>
+     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+<label className="text-xs text-slate-400">Råvarens tilstand<input maxLength={500} value={evidence.fruit_condition||''} onChange={e=>setEvidence(p=>({...p,fruit_condition:e.target.value}))} className={input+' mt-1'} placeholder="Frisk, skadet, sortering eller avvik"/></label>
+<label className="text-xs text-slate-400">Ekstraksjonsmetode<input maxLength={500} value={evidence.extraction_method||''} onChange={e=>setEvidence(p=>({...p,extraction_method:e.target.value}))} className={input+' mt-1'} placeholder="Fra møllens prosessdokumentasjon"/></label>
+<label className="text-xs text-slate-400">Malakseringstid (minutter)<input type="number" min="0" step="0.1" value={evidence.malaxation_minutes??''} onChange={e=>setEvidence(p=>({...p,malaxation_minutes:e.target.value===''?undefined:Number(e.target.value)}))} className={input+' mt-1'}/></label>
+</div>
      <p className="mt-4 text-sm text-green-300 font-bold">Volumutbytte: {oilLiters.trim()!==''&&oilLitersPer100Kg({weight:selected.weight,oilYieldLiters:Number(oilLiters)})!=null?oilLitersPer100Kg({weight:selected.weight,oilYieldLiters:Number(oilLiters)})+' L per 100 kg':'Ikke registrert'}</p>
      <p className="text-xs text-slate-500 mt-1">Liter per 100 kg er ikke masseprosent.</p>
      <label className="flex items-start gap-2 mt-4 text-sm text-slate-300"><input type="checkbox" checked={evidence.share_process_data===true} onChange={e=>setEvidence(p=>({...p,share_process_data:e.target.checked}))} className="mt-1"/><span>Godkjenn disse fire prosessfeltene for neste manuelle publisering av produktlotens QR-side. Ingen automatisk publisering.</span></label>
    </section>}
    <div className="mt-6 flex items-center gap-2"><FlaskConical className="text-purple-400"/><h4 className="font-black text-white">Analyse / kvalitet</h4></div><p className="text-xs text-slate-500 mt-1">La feltene stå tomme til laboratorieresultat eller faktisk måling finnes.</p>
-   <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3"><label className="text-xs text-slate-400">Syre %<input type="number" step="0.01" value={acidity} onChange={e=>setAcidity(e.target.value)} className={input+' mt-1'}/></label><label className="text-xs text-slate-400">Peroksid<input type="number" step="0.01" value={peroxide} onChange={e=>setPeroxide(e.target.value)} className={input+' mt-1'}/></label><label className="text-xs text-slate-400">Polyfenoler mg/kg<input type="number" step="0.1" value={phenols} onChange={e=>setPhenols(e.target.value)} className={input+' mt-1'}/></label><label className="text-xs text-slate-400">Kvalitetsscore<input type="number" step="0.1" value={score} onChange={e=>setScore(e.target.value)} className={input+' mt-1'}/></label></div>
+   <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3"><label className="text-xs text-slate-400">Syre %<input type="number" step="0.01" value={acidity} onChange={e=>setAcidity(e.target.value)} className={input+' mt-1'}/></label><label className="text-xs text-slate-400">Peroksid (mEq O₂/kg)<input type="number" step="0.01" value={peroxide} onChange={e=>setPeroxide(e.target.value)} className={input+' mt-1'}/></label><label className="text-xs text-slate-400">Polyfenoler mg/kg<input type="number" step="0.1" value={phenols} onChange={e=>setPhenols(e.target.value)} className={input+' mt-1'}/></label><label className="text-xs text-slate-400">Kvalitetsscore<input type="number" step="0.1" value={score} onChange={e=>setScore(e.target.value)} className={input+' mt-1'}/></label></div>
    <div className="grid grid-cols-3 gap-3 mt-3"><label className="text-xs text-slate-400">K232<input type="number" step="0.001" value={k232} onChange={e=>setK232(e.target.value)} className={input+' mt-1'}/></label><label className="text-xs text-slate-400">K270<input type="number" step="0.001" value={k270} onChange={e=>setK270(e.target.value)} className={input+' mt-1'}/></label><label className="text-xs text-slate-400">ΔK<input type="number" step="0.001" value={deltaK} onChange={e=>setDeltaK(e.target.value)} className={input+' mt-1'}/></label></div>
    {selected.yieldType==='Oil'&&<div className="mt-4 space-y-3">
     <h4 className="font-bold text-white">Dokumentasjon av analyse og smaking</h4>
@@ -92,6 +99,19 @@ const BatchProductionWorkflow:React.FC<{
      <label className="text-xs text-slate-400">Analysedato<input type="date" value={evidence.lab_analysis_date||''} onChange={e=>setEvidence(p=>({...p,lab_analysis_date:e.target.value||undefined}))} className={input+' mt-1'}/></label>
     </div>
     <label className="block text-xs text-slate-400">Sensorisk vurdering (intern)<textarea value={evidence.sensory_notes||''} onChange={e=>setEvidence(p=>({...p,sensory_notes:e.target.value}))} className={input+' mt-1'} placeholder="Fruktighet, bitterhet, pikanthet, aroma og eventuelle avvik."/></label>
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+<label className="text-xs text-slate-400">Prøve-ID<input maxLength={500} value={evidence.lab_sample_id||''} onChange={e=>setEvidence(p=>({...p,lab_sample_id:e.target.value}))} className={input+' mt-1'} placeholder="Eksakt ID fra laboratoriet"/></label>
+<label className="text-xs text-slate-400">Fenolanalysemetode<input maxLength={500} value={evidence.phenol_method||''} onChange={e=>setEvidence(p=>({...p,phenol_method:e.target.value}))} className={input+' mt-1'} placeholder="F.eks. metode og revisjon fra rapporten"/></label>
+<label className="text-xs text-slate-400">Analyttgruppe og uttrykksform<input maxLength={500} value={evidence.phenol_analyte||''} onChange={e=>setEvidence(p=>({...p,phenol_analyte:e.target.value}))} className={input+' mt-1'} placeholder="F.eks. hvilke fenoler og mg/kg-grunnlag"/></label>
+<label className="text-xs text-slate-400">Referanse til sensorisk panelrapport<input maxLength={500} value={evidence.panel_report_reference||''} onChange={e=>setEvidence(p=>({...p,panel_report_reference:e.target.value}))} className={input+' mt-1'} placeholder="Kun faktisk rapport"/></label>
+</div>
+<label className="block text-xs text-slate-400">Lagring og håndtering (intern)<textarea maxLength={2000} value={evidence.storage_notes||''} onChange={e=>setEvidence(p=>({...p,storage_notes:e.target.value}))} className={input+' mt-1'} placeholder="Filtrering, temperatur, oksygen, tank og registrerte avvik."/></label>
+<section className="rounded-2xl border border-[#d9b657]/25 bg-[#d9b657]/[0.04] p-4">
+<h4 className="font-bold text-white">Dokumentasjon for kvalitetsprofil</h4>
+<p className="text-xs text-slate-400 mt-1">{checks.filter(x=>x.recorded).length} av {checks.length} dokumentasjonsområder registrert i skjemaet. Dette er ikke en kvalitetskarakter, uavhengig kontroll, EVOO-klassifisering eller godkjenning for salg.</p>
+<div className="mt-3 space-y-3">{checks.map(x=><div key={x.id} className="border-t border-white/10 pt-2"><p className="text-sm font-bold text-white">{x.label} · <span className={x.recorded?'text-green-300':'text-amber-300'}>{x.recorded?'Registrert':'Mangler opplysninger'}</span></p><p className="text-xs text-slate-400 mt-1">{x.guidance}</p></div>)}</div>
+<p className="mt-3 text-xs text-slate-400">Full kjemisk renhetskontroll og gyldig panelvurdering må kontrolleres særskilt. Helsepåstander krever dokumentasjon av relevante forbindelser, ikke bare totalfenoler.</p>
+</section>
     <p className="text-xs text-slate-500">Referanse og egne smaksnotater er ikke en verifisert laboratorierapport eller formell paneltest. Interne notater publiseres ikke automatisk.</p>
    </div>}
    <label className="block text-xs text-slate-400 mt-3">Notat<textarea value={notes} onChange={e=>setNotes(e.target.value)} className={input+' mt-1 min-h-[90px]'} placeholder="Pressing, temperatur, levering, sensorikk, avvik eller annen faktisk produksjonsinfo."/></label>
