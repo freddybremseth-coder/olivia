@@ -127,7 +127,7 @@ const WeatherView: React.FC<WeatherViewProps> = ({
     const archiveStart = `${today.getFullYear() - 1}-01-01`;
 
     try {
-      const [forecast, archive] = await Promise.all([
+      const [forecastResult, archiveResult] = await Promise.allSettled([
         fetchJson(weatherProxyUrl('forecast', {
           latitude: lat,
           longitude: lon,
@@ -147,8 +147,12 @@ const WeatherView: React.FC<WeatherViewProps> = ({
         })),
       ]);
       if(id!==requestId.current)return;
-      if(!Number.isFinite(forecast?.current?.temperature_2m)||!Array.isArray(forecast?.daily?.time)||!Array.isArray(archive?.daily?.time))throw new Error('Værkilden mangler gyldige data.');
+      const f=forecastResult.status==='fulfilled'?forecastResult.value:null;
+      const a=archiveResult.status==='fulfilled'?archiveResult.value:null;
+      const forecast=Number.isFinite(f?.current?.temperature_2m)&&Array.isArray(f?.daily?.time)?f:null;
+      const archive=Array.isArray(a?.daily?.time)&&Array.isArray(a.daily.precipitation_sum)&&Array.isArray(a.daily.et0_fao_evapotranspiration)?a:null;
       setResult({key:lat+','+lon,forecast,archive});
+      if(!forecast||!archive)setError(!forecast&&!archive?'Værprognose og historikk er utilgjengelige.':!forecast?'Værprognosen er utilgjengelig.':'Regnhistorikken er utilgjengelig. Prognosen vises separat.');
     } catch (err: any) {
       if(id===requestId.current)setError(err?.message || 'Kunne ikke hente værdata.');
     } finally {
@@ -201,7 +205,8 @@ const WeatherView: React.FC<WeatherViewProps> = ({
     const total = archiveData.daily.time.length;
     if(total<30)return null;
     const start = total - 30;
-    if(!archiveData.daily.precipitation_sum?.slice(start).every((v:unknown)=>typeof v==='number'&&Number.isFinite(v))||!archiveData.daily.et0_fao_evapotranspiration?.slice(start).every((v:unknown)=>typeof v==='number'&&Number.isFinite(v)))return null;
+    const rainDays=archiveData.daily.precipitation_sum?.slice(start), etDays=archiveData.daily.et0_fao_evapotranspiration?.slice(start);
+    if(rainDays?.length!==30||etDays?.length!==30||!rainDays.every((v:unknown)=>typeof v==='number'&&Number.isFinite(v))||!etDays.every((v:unknown)=>typeof v==='number'&&Number.isFinite(v)))return null;
     const rain = archiveData.daily.precipitation_sum.slice(start).reduce((a: number, b: number | null) => a + (b ?? 0), 0);
     const et0 = archiveData.daily.et0_fao_evapotranspiration.slice(start).reduce((a: number, b: number | null) => a + (b ?? 0), 0);
     return { rain: Math.round(rain), et0: Math.round(et0), deficit: Math.round(et0 - rain) };
