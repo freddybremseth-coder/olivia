@@ -31,8 +31,9 @@ import { filesToResizedDataUrls } from '../lib/imageUpload';
 import { deletePruningItem, fetchParcels, fetchPruningHistory, fetchSettings, upsertPruningItem, upsertTask } from '../services/db';
 import DonaAnnaBrandMark from './DonaAnnaBrandMark';
 import { buildFarmContext, fetchFarmContextImages } from '../services/farmJournal';
-import { buildLearningContext, recordAgentAssessment } from '../services/farmIntelligence';
+import { buildLearningContext, buildCurrentOliveLearningContext, recordAgentAssessment } from '../services/farmIntelligence';
 import FarmQuestionsPanel from './FarmQuestionsPanel';
+import { OLIVE_LIBRARY_VERSION } from '../services/oliveKnowledgeLibrary';
 import AgentFeedbackPanel from './AgentFeedbackPanel';
 import OlivePhotoProtocol from './OlivePhotoProtocol';
 import { removePruningOutcomeTruth, savePruningOutcome } from '../services/pruningOutcome';
@@ -313,12 +314,16 @@ const PruningAdvisorView: React.FC = () => {
     setHistorySaved(false);
     setTaskSaved(false);
     try {
-      const spatialContext=await buildSpatialMemoryContext({
-        geo:geoContext,
-        parcelId:selectedParcelId||geoContext?.parcelId,
-      }).catch(err=>{console.warn('[PruningAdvisorView] spatial memory',err);return'';});
-      const analysisContext=[farmContext,spatialContext].filter(Boolean).join('\n\n');
-      const raw = await geminiService.analyzePruning(base64List, language, analysisContext, selectedParcelId||undefined);
+      const analysisParcelId=selectedParcelId||geoContext?.parcelId||undefined;
+      const results=await Promise.allSettled([
+        buildFarmContext(analysisParcelId),
+        buildCurrentOliveLearningContext(analysisParcelId),
+        buildSpatialMemoryContext({geo:geoContext,parcelId:analysisParcelId}),
+      ]);
+      const names=['Driftsjournal','Læringshistorikk','Romlig historikk'];
+      const analysisContext=results.map((r,i)=>r.status==='fulfilled'?r.value:names[i]+' utilgjengelig ved analysestart. Ikke tolk dette som fravær av data.').filter(Boolean).join('\n\n');
+      setFarmContext(analysisContext);
+      const raw = await geminiService.analyzePruning(base64List, language, analysisContext, analysisParcelId);
       const normalized = normalizePlan(raw);
       setPlan(normalized);
       const uncertainties=Array.from(new Set([
@@ -327,9 +332,9 @@ const PruningAdvisorView: React.FC = () => {
       ])).slice(0,8);
       const learning=await recordAgentAssessment({
         agentType:'pruning_assistant',
-        parcelId:selectedParcelId||undefined,
+        parcelId:analysisParcelId,
         result:normalized,
-        contextSnapshot:analysisContext,
+        contextSnapshot:'Fagbibliotek '+OLIVE_LIBRARY_VERSION+'\n'+analysisContext,
         confidence:Math.max(0,Math.min(1,Number(normalized.confidence||0)/100)),
         uncertainties,
         sourceRef:'Beskjæringsassistent '+new Date().toISOString(),
