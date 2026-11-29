@@ -1,6 +1,6 @@
 // Versioned editorial field reference, not a model fine-tune or a live regulatory database.
 // Source-linked operational summaries; farm rules are explicitly separate.
-export const OLIVE_LIBRARY_VERSION='2026-11-29.5';
+export const OLIVE_LIBRARY_VERSION='2026-11-29.6';
 export const OLIVE_SOURCES={
   "IOC_GROW": {
     "title": "IOC · Production techniques in olive growing (2007)",
@@ -181,6 +181,26 @@ export const OLIVE_SOURCES={
     "title": "IVIA · Variedades de olivo cultivadas en la Comunitat Valenciana (2001)",
     "url": "https://redivia.gva.es/bitstream/handle/20.500.11939/8499/2001_Paz_Variedades.pdf?isAllowed=y&sequence=1",
     "kind": "technical"
+  },
+  "UC_PROCESS": {
+    "title": "UC Davis · Olive Oil Processing (teknisk referanse; ikke EU-godkjenning)",
+    "url": "https://ucfoodquality.ucdavis.edu/olive-oil/olive-oil-processing",
+    "kind": "technical"
+  },
+  "UC_PACK": {
+    "title": "UC Davis · Olive Oil Packaging",
+    "url": "https://ucfoodquality.ucdavis.edu/olive-oil/olive-oil-packaging",
+    "kind": "technical"
+  },
+  "UC_QUALITY": {
+    "title": "UC Davis · Olive Oil Quality",
+    "url": "https://ucfoodquality.ucdavis.edu/olive-oil/olive-oil-quality",
+    "kind": "technical"
+  },
+  "EU_OIL_2026": {
+    "title": "EU · 2022/2104, konsolidert 24.10.2026 (kontroller gjeldende utgave)",
+    "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A02022R2104-20261024",
+    "kind": "live_check"
   }
 } as const;
 export type OliveSourceId=keyof typeof OLIVE_SOURCES;
@@ -911,6 +931,107 @@ export const OLIVE_REFERENCES:OliveReference[]=[
       "IOC_VAR",
       "IFAPA_WATER"
     ]
+  },
+  {
+    "id": "harvest-03",
+    "topic": "høsting",
+    "title": "Råvarekontroll før pressing",
+    "principle": "Fruktskade, råte og opphold før ekstraksjon kan svekke aroma og kvalitet. Frisk råvare bør holdes separat fra jordfrukt og skadde oliven. Ventilert transport og god logistikk reduserer risiko.",
+    "check": "Dokumenter frukttilstand, mottak og faktisk tid til pressing. Ikke anta at all håndplukket frukt er feilfri.",
+    "sources": [
+      "UC_PROCESS",
+      "IOC_OIL"
+    ]
+  },
+  {
+    "id": "harvest-04",
+    "topic": "høsting",
+    "title": "Prøvehøsting for kvalitetsprofil",
+    "principle": "Sammenlign flere representative prøver av samme sort og tregruppe over modningsperioden. Vurder ønsket aroma, modenhet, oljeutbytte og fenolanalyse samlet; det finnes ikke én optimal høstedato for alle produkter.",
+    "check": "Hold prøvene adskilt og dokumenter dato, modningsmetode, kg, L, mølleparametere og analysemetode. Ikke trekk årsakskonklusjon fra én prøve.",
+    "sources": [
+      "UC_PROCESS",
+      "IOC_HEALTH"
+    ]
+  },
+  {
+    "id": "oil-09",
+    "topic": "olje",
+    "title": "Malaksering og ekstraksjonsutbytte",
+    "principle": "Fruktens modenhet og vanninnhold, knusing, blandetid og temperatur påvirker ekstraksjonen. Prosessvalg bør avtales med møllen og vurderes mot dokumentert kvalitet, ikke bare antall liter.",
+    "check": "Registrer faktisk malakseringstid, temperatur og metode. Ikke gi en universell maskininnstilling eller foreslå prosesshjelpemiddel uten kontroll av gjeldende EU- og økologiske krav.",
+    "sources": [
+      "UC_PROCESS",
+      "IOC_METHOD",
+      "EU_OIL"
+    ]
+  },
+  {
+    "id": "oil-10",
+    "topic": "olje",
+    "title": "Polyfenoler: metode og sammenlignbarhet",
+    "principle": "Fenolresultater avhenger av hvilke forbindelser som måles, analysemetoden og hvordan resultatet uttrykkes. IOC har en egen metode for fenolforbindelser (COI/T.20/Doc. 29). Et tall i mg/kg uten metode er ikke nok til pålitelig rangering.",
+    "check": "Registrer laboratoriets eksakte metode, analyttgruppe, enhet, prøve-ID og dato. Sammenlign bare egnede metoder og analyttgrupper.",
+    "sources": [
+      "IOC_METHOD"
+    ]
+  },
+  {
+    "id": "oil-11",
+    "topic": "olje",
+    "title": "Helsepåstand om olivenoljens polyfenoler",
+    "principle": "Den godkjente EU-påstanden gjelder et spesifikt innhold av hydroksytyrosol og derivater per 20 g olje, ikke et vilkårlig totalfenoltall. Den krever også bestemt forbrukerinformasjon.",
+    "check": "Kontroller gjeldende 432/2012, laboratoriets spesifikke analyttgrunnlag og ferdig produkt. Ikke utled påstandsrett fra totalfenoler, smak eller omregning av et uspesifisert mg/kg-tall.",
+    "sources": [
+      "EU_CLAIM",
+      "IOC_METHOD"
+    ]
+  },
+  {
+    "id": "oil-12",
+    "topic": "olje",
+    "title": "Kjemisk kvalitet og renhet er ulike kontroller",
+    "principle": "EVOO-klassifisering krever både kjemiske kvalitets- og renhetskriterier samt sensoriske kriterier etter EU-regelverket. Syre, peroksid og UV-verdier alene er ikke fullstendig klassifisering.",
+    "check": "Innhent fullstendig relevant analyse, parti-/prøveidentitet og panelrapport. Kontroller gjeldende vedlegg I til 2022/2104 og analysemetoder; intern Premium er ikke lovregulert kategori.",
+    "sources": [
+      "EU_OIL",
+      "EU_OIL_2026",
+      "IOC_METHOD"
+    ]
+  },
+  {
+    "id": "oil-13",
+    "topic": "olje",
+    "title": "Sensorisk kvalitetsprofil",
+    "principle": "Fruktighet, bitterhet og pikanthet kan beskrive ulike stilprofiler. Egen smaking og preferanser er nyttige i produktutvikling, men kan ikke erstatte vurdering fra et kvalifisert panel.",
+    "check": "Skill egne notater fra dokumentert panelresultat; registrer prøven, tidspunktet og eventuelle defekter. Ikke anta høy fenolverdi fra pikanthet alene.",
+    "sources": [
+      "IOC_METHOD",
+      "UC_QUALITY"
+    ]
+  },
+  {
+    "id": "oil-14",
+    "topic": "olje",
+    "title": "Filtrering, tank og emballasje",
+    "principle": "Vann og partikler kan bidra til kvalitetsforringelse under lagring. Oksygen, lys og varme påvirker oljen etter pressing; passende filtrering eller annen dokumentert håndtering og egnet emballasje må vurderes.",
+    "check": "Registrer filtrering, tank, håndtering og lagringsforhold. Vurder representativ ny prøve ved lang lagring, tapping og avvik; ikke fastsett holdbarhet automatisk.",
+    "sources": [
+      "IOC_METHOD",
+      "IOC_OIL",
+      "UC_PACK"
+    ]
+  },
+  {
+    "id": "oil-15",
+    "topic": "olje",
+    "title": "Premiumblend og gamle trær",
+    "principle": "En blanding av olje fra gamle trær kan være et særpreget produkt, men alder, sort eller høstetid dokumenterer ikke i seg selv kjemisk eller sensorisk kvalitet. Blandingsforhold og ferdig produkt må kunne spores.",
+    "check": "Bevar kildebatcher, dokumenter prøveblanding, vurder faktisk sensorikk og analyser ferdig lot. Ikke presenter beregnet gjennomsnitt som laboratorieresultat.",
+    "sources": [
+      "IOC_METHOD",
+      "EU_OIL"
+    ]
   }
 ];
 export type OliveRole='field'|'pruning'|'water'|'season'|'recipe'|'expert'|'economy'|'inspection';
@@ -941,6 +1062,15 @@ const signals:Record<OliveTopic,RegExp>={
 // Specific symptoms and decisions rank ahead of general background. Safety rules
 // remain in the context even when a query matches several unrelated topics.
 const targeted:Record<string,RegExp>={
+ 'harvest-03':/råvare|jordfrukt|skadd frukt|transport|mottak|høste.*press/i,
+ 'harvest-04':/prøvehøst|modningsindeks|høstetid|modenhet|ripen|maturity/i,
+ 'oil-09':/malaks|malax|ekstraks|pressing|knusing/i,
+ 'oil-10':/polyfen|phenol|hplc|analytt|analysemetod/i,
+ 'oil-11':/helsepåstand|health claim|hydroksytyrosol|hydroxytyrosol|432\/2012/i,
+ 'oil-12':/evoo|extra virgin|virgen extra|syre|peroksid|k232|k270|renhet|klassifis/i,
+ 'oil-13':/sensorikk|smak|aroma|pikant|bitter|panel|fruktighet/i,
+ 'oil-14':/filtr|tank|lagring|holdbar|oksidas|emballas|storage/i,
+ 'oil-15':/blend|blanding|gamle trær|premiumolje/i,
  'variety-04':/changlot real|changlot|chancl[oó]/i,
  'variety-05':/genoesa|genovesa/i,
  'variety-06':/gordal/i,
@@ -980,6 +1110,8 @@ const targeted:Record<string,RegExp>={
 // Source profiles are deliberately not the same as confirmed farm tree identities.
 export const FARM_VARIETY_PROFILE_IDS=['variety-04','variety-05','variety-06','variety-07','variety-08'] as const;
 export const FARM_VARIETY_PROFILES=FARM_VARIETY_PROFILE_IDS.map(id=>OLIVE_REFERENCES.find(r=>r.id===id)!).filter(Boolean);
+export const PREMIUM_OIL_PROFILE_IDS=['harvest-03','harvest-04','oil-09','oil-10','oil-11','oil-12','oil-13','oil-14','oil-15'] as const;
+export const PREMIUM_OIL_PROFILES=PREMIUM_OIL_PROFILE_IDS.map(id=>OLIVE_REFERENCES.find(r=>r.id===id)!).filter(Boolean);
 const essential:Record<OliveRole,string[]>={
  field:['health-07','organic-02','operations-02'],
  pruning:['prune-05','prune-03','operations-02'],
@@ -987,7 +1119,7 @@ const essential:Record<OliveRole,string[]>={
  season:['organic-02','health-11','operations-01'],
  recipe:['table-02','table-03','table-05'],
  expert:['operations-02'],
- economy:['economy-01','operations-01'],
+ economy:['economy-01','operations-01','oil-12'],
  inspection:['variety-01','operations-02'],
 };
 export function selectOliveReferences(role:OliveRole,query=''):OliveReference[]{
@@ -999,6 +1131,7 @@ export function selectOliveReferences(role:OliveRole,query=''):OliveReference[]{
  const include=(row:OliveReference|undefined)=>{if(row&&!seen.has(row.id)){result.push(row);seen.add(row.id);}};
  essential[role].forEach(id=>include(OLIVE_REFERENCES.find(r=>r.id===id)));
  specific.forEach(include);
+ if(role==='economy'||(role==='expert'&&/premiumolje|olivenolje|olive oil|evoo|polyfen|fenol|pressing|oljekvalitet/i.test(query)))PREMIUM_OIL_PROFILES.forEach(include);
  // The estate's key cultivar profiles are also available without a named sort.
  // Do not insert unrelated profiles into a recipe or a narrow expert question.
  if(['field','inspection','pruning','season'].includes(role))FARM_VARIETY_PROFILES.forEach(include);
