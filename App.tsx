@@ -5,6 +5,7 @@ import ResetPasswordPage from './components/ResetPasswordPage';
 import { UserProfile, Language, Parcel } from './types';
 import { getCurrentSession, onAuthChange, signOut as authSignOut } from './services/auth';
 import { BIAR_DEFAULT_COORDS, BIAR_DEFAULT_LOCATION_NAME, EMPTY_OLIVIA_PARCELS, OLIVIA_FALLBACK_USER } from './services/oliviaAppDefaults';
+import { parcelWeatherCoords, resolveFarmWeatherLocation } from './services/weatherLocation';
 import type { SeasonExecutionAction } from './components/SeasonExecutionPanel';
 import DonaAnnaDailyDashboard from './components/DonaAnnaDailyDashboard';
 import ModuleErrorBoundary from './components/ModuleErrorBoundary';
@@ -286,20 +287,23 @@ const App: React.FC = () => {
     if (selectedParcel?.id === parcelId) setSelectedParcel(remainingParcels[0] ?? null);
   };
 
-  const fetchWeather = async (lat: number, lon: number) => {
-    try {
-      const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code,is_day&hourly=temperature_2m,precipitation_probability,precipitation,wind_speed_10m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,et0_fao_evapotranspiration,sunrise,sunset&timezone=auto`);
-      setWeatherData(await res.json());
-    } catch (err) { console.error('Weather fetch error:', err); }
-  };
-
-  useEffect(() => {
-    if (selectedParcel && !isTraceUrl()) {
-      const lat = selectedParcel.lat ?? selectedParcel.coordinates?.[0]?.[0];
-      const lon = selectedParcel.lon ?? selectedParcel.coordinates?.[0]?.[1];
-      if (lat && lon) fetchWeather(lat, lon);
-    }
-  }, [selectedParcel]);
+  useEffect(()=>{
+    if(isTraceUrl()||!isLoggedIn)return;
+    let cancelled=false;
+    setWeatherData(null);
+    (async()=>{
+      try{
+        const {fetchSettings}=await import('./services/db');
+        const point=parcelWeatherCoords(selectedParcel)??resolveFarmWeatherLocation(await fetchSettings().catch(()=>null)).coords;
+        if(cancelled)return;
+        const res=await fetch(`/api/weather/open-meteo?endpoint=forecast&latitude=${point.lat}&longitude=${point.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code,is_day&hourly=temperature_2m,precipitation_probability,precipitation,wind_speed_10m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,et0_fao_evapotranspiration,sunrise,sunset&timezone=Europe%2FMadrid`);
+        if(!res.ok)throw new Error('Værdata kunne ikke hentes');
+        const data=await res.json();
+        if(!cancelled&&Number.isFinite(data?.current?.temperature_2m))setWeatherData(data);
+      }catch(err){if(!cancelled)console.warn('Weather fetch error:',err);}
+    })();
+    return ()=>{cancelled=true;};
+  },[selectedParcel,isLoggedIn]);
 
   useEffect(() => {
     if (isTraceUrl()) return;
@@ -352,14 +356,14 @@ const App: React.FC = () => {
   if (!authReady) return <div className="min-h-screen bg-[#060807] p-8 text-white">Kontrollerer innlogging...</div>;
   if (!isLoggedIn) return <><LandingPage onLogin={() => openLogin('login', 'b2b_portal')} onAdminLogin={() => openLogin('login', 'dashboard')} onRegister={() => openLogin('register', 'b2b_portal')} />{!showLogin && <PublicMobileLoginDock onLogin={() => openLogin('login', 'b2b_portal')} onAdminLogin={() => openLogin('login', 'dashboard')} />}{showLogin && <LoginModal portalContext={postLoginTab === 'b2b_portal' ? 'b2b' : 'olivia'} defaultMode={loginDefaultMode} allowRegister={postLoginTab === 'b2b_portal'} onClose={() => setShowLogin(false)} onLogin={handleLoginSuccess} />}</>;
 
-  const parcelCoords = selectedParcel ? { lat: selectedParcel.lat ?? selectedParcel.coordinates?.[0]?.[0] ?? BIAR_DEFAULT_COORDS.lat, lon: selectedParcel.lon ?? selectedParcel.coordinates?.[0]?.[1] ?? BIAR_DEFAULT_COORDS.lon } : coords;
+  const parcelCoords = parcelWeatherCoords(selectedParcel) ?? coords;
   const renderContent = () => {
     if (effectivePortalMode === 'b2b' || !['farmer', 'super_admin'].includes(user.role)) {
       return activeTab === 'settings' ? <SettingsView language={language} onLanguageChange={updateLanguage} /> : <CommerceHub user={user} mode="customer" />;
     }
     if (isAdmin && activeTab === 'admin') return <AdminDashboard />;
     switch (activeTab) {
-      case 'farm_overview': return <FarmOverview language={language} weatherData={weatherData} locationName={selectedParcel?.name || locationName} parcels={parcels} onNavigate={handleDailyNavigate} />;
+      case 'farm_overview': return <FarmOverview language={language} weatherData={weatherData} locationName={(parcelWeatherCoords(selectedParcel)?selectedParcel?.name:locationName)||locationName} parcels={parcels} onNavigate={handleDailyNavigate} />;
       case 'dashboard':
       case 'dona_anna_daily': return <ModuleErrorBoundary title="Olivia Daily kunne ikke vises" onRetry={()=>activateTab('dashboard')}><DonaAnnaDailyDashboard onNavigate={handleDailyNavigate} onSeasonAction={handleSeasonExecutionAction} /></ModuleErrorBoundary>;
       case 'field_mode': return <FieldModeView parcels={parcels} onNavigate={handleDailyNavigate} />;
@@ -371,7 +375,7 @@ const App: React.FC = () => {
         onInitialParcelConsumed={()=>setPendingFarmJournalParcelId(undefined)}
       />;
       case 'farm_advisor': return <FarmAdvisorView />;
-      case 'dashboard_classic': return <Dashboard language={language} weatherData={weatherData} locationName={locationName} />;
+      case 'dashboard_classic': return <Dashboard language={language} weatherData={weatherData} locationName={(parcelWeatherCoords(selectedParcel)?selectedParcel?.name:locationName)||locationName} />;
       case 'consultant': return <FieldConsultantView />;
       case 'pruning': return <PruningAdvisorView />;
       case 'variety_library': return <VarietyReferenceLibraryView parcels={parcels} />;
@@ -419,7 +423,7 @@ const App: React.FC = () => {
       case 'tasks': return <TasksView parcels={parcels} />;
       case 'iot': return <IoTDashboard />;
       case 'settings': return <SettingsView language={language} onLanguageChange={updateLanguage} />;
-      default: return <FarmOverview language={language} weatherData={weatherData} locationName={selectedParcel?.name || locationName} parcels={parcels} onNavigate={handleDailyNavigate} />;
+      default: return <FarmOverview language={language} weatherData={weatherData} locationName={(parcelWeatherCoords(selectedParcel)?selectedParcel?.name:locationName)||locationName} parcels={parcels} onNavigate={handleDailyNavigate} />;
     }
   };
 
