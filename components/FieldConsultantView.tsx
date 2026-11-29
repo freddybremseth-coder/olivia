@@ -26,8 +26,9 @@ import { filesToResizedDataUrls } from '../lib/imageUpload';
 import { deletePruningItem, fetchParcels, fetchPruningHistory, fetchSettings, upsertPruningItem } from '../services/db';
 import DonaAnnaBrandMark from './DonaAnnaBrandMark';
 import { buildFarmContext, fetchFarmContextImages } from '../services/farmJournal';
-import { buildLearningContext, recordAgentAssessment } from '../services/farmIntelligence';
+import { buildLearningContext, buildCurrentOliveLearningContext, recordAgentAssessment } from '../services/farmIntelligence';
 import FarmQuestionsPanel from './FarmQuestionsPanel';
+import { OLIVE_LIBRARY_VERSION } from '../services/oliveKnowledgeLibrary';
 import AgentFeedbackPanel from './AgentFeedbackPanel';
 import OlivePhotoProtocol from './OlivePhotoProtocol';
 import { saveConfirmedVarietyReference, scoreReferenceEvidence } from '../services/varietyReference';
@@ -342,12 +343,16 @@ const FieldConsultantView: React.FC = () => {
     setError(null);
     setAnalysis(null);
     try {
-      const spatialContext=await buildSpatialMemoryContext({
-        geo:geoContext,
-        parcelId:selectedParcelId||geoContext?.parcelId,
-      }).catch(err=>{console.warn('[FieldConsultantView] spatial memory',err);return'';});
-      const analysisContext=[farmContext,spatialContext].filter(Boolean).join('\n\n');
-      const raw = await geminiService.analyzeComprehensive(base64List, language, analysisContext, selectedParcelId||undefined);
+      const analysisParcelId=selectedParcelId||geoContext?.parcelId||undefined;
+      const results=await Promise.allSettled([
+        buildFarmContext(analysisParcelId),
+        buildCurrentOliveLearningContext(analysisParcelId),
+        buildSpatialMemoryContext({geo:geoContext,parcelId:analysisParcelId}),
+      ]);
+      const names=['Driftsjournal','Læringshistorikk','Romlig historikk'];
+      const analysisContext=results.map((r,i)=>r.status==='fulfilled'?r.value:names[i]+' utilgjengelig ved analysestart. Ikke tolk dette som fravær av data.').filter(Boolean).join('\n\n');
+      setFarmContext(analysisContext);
+      const raw = await geminiService.analyzeComprehensive(base64List, language, analysisContext, analysisParcelId);
       const normalized = normalizeAnalysis(raw);
       setAnalysis(normalized);
       setReferenceVariety(normalized.inspection?.varietyAssessment.bestCandidate==='Ukjent sort'?'':(normalized.inspection?.varietyAssessment.bestCandidate||normalized.diagnosis.variety||''));
@@ -360,9 +365,9 @@ const FieldConsultantView: React.FC = () => {
       ])).slice(0,8);
       const learning=await recordAgentAssessment({
         agentType:'field_consultant',
-        parcelId:selectedParcelId||undefined,
+        parcelId:analysisParcelId,
         result:normalized,
-        contextSnapshot:analysisContext,
+        contextSnapshot:'Fagbibliotek '+OLIVE_LIBRARY_VERSION+'\n'+analysisContext,
         confidence:Math.max(0,Math.min(1,((Number(normalized.diagnosis.confidence||0)+Number(normalized.pruning.confidence||0))/2)/100)),
         uncertainties,
         sourceRef:'AI Feltkonsulent '+new Date().toISOString(),
