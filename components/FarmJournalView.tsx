@@ -33,6 +33,7 @@ import {
   type RainMeasurement,
 } from '../services/farmJournal';
 import FarmQuestionsPanel from './FarmQuestionsPanel';
+import OliveKnowledgePanel from './OliveKnowledgePanel';
 import EstablishmentPlanningPanel from './EstablishmentPlanningPanel';
 import { fetchFarmIntelligenceSummary, fetchFarmKnowledge, type FarmKnowledgeItem } from '../services/farmIntelligence';
 
@@ -678,8 +679,9 @@ const FarmJournalView:React.FC<{
         <Stat icon={<ShieldCheck size={18}/>} label="Agentanalyser" value={intelligence?.assessmentCount||0}/>
       </div>
       <FarmQuestionsPanel title="Dette vil Olivia avklare" onAnswered={load}/>
+      <OliveKnowledgePanel/>
       <div className="glass rounded-[2rem] border border-white/10 p-5">
-        <div className="flex items-center gap-2"><Brain size={18} className="text-purple-300"/><div><p className="text-[10px] uppercase tracking-widest font-black text-purple-300">Kunnskapsbase</p><h4 className="text-lg font-black text-white">Hva Olivia mener den vet</h4></div></div>
+        <div className="flex items-center gap-2"><Brain size={18} className="text-purple-300"/><div><p className="text-[10px] uppercase tracking-widest font-black text-purple-300">Kunnskapsbase</p><h4 className="text-lg font-black text-white">Gårdens egne kunnskapspunkter</h4></div></div>
         <div className="space-y-2 mt-4">
           {knowledge.map(item=><div key={item.id} className="rounded-xl border border-white/10 bg-black/20 p-3">
             <div className="flex flex-wrap gap-2 items-center">
