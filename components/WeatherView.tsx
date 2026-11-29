@@ -32,6 +32,8 @@ import {
 } from 'recharts';
 import { Parcel, Language } from '../types';
 import { fetchSettings } from '../services/db';
+import WaterHistoryPanel from './WaterHistoryPanel';
+import { madridDate, shiftDay } from '../services/waterHistory';
 import { BIAR_FARM_NAME, FARM_TIMEZONE, resolveFarmWeatherLocation, parcelWeatherCoords } from '../services/weatherLocation';
 
 type WeatherTab = 'forecast' | 'history' | 'yearly';
@@ -71,7 +73,6 @@ const WMO_CODES: Record<number, { label: string; icon: React.ReactNode }> = {
 };
 
 const wmoInfo = (code?: number) => WMO_CODES[Number(code)] ?? { label: 'Ukjent', icon: <Sun size={46} className="text-slate-400" /> };
-const fmt = (d: Date) => d.toISOString().slice(0, 10);
 const noDate = (date: string) => new Date(date).toLocaleDateString('no-NO', { weekday: 'short', day: '2-digit', month: '2-digit' });
 
 function weatherProxyUrl(endpoint: 'forecast' | 'archive', params: Record<string, string | number>) {
@@ -121,10 +122,7 @@ const WeatherView: React.FC<WeatherViewProps> = ({
     setIsLoadingArchive(true);
     setError(null);
 
-    const today = new Date();
-    const yesterday = new Date(today);
-    yesterday.setDate(today.getDate() - 1);
-    const archiveStart = `${today.getFullYear() - 1}-01-01`;
+    const archiveStart = `${Number(madridDate().slice(0,4))-10}-01-01`;
 
     try {
       const [forecastResult, archiveResult] = await Promise.allSettled([
@@ -141,7 +139,7 @@ const WeatherView: React.FC<WeatherViewProps> = ({
           latitude: lat,
           longitude: lon,
           start_date: archiveStart,
-          end_date: fmt(yesterday),
+          end_date: shiftDay(madridDate(),-1),
           daily: 'precipitation_sum,et0_fao_evapotranspiration,temperature_2m_max,temperature_2m_min',
           timezone: FARM_TIMEZONE,
         })),
@@ -218,26 +216,11 @@ const WeatherView: React.FC<WeatherViewProps> = ({
     const start = Math.max(0, total - 90);
     return archiveData.daily.time.slice(start).map((date: string, i: number) => ({
       dato: date.slice(5).replace('-', '/'),
-      Nedbør: +(archiveData.daily.precipitation_sum[start + i] ?? 0).toFixed(1),
-      ET0: +(archiveData.daily.et0_fao_evapotranspiration[start + i] ?? 0).toFixed(1),
+      Nedbør: archiveData.daily.precipitation_sum[start+i] == null ? null : +archiveData.daily.precipitation_sum[start+i].toFixed(1),
+      ET0: archiveData.daily.et0_fao_evapotranspiration[start+i] == null ? null : +archiveData.daily.et0_fao_evapotranspiration[start+i].toFixed(1),
     }));
   }, [archiveData]);
 
-  const yearlyChartData = useMemo(() => {
-    if (!archiveData?.daily?.time) return [];
-    const thisYear = new Date().getFullYear().toString();
-    const lastYear = (new Date().getFullYear() - 1).toString();
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Des'];
-    const ty = Array(12).fill(0);
-    const ly = Array(12).fill(0);
-    archiveData.daily.time.forEach((date: string, i: number) => {
-      const m = parseInt(date.slice(5, 7), 10) - 1;
-      const rain = archiveData.daily.precipitation_sum[i] ?? 0;
-      if (date.startsWith(thisYear)) ty[m] += rain;
-      if (date.startsWith(lastYear)) ly[m] += rain;
-    });
-    return months.map((month, i) => ({ month, 'I år': Math.round(ty[i]), 'I fjor': Math.round(ly[i]) }));
-  }, [archiveData]);
 
   const deficitStatus = waterBalance30d
     ? waterBalance30d.deficit > 60 ? 'critical'
@@ -307,7 +290,7 @@ const WeatherView: React.FC<WeatherViewProps> = ({
 
       {activeTab === 'history' && <ChartCard title="Regn og ET0 siste 90 dager" loading={isLoadingArchive}><ResponsiveContainer width="100%" height={320}><BarChart data={historyChartData}><CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" /><XAxis dataKey="dato" stroke="#64748b" tick={{ fontSize: 10 }} /><YAxis stroke="#64748b" tick={{ fontSize: 10 }} /><Tooltip {...tooltipStyle} /><Legend /><Bar dataKey="Nedbør" fill="#38bdf8" /><Bar dataKey="ET0" fill="#f97316" /></BarChart></ResponsiveContainer></ChartCard>}
 
-      {activeTab === 'yearly' && <ChartCard title="Nedbør per måned"><ResponsiveContainer width="100%" height={320}><BarChart data={yearlyChartData}><CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" /><XAxis dataKey="month" stroke="#64748b" /><YAxis stroke="#64748b" /><Tooltip {...tooltipStyle} /><Legend /><Bar dataKey="I år" fill="#22c55e" /><Bar dataKey="I fjor" fill="#64748b" /></BarChart></ResponsiveContainer></ChartCard>}
+      {activeTab === 'yearly' && (archiveData?.daily ? <WaterHistoryPanel daily={archiveData.daily} forecast={forecastData?.daily}/> : <EmptyWeather isLoading={isLoadingArchive}/>)}
     </div>
   );
 };
