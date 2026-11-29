@@ -1,6 +1,7 @@
 import type { Parcel, UserProfile } from '../types';
 
-export const BIAR_DEFAULT_COORDS = { lat: 38.6294, lon: -0.7667 };
+import { BIAR_FARM_COORDS } from './weatherLocation';
+export const BIAR_DEFAULT_COORDS = BIAR_FARM_COORDS;
 export const BIAR_DEFAULT_LOCATION_NAME = 'Biar, Alicante';
 
 // Important: keep the app free of demo farm parcels. Real parcel data must come
