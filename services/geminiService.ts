@@ -4,6 +4,7 @@ import { Sensor, Recipe, Ingredient } from "../types";
 import { isSupabaseConfigured, supabase } from './supabaseClient';
 import { canonicalVarietyName, scoreReferenceEvidence } from './varietyReference';
 import { buildOliveReferenceContext } from './oliveKnowledgeLibrary';
+import { guardPruningPlan } from './pruningEvidenceGuard';
 
 export interface FarmInsight {
   id: string;
@@ -1140,7 +1141,7 @@ Svar i JSON med feltene: amount (string), unit (string), rationale (string).`;
       }
       return{
         ...step,
-        riskLevel:critique.riskLevel,
+        riskLevel:step.riskLevel==='RED'||critique.riskLevel==='RED'?'RED':step.riskLevel==='YELLOW'||critique.riskLevel==='YELLOW'?'YELLOW':'GREEN',
         confidence:Math.min(Number(step.confidence||50),Math.max(30,review.confidence)),
         whyNow:[step.whyNow,critique.reason].filter(Boolean).join(' · '),
       };
@@ -1423,7 +1424,7 @@ Returner KUN JSON:
 ${languageInstruction}
 Sted: Biar, Alicante. Dato: ${new Date().toISOString().slice(0,10)}.
 ${LOCAL_OLIVE_CONTEXT}
-${buildOliveReferenceContext('field',farmContext)}
+${buildOliveReferenceContext('field',JSON.stringify({observations:inspection.observations,leafSymptoms:inspection.leafSymptoms,fruitTraits:inspection.fruitTraits,canopy:inspection.canopy})+' '+farmContext.slice(0,2000))}
 
 
 VERIFISERT GÅRDSKONTEKST:
@@ -1498,7 +1499,7 @@ Returner KUN JSON:
         console.warn('[geminiService] Expert critic unavailable; keeping primary field assessment',error);
       }
     }
-    return result;
+    return {...result,pruning:guardPruningPlan(result.pruning,inspection)};
   }
 
   async analyzeDrone(imagesBase64: string[], lang: string): Promise<DroneAnalysisResult> {
@@ -1542,7 +1543,7 @@ Svar i JSON med feltene: canopyDensity (string), ndviSimulated (number 0–1), w
 ${languageInstruction}
 Dato: ${new Date().toISOString().slice(0,10)}.
 ${LOCAL_OLIVE_CONTEXT}
-${buildOliveReferenceContext('pruning',farmContext)}
+${buildOliveReferenceContext('pruning',JSON.stringify({observations:inspection.observations,canopy:inspection.canopy})+' '+farmContext.slice(0,2000))}
 
 
 GÅRDSHISTORIKK:
@@ -1603,7 +1604,7 @@ Returner KUN JSON:
         console.warn('[geminiService] Expert critic unavailable; keeping primary pruning assessment',error);
       }
     }
-    return plan;
+    return guardPruningPlan(plan,inspection);
   }
 
   async analyzeReceipt(base64Image: string): Promise<any> {
