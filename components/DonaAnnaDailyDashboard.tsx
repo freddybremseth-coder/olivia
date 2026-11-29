@@ -80,6 +80,7 @@ type DailyPriorityItem = {
   source:'Årshjul'|'Olivia'|'Sesong'|'Felt'|'Sak'|'Kontrollpunkt';
   priority:ActionCard['priority'];
   score:number;
+  questionId?:string;
   targetTab?:string;
   actionLabel?:string;
 };
@@ -718,7 +719,7 @@ function buildDailyTopFive(params:{
       source:'Olivia',
       priority:qPriority[q.priority]||'Middels',
       score:qScore[q.priority]||60,
-      targetTab:'farm_journal:learning',
+      questionId:q.id,
       actionLabel:'Svar Olivia',
     });
   }
@@ -784,6 +785,8 @@ const DonaAnnaDailyDashboard: React.FC<{ onNavigate?: (tab: string) => void; onS
   const [farmTruth, setFarmTruth] = useState<any>(null);
   const [farmIntelligence, setFarmIntelligence] = useState<any>(null);
   const [farmQuestions, setFarmQuestions] = useState<FarmQuestion[]>([]);
+  const [activeQuestionId,setActiveQuestionId]=useState<string|null>(null);
+  const [questionNotice,setQuestionNotice]=useState('');
   const [activeIssues, setActiveIssues] = useState<FarmIssue[]>([]);
   const [workForecast, setWorkForecast] = useState<WorkWindowForecast | null>(null);
   const [spatialCoverage,setSpatialCoverage]=useState<FarmSpatialCoverage|null>(null);
@@ -947,6 +950,7 @@ const DonaAnnaDailyDashboard: React.FC<{ onNavigate?: (tab: string) => void; onS
           <div className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-xs text-slate-400">{topFive.length} prioritert{topFive.length===1?'':'e'}</div>
         </div>
         <div className="space-y-3 mt-5">
+          {questionNotice&&<p role="status" className="rounded-xl border border-green-500/25 bg-green-500/10 p-3 text-sm text-green-200">{questionNotice}</p>}
           {topFive.map((item,index)=><div key={item.id} className={`rounded-2xl border p-4 ${priorityClass(item.priority)}`}>
             <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
               <div className="flex gap-3 min-w-0">
@@ -957,8 +961,10 @@ const DonaAnnaDailyDashboard: React.FC<{ onNavigate?: (tab: string) => void; onS
                   <p className="text-xs text-slate-400 mt-1 leading-relaxed">{item.description}</p>
                 </div>
               </div>
+              {item.questionId&&<button type="button" aria-expanded={activeQuestionId===item.questionId} onClick={()=>{setQuestionNotice('');setActiveQuestionId(current=>current===item.questionId?null:item.questionId!);}} className="rounded-xl bg-blue-400 px-4 py-2.5 text-xs font-black text-black whitespace-nowrap">{activeQuestionId===item.questionId?'Lukk svarfelt':'Svar Olivia'} →</button>}
               {item.targetTab&&onNavigate&&<button onClick={()=>onNavigate(item.targetTab!)} className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-xs font-bold text-white hover:bg-black/30 whitespace-nowrap">{item.actionLabel||'Åpne'} →</button>}
             </div>
+            {item.questionId&&activeQuestionId===item.questionId&&<div className="mt-4"><FarmQuestionsPanel key={item.questionId} questionId={item.questionId} title="Svar på dette spørsmålet" onAnswered={()=>{setActiveQuestionId(null);setQuestionNotice('Avklaringen er behandlet. Spørsmålslisten oppdateres.');void loadDashboard();}}/></div>}
           </div>)}
           {!topFive.length&&<div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-slate-300 flex items-center gap-3"><CheckCircle2 size={18}/><div><p className="font-bold">{sourceFailures.length ? 'Prioriteringer kan ikke bekreftes ennå' : 'Ingen prioriterte handlinger funnet'}</p><p className="text-xs text-slate-500 mt-1">{sourceFailures.length ? 'Én eller flere datakilder er ikke ferdig kontrollert.' : 'Ingen forsinkede, pågående eller kritiske oppgaver funnet i de tilgjengelige kildene.'}</p></div></div>}
         </div>

@@ -367,13 +367,13 @@ const App: React.FC = () => {
       case 'dashboard':
       case 'dona_anna_daily': return <ModuleErrorBoundary title="Olivia Daily kunne ikke vises" onRetry={()=>activateTab('dashboard')}><DonaAnnaDailyDashboard onNavigate={handleDailyNavigate} onSeasonAction={handleSeasonExecutionAction} /></ModuleErrorBoundary>;
       case 'field_mode': return <FieldModeView parcels={parcels} onNavigate={handleDailyNavigate} />;
-      case 'farm_journal': return <FarmJournalView
+      case 'farm_journal': return <ModuleErrorBoundary title="Driftsjournalen kunne ikke vises" onRetry={()=>activateTab('farm_journal')}><FarmJournalView
         parcels={parcels}
         initialTab={pendingFarmJournalTab}
         initialParcelId={pendingFarmJournalParcelId}
         onInitialTabConsumed={()=>setPendingFarmJournalTab(undefined)}
         onInitialParcelConsumed={()=>setPendingFarmJournalParcelId(undefined)}
-      />;
+      /></ModuleErrorBoundary>;
       case 'farm_advisor': return <FarmAdvisorView />;
       case 'dashboard_classic': return <Dashboard language={language} weatherData={weatherData} locationName={(parcelWeatherCoords(selectedParcel)?selectedParcel?.name:locationName)||locationName} />;
       case 'consultant': return <FieldConsultantView />;
