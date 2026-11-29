@@ -1,8 +1,8 @@
-# Olivia fagbibliotek · versjon 2026-11-29.1
+# Olivia fagbibliotek · versjon 2026-11-29.2
 
 Fagbiblioteket er en versjonert, kildebelagt referanse i `services/oliveKnowledgeLibrary.ts`. Det er ikke en modell-finetuning, et komplett fagverk eller en automatisk oppdatert myndighetsdatabase.
 
-43 fagpunkter, 12 emner og 17 kildehenvisninger. Hvert punkt har ID, fagprinsipp, kontrollspørsmål og kilde-ID, eller merkes som intern Olivia-arbeidsregel. Innholdet er redaksjonelle handlingsregler basert på de lenkede referansene, ikke komplette gjengivelser av publikasjonene.
+55 fagpunkter, 12 emner og 25 kildehenvisninger. Hvert punkt har ID, fagprinsipp, kontrollspørsmål og kilde-ID, eller merkes som intern Olivia-arbeidsregel. Innholdet er redaksjonelle handlingsregler basert på de lenkede referansene, ikke komplette gjengivelser av publikasjonene.
 
 ## Bruk
 - Feltkonsulent, visuell inspeksjon, beskjæring, ekspertspørsmål, sesongråd, vanningsråd, droneanalyse, oppskrift og økonomianalyse får relevante punkter i sine eksisterende AI-prompter. Ingen ny AI-leverandør eller separat modell er opprettet.
@@ -24,4 +24,7 @@ Foto som svar på spørsmål er privat dokumentasjon, ikke automatisk analysert 
 4. Spør om vanningsmengde uten lokale målinger og et økologisk preparat uten dokumentert godkjenning. Rådgiveren skal ikke gi sikker dose/godkjenning.
 5. Oppdater et faktisk kunnskapspunkt og start ny analyse; kontroller at fersk kontekst brukes.
 
-Statisk kontroll av 43 unike ID-er, 12 emner, 17 kilde-ID-er, lenkestruktur og integrasjonspunkter er utført. Full AI-respons- og nettlesertest krever innlogget bruk. Ingen nye gårdsfakta eller syntetiske svar er opprettet i Supabase.
+Statisk kontroll av 55 unike ID-er, 12 emner, 25 kilde-ID-er, lenkestruktur og integrasjonspunkter er utført. Full AI-respons- og nettlesertest krever innlogget bruk. Ingen nye gårdsfakta eller syntetiske svar er opprettet i Supabase.
+
+## Versjon 2 – målrettede referanser og beskjæringskontroll
+12 nye fagpunkter og 8 nye kildehenvisninger. IFAPA-manualens dokumentbeskrivelse og veiledning om fornyelse er kontrollert; UC IPM er kun biologisk referanse for California, ikke spansk preparatgodkjenning. GVA-varslingsportalen er en inngang til aktuell lokal kontroll, ikke en automatisert feed. Spesifikke symptomer og arbeidsoppgaver prioriteres fra den strukturerte bildeinspeksjonen, og sikkerhetspunkter inkluderes uavhengig av søket. Etter AI og eventuell kritiker kontrollerer en deterministisk funksjon beskjæringsforslag for strukturinngrep, rødt risikonivå, svakt bildegrunnlag, manglende evidens og erstatningsskudd på gamle trær. Den kan omgjøre et kutt til feltvurdering; den er ikke en garanti for sikkerhet eller en uavhengig bildediagnose. 14 representative scenariotester passerte ved kjøring av de hentede funksjonene etter fjerning av TypeScript-typeannotasjoner. Ingen live AI-inferens eller innlogget nettlesertest utført.
