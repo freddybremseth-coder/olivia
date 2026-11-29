@@ -39,8 +39,11 @@ export function canonicalVarietyName(value:string){
   if(normalized==='gordal sevillana')return'Gordal Sevillana';
   if(normalized==='gordal')return'Gordal';
   if(normalized==='genovesa'||normalized==='genoesa')return'Genovesa';
-  if(normalized==='changlot'||normalized==='changlot real')return'Changlot Real';
+  if(normalized==='changlot real')return'Changlot Real';
+  // Bare local names can overlap across documented regional varieties.
+  if(normalized==='changlot')return'Changlot';
   if(normalized==='picual')return'Picual';
+  if(normalized==='arbequina')return'Arbequina';
   return String(value||'').trim();
 }
 
@@ -66,28 +69,29 @@ export function scoreReferenceEvidence(
   else if(imageCount>=1){score+=5;missing.push('minst 3 komplementære bilder');}
   else missing.push('referansebilder');
 
-  if(visible.wholeTree){score+=5;strengths.push('heltre');}
+  if(visible.wholeTree===true){score+=5;strengths.push('heltre');}
   else missing.push('heltre');
 
-  if(visible.trunk){score+=5;}
-  if(visible.leaves){score+=15;strengths.push('bladverk');}
+  if(visible.trunk===true){score+=5;}
+  if(visible.leaves===true){score+=15;strengths.push('bladverk');}
   else missing.push('tydelig bladverk');
 
-  if(visible.fruit){score+=20;strengths.push('frukt');}
-  if(visible.endocarp){score+=25;strengths.push('stein/endokarp');}
+  if(visible.fruit===true){score+=20;strengths.push('frukt');}
+  if(visible.endocarp===true){score+=25;strengths.push('stein/endokarp');}
 
   if(observations.length>=3)score+=5;
   if(fruitTraits.length>=2)score+=5;
   if(endocarpTraits.length>=1)score+=5;
 
-  if(!visible.fruit&&!visible.endocarp)missing.push('frukt eller stein/endokarp for sikker sortsammenligning');
+  if(visible.fruit!==true&&visible.endocarp!==true)missing.push('frukt eller stein/endokarp for sikker sortsammenligning');
 
   score=Math.max(0,Math.min(100,score));
   const eligibleForVisualMatching=
     score>=60
-    && Boolean(visible.leaves)
-    && Boolean(visible.fruit||visible.endocarp)
-    && imageCount>=1;
+    && inspection.imageQuality==='GOOD'
+    && visible.leaves===true
+    && (visible.fruit===true||visible.endocarp===true)
+    && Number.isInteger(imageCount)&&imageCount>=3;
 
   const grade:VarietyReferenceQuality['grade']=
     eligibleForVisualMatching&&score>=75?'strong'
@@ -269,10 +273,10 @@ export async function buildVarietyReferenceContext(parcelId?:string):Promise<str
       ...(Array.isArray(inspection.endocarpTraits)?inspection.endocarpTraits.slice(0,3):[]),
       ...(Array.isArray(inspection.observations)?inspection.observations.slice(0,2):[]),
     ].filter(Boolean);
-    const scope=row.parcel_id===parcelId?'SAMME PARSELL':'GÅRDSREFERANSE';
-    const visual=quality.eligibleForVisualMatching?'VISUELL STERK':'KJENT SORT, SVAKERE BILDEGRUNNLAG';
-    lines.push('- ['+scope+' · '+visual+' · '+quality.score+'/100] '+canonicalVarietyName(row.variety_name)+(row.tree_label?' · '+row.tree_label:'')+(traits.length?' · trekk: '+traits.join('; '):''));
+    const scope=parcelId&&row.parcel_id===parcelId?'SAMME PARSELL':'GÅRDSREFERANSE';
+    const visual=quality.eligibleForVisualMatching?'EGNET REFERANSESETT':'KJENT SORT, SVAKERE BILDEGRUNNLAG';
+    lines.push('- ['+scope+' · '+visual+' · '+quality.score+'/100] '+canonicalVarietyName(row.variety_name)+(row.tree_label?' · '+row.tree_label:'')+(quality.eligibleForVisualMatching&&traits.length?' · tidligere AI-observasjoner (ikke uavhengig bekreftet): '+traits.join('; '):''));
   }
-  lines.push('REGEL: Bekreftet sort er menneskelig gårdskunnskap. Visuelle trekk fra svake referansebilder skal ikke brukes som sterkt bildebevis. Direkte bilde-mot-bilde-sammenligning skal bare bruke referanser som består kvalitetsporten.');
+  lines.push('REGEL: Bekreftet sort er en menneskelig merkelapp, ikke nødvendigvis genetisk verifisert identitet. Katalogsorter og bare lokale navn må ikke slås sammen uten dokumentasjon. Visuelle trekk fra svake referansebilder skal ikke brukes som sterkt bildebevis. Direkte bilde-mot-bilde-sammenligning skal bare bruke referanser som består kvalitetsporten.');
   return lines.join('\n').slice(0,10000);
 }
