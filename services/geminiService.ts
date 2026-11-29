@@ -316,12 +316,12 @@ function normalizePriorityValue(value: unknown): PruningStep['priority'] {
   return 'LAV';
 }
 
-function normalizeRiskLevel(value: unknown, confidence = 50): PruningStep['riskLevel'] {
+function normalizeRiskLevel(value: unknown, _confidence = 50): PruningStep['riskLevel'] {
   const raw=String(value||'').toUpperCase();
   if(raw.includes('GREEN')||raw.includes('GRØNN')||raw.includes('GRONN'))return'GREEN';
   if(raw.includes('RED')||raw.includes('RØD')||raw.includes('ROD'))return'RED';
   if(raw.includes('YELLOW')||raw.includes('GUL'))return'YELLOW';
-  return confidence>=75?'GREEN':confidence>=45?'YELLOW':'RED';
+  return 'YELLOW';
 }
 
 function normalizeExpertReview(raw:Partial<OliveExpertReview>|undefined):OliveExpertReview{
@@ -1378,7 +1378,7 @@ A) Beskriv KUN hva som faktisk er synlig i bildene.
 B) Gjør deretter en separat SORTSVURDERING basert på morfologiske trekk.
 
 Sortsregler:
-- Rangér primært kjente gårdssorter: Gordal/Gordal Sevillana, Genovesa/Genoesa, Changlot Real og Picual.
+- Rangér dokumenterte gårdssorter uten å slå sammen lokal Gordal og Gordal Sevillana; Genovesa/Genoesa, Changlot Real, Picual og Arbequina.
 - Tillat "annen/ukjent sort" når trekkene ikke passer.
 - Kroneform alene er svakt bevis. Uten tydelig frukt/blad/endokarp skal confidence normalt være <=35.
 - Fruktform/-størrelse og endokarp/stein veier mer enn kroneform. Blad alene kan støtte, men bør sjelden gi LIKELY.
@@ -1399,7 +1399,7 @@ Returner KUN JSON:
     "bestCandidate":"Ukjent sort",
     "confidence":0,
     "candidates":[
-      {"name":"Gordal Sevillana","confidence":0,"supportingTraits":["..."],"contradictingTraits":["..."]}
+      {"name":"Ukjent sort","confidence":0,"supportingTraits":["..."],"contradictingTraits":["..."]}
     ],
     "reasoning":"kort faglig sammenligning av toppkandidatene"
   },
@@ -1560,7 +1560,7 @@ Beslutningsmodell:
    GREEN = lavrisiko: dødt virke, rotskudd/stammeskudd, tydelig vannskudd, liten åpenbar kryss-/gnissgrein.
    YELLOW = nyttig, men krever kontroll av greininnfesting, nabogrein eller treets helhet.
    RED = store hovedgreiner/foryngelse/permanent strukturendring. Beskriv hva som må bekreftes før kutt.
-6. Vær mer nyttig enn "ta flere bilder": hvis noe lavrisiko er tydelig synlig, foreslå det selv om sort/alder er usikker.
+6. Hvis et lavrisikotiltak er tydelig synlig, kan det foreslås med forbehold. Ved tørkestress eller gamle trær må også et vannskudd vurderes som mulig erstatningsvekst; det er ikke automatisk et trygt kutt.
 7. Ikke anbefal å tømme sentrum. Bevar produktivt bladverk, fruktved og balansert lys.
 8. IFAPA-prinsipp: utmattede hovedgreiner fornyes progressivt; ikke start neste store fornyelse før erstatningsvekst fra forrige er etablert.
 9. Store snitt krever tydelig synlig innfesting, heltreperspektiv og begrunnelse. RED er ikke "gjør nå".
@@ -1695,13 +1695,13 @@ Gi:
 - Konkret anbefaling om kontroll av jord, tre og vannreserve
 - Kritiske faktorer som påvirker beslutningen
 - Mengde: ikke beregnbart uten nødvendige målinger og lokal vannplan
-- Beste tidspunkt (tidlig morgen anbefales)
+- Tidspunkt for feltkontroll, ikke tidspunkt for ubegrunnet vanning
 - Konfidensnivå 0-100
 - Kortfattet begrunnelse
 
 Svar i JSON: { "recommendation": "...", "criticalFactors": [...], "amount": "...", "timing": "...", "confidence": number, "reasoning": "..." }`;
 
-    return this.runWithFallback<IrrigationAdvice>(
+    const advice=await this.runWithFallback<IrrigationAdvice>(
       async () => {
         const ai = this.getAI();
         const response = await ai.models.generateContent({
@@ -1715,10 +1715,11 @@ Svar i JSON: { "recommendation": "...", "criticalFactors": [...], "amount": "...
       (text) => this.extractJson<IrrigationAdvice>(text, {} as IrrigationAdvice),
       { json: true },
     );
+    return {...advice,recommendation:'Kontroller rotsonen, treets livsfase og tilgjengelig vann før beslutning.',amount:'Ikke beregnbart fra disse dataene',timing:'Feltkontroll før vanningsbeslutning'};
   }
 
   async getOliveExpertAdvice(topic: string, context: string, lang: string): Promise<{ title: string; content: string; actionItems: string[]; urgency: 'low' | 'medium' | 'high' }> {
-    const fullPrompt = `Du er VERDENS LEDENDE olivenekspert – agronomidoktor med spesialitet i Olea europaea, med erfaring fra Andalucia, Toscana og Kairouan.
+    const fullPrompt = `Du er Olivias faglige beslutningsstøtte for oliven, med kildebelagt referansekunnskap om middelhavsdyrking.
 ${LOCAL_OLIVE_CONTEXT}
 ${buildOliveReferenceContext('expert',topic+' '+context)}
 Ikke påstå doktorgrad eller faktisk inspeksjon. Oppgi hvilke kilder som støtter svaret og hvilke feltdata som mangler.
