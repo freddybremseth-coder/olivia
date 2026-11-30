@@ -1,7 +1,9 @@
 // Versioned editorial field reference, not a model fine-tune or a live regulatory database.
 // Source-linked operational summaries; farm rules are explicitly separate.
-export const OLIVE_LIBRARY_VERSION='2026-11-30.8';
+export const OLIVE_LIBRARY_VERSION='2026-11-30.9';
 export const OLIVE_SOURCES={
+  TABLE_FERMENT: {title:'Frontiers · Current Status, Recent Advances, and Main Challenges on Table Olive Fermentation (2022)',url:'https://www.frontiersin.org/journals/microbiology/articles/10.3389/fmicb.2021.797295/full',kind:'technical'},
+  TABLE_HAZARD: {title:'Frontiers · Presence of toxic microbial metabolites in table olives (2015)',url:'https://www.frontiersin.org/journals/microbiology/articles/10.3389/fmicb.2015.00873/full',kind:'technical'},
   "CODEX_TABLE": {"title":"Codex · CXS 66-1981, Standard for Table Olives (2024)","url":"https://www.fao.org/fao-who-codexalimentarius/codex-texts/all-standards/en/","kind":"technical"},
   "ES_TABLE": {"title":"BOE · Real Decreto 679/2016, norma de calidad de las aceitunas de mesa","url":"https://www.boe.es/buscar/act.php?id=BOE-A-2016-11953","kind":"live_check"},
   "AESAN_BOT": {"title":"AESAN · Conservas caseras, prevención del botulismo","url":"https://aesan.gob.es/gl/actualidad/actualidad-noticias/conservas_caseras","kind":"technical"},
@@ -211,6 +213,9 @@ export type OliveSourceId=keyof typeof OLIVE_SOURCES;
 export type OliveTopic='biologi'|'sorter'|'beskjæring'|'vann'|'jord'|'plantehelse'|'økologi'|'høsting'|'olje'|'bordoliven'|'økonomi'|'drift';
 export type OliveReference={id:string;topic:OliveTopic;title:string;principle:string;check:string;sources:OliveSourceId[]};
 export const OLIVE_REFERENCES:OliveReference[]=[
+{"id":"table-14","topic":"bordoliven","title":"Mikrobiell utvikling og startkultur","principle":"Melkesyrebakterier og gjær påvirkes av råvare, tilgjengelig substrat, prosess, salt og temperatur. Spontan gjæring er variabel; startkultur alene er ingen sikkerhetsgaranti.","check":"Dokumenter prosessversjon, kultur hvis brukt, råvare og faktisk målehistorikk. Ikke foreslå prosessjustering eller frigivelse uten validering.","sources":["TABLE_FERMENT","IOC_TABLE","EU_HYGIENE"]},
+{"id":"table-15","topic":"bordoliven","title":"Sammenlignbare måleserier","principle":"pH, salt og temperatur kan utvikle seg ulikt mellom beholdere, prosessfaser og prøvemetoder. En pH-stigning kan være verdt å undersøke, men er ikke alene en diagnose.","check":"Registrer prøvetid, prøvepunkt, kalibrert metode og enhet. Sammenlign bare relevante måleserier og kontroller mot produktets validerte SOP.","sources":["TABLE_FERMENT","IOC_TABLE","EU_HYGIENE"]},
+{"id":"table-16","topic":"bordoliven","title":"Mikrobiologiske farer og avviksjournal","principle":"Gjæringens flere barrierer kan begrense uønskede mikroorganismer, men sensoriske eller enkelte kjemiske målinger beviser ikke fravær av patogener eller toksiner.","check":"Sperr mistenkte batcher, dokumenter avvik og ansvarlig behandling med referanser. Ingen automatisk frigivelse fra graf eller lukket journalpost.","sources":["TABLE_HAZARD","EU_HYGIENE"]},
 {"id":"table-12","topic":"bordoliven","title":"Sensorisk produktutvikling","principle":"Smak, tekstur, aroma og bitterhet kan sammenlignes mellom dokumenterte produktversjoner. Sensorisk resultat er ikke mikrobiologisk dokumentasjon.","check":"Registrer prøvens lot, ansvarlig frigivelsesreferanse, faktiske observasjoner og neste hypotese. Ingen smaking ved mistanke eller uavklart avvik.","sources":["IOC_TABLE","TABLE_REVIEW","EU_HYGIENE"]},
 {"id":"table-13","topic":"bordoliven","title":"Oppskriftsversjoner og validering","principle":"Et smaksutkast må forbli separat fra validert SOP. Oppskrift, produktidentitet, prosess og pakking kan ha ulike dokumentasjonsbehov.","check":"Behold tidligere versjon, marker utkast, ikke angi holdbarhet eller konserveringsmengder uten validering. Kontroller gjeldende spansk standard og hygiene.","sources":["ES_TABLE","EU_HYGIENE"]},
 {"id":"table-06","topic":"bordoliven","title":"Prosessvalg og råvare","principle":"Naturlig gjæring i lake, alkalisk avbitring med etterfølgende gjæring og oksidasjonsbasert prosessering er ulike prosesser. De kan ikke bruke samme konserveringsplan.","check":"Registrer sort, modenhet, råvaretilstand og nøyaktig prosess/SOP-versjon; ingen automatisk prosessutskifting.","sources":["IOC_TABLE","CODEX_TABLE","ES_TABLE"]},
@@ -1124,6 +1129,9 @@ const targeted:Record<string,RegExp>={
  'table-09':/marin|hvitløk|garlic|urter/i,
  'table-10':/botulis|mugg|slim|avvik|sperr/i,
  'table-11':/holdbar|frigiv|pakking|salgsklar|haccp/i,
+ 'table-14':/startkultur|starter culture|mikrob|ferment|gjæring/i,
+ 'table-15':/måleserie|ph|kalibrer|prøvepunkt|saltmåling/i,
+ 'table-16':/mikrob|toksin|botulis|avvik|sperr/i,
 };
 // Source profiles are deliberately not the same as confirmed farm tree identities.
 export const FARM_VARIETY_PROFILE_IDS=['variety-04','variety-05','variety-06','variety-07','variety-08'] as const;
@@ -1135,7 +1143,7 @@ const essential:Record<OliveRole,string[]>={
  pruning:['prune-05','prune-03','operations-02'],
  water:['water-01','water-02','water-04'],
  season:['organic-02','health-11','operations-01'],
- recipe:['table-02','table-03','table-05','table-06','table-07','table-08','table-09','table-10','table-11','table-12','table-13'],
+ recipe:['table-02','table-03','table-05','table-06','table-07','table-08','table-09','table-10','table-11','table-12','table-13','table-14','table-15','table-16'],
  expert:['operations-02'],
  economy:['economy-01','operations-01','oil-12'],
  inspection:['variety-01','operations-02'],
