@@ -1,7 +1,12 @@
 // Versioned editorial field reference, not a model fine-tune or a live regulatory database.
 // Source-linked operational summaries; farm rules are explicitly separate.
-export const OLIVE_LIBRARY_VERSION='2026-11-30.9';
+export const OLIVE_LIBRARY_VERSION='2026-11-30.10';
 export const OLIVE_SOURCES={
+  EU_LABEL:{title:'EU 1169/2011 – matinformasjon til forbrukere',url:'https://eur-lex.europa.eu/eli/reg/2011/1169',kind:'live_check'},
+  EU_LOT:{title:'EU 2011/91 – identifikasjon av næringsmiddelparti',url:'https://eur-lex.europa.eu/eli/dir/2011/91',kind:'live_check'},
+  EU_CONTACT:{title:'EU 1935/2004 – materialer i kontakt med mat',url:'https://eur-lex.europa.eu/eli/reg/2004/1935',kind:'live_check'},
+  AESAN_LABEL:{title:'AESAN – Etiquetado general de alimentos',url:'https://aesan.gob.es/seguridad-alimentaria/informacion-alimentaria/etiquetado-general',kind:'live_check'},
+  EFSA_DATE:{title:'EFSA – Food date labelling',url:'https://www.efsa.europa.eu/enIE/safe2eat/food-date-labelling',kind:'technical'},
   TABLE_FERMENT: {title:'Frontiers · Current Status, Recent Advances, and Main Challenges on Table Olive Fermentation (2022)',url:'https://www.frontiersin.org/journals/microbiology/articles/10.3389/fmicb.2021.797295/full',kind:'technical'},
   TABLE_HAZARD: {title:'Frontiers · Presence of toxic microbial metabolites in table olives (2015)',url:'https://www.frontiersin.org/journals/microbiology/articles/10.3389/fmicb.2015.00873/full',kind:'technical'},
   "CODEX_TABLE": {"title":"Codex · CXS 66-1981, Standard for Table Olives (2024)","url":"https://www.fao.org/fao-who-codexalimentarius/codex-texts/all-standards/en/","kind":"technical"},
@@ -213,6 +218,10 @@ export type OliveSourceId=keyof typeof OLIVE_SOURCES;
 export type OliveTopic='biologi'|'sorter'|'beskjæring'|'vann'|'jord'|'plantehelse'|'økologi'|'høsting'|'olje'|'bordoliven'|'økonomi'|'drift';
 export type OliveReference={id:string;topic:OliveTopic;title:string;principle:string;check:string;sources:OliveSourceId[]};
 export const OLIVE_REFERENCES:OliveReference[]=[
+{"id":"table-17","topic":"bordoliven","title":"Merking og salgsmarked","principle":"For ferdigpakkede matvarer må ansvarlig operatør vurdere obligatoriske opplysninger, språk, juridisk produktbetegnelse, ingredienser, allergener, mengde, dato, oppbevaring, næring og relevante unntak. Spanske bordoliven har særskilte produktregler.","check":"Bruk dokumentert produktspesifikasjon, vurder nettbutikkens opplysninger og gjeldende markedskrav. QR er supplement, ikke erstatning. Ingen automatisk oversettelse eller sertifisering.","sources":["ES_TABLE","EU_LABEL","AESAN_LABEL","EU_LOT"]},
+{"id":"table-18","topic":"bordoliven","title":"Netto og avrent nettovekt","principle":"Ved fast produkt i relevant væskemedium kan avrent nettovekt være obligatorisk i tillegg til nettoinnhold. Nominell beholderstørrelse er ikke dokumentert fyllvekt.","check":"Registrer faktisk mengde, målegrunnlag og eventuell dokumentert vurdering av unntak. Ikke anta avrent vekt eller næringsinnhold.","sources":["EU_LABEL","ES_TABLE"]},
+{"id":"table-19","topic":"bordoliven","title":"Holdbarhet og datotype","principle":"Best før gjelder kvalitetsbevaring, mens siste forbruksdag gjelder mikrobiologisk lett bedervelige matvarer der sikkerheten kan påvirkes. Valg av datotype og holdbarhet må baseres på produkt og validert prosess.","check":"Dokumenter prosess, emballasje, lagring og vilkår etter åpning. Ikke beregn dato automatisk; ikke registrer siste forbruksdag som best før.","sources":["EU_LABEL","EFSA_DATE","EU_HYGIENE"]},
+{"id":"table-20","topic":"bordoliven","title":"Emballasje i kontakt med mat","principle":"Beholder, lokk og andre matkontaktmaterialer må være egnet for tiltenkt bruk. Sammensetning, syre, salt, temperatur og oppbevaring påvirker egnetheten.","check":"Innhent relevant leverandørdokumentasjon, sporbarhet og vurdering av faktisk bruk; registrer lukking og integritet etter godkjent prosess. Knytt kostnader til faktisk lot.","sources":["EU_CONTACT","EU_HYGIENE"]},
 {"id":"table-14","topic":"bordoliven","title":"Mikrobiell utvikling og startkultur","principle":"Melkesyrebakterier og gjær påvirkes av råvare, tilgjengelig substrat, prosess, salt og temperatur. Spontan gjæring er variabel; startkultur alene er ingen sikkerhetsgaranti.","check":"Dokumenter prosessversjon, kultur hvis brukt, råvare og faktisk målehistorikk. Ikke foreslå prosessjustering eller frigivelse uten validering.","sources":["TABLE_FERMENT","IOC_TABLE","EU_HYGIENE"]},
 {"id":"table-15","topic":"bordoliven","title":"Sammenlignbare måleserier","principle":"pH, salt og temperatur kan utvikle seg ulikt mellom beholdere, prosessfaser og prøvemetoder. En pH-stigning kan være verdt å undersøke, men er ikke alene en diagnose.","check":"Registrer prøvetid, prøvepunkt, kalibrert metode og enhet. Sammenlign bare relevante måleserier og kontroller mot produktets validerte SOP.","sources":["TABLE_FERMENT","IOC_TABLE","EU_HYGIENE"]},
 {"id":"table-16","topic":"bordoliven","title":"Mikrobiologiske farer og avviksjournal","principle":"Gjæringens flere barrierer kan begrense uønskede mikroorganismer, men sensoriske eller enkelte kjemiske målinger beviser ikke fravær av patogener eller toksiner.","check":"Sperr mistenkte batcher, dokumenter avvik og ansvarlig behandling med referanser. Ingen automatisk frigivelse fra graf eller lukket journalpost.","sources":["TABLE_HAZARD","EU_HYGIENE"]},
@@ -1132,6 +1141,10 @@ const targeted:Record<string,RegExp>={
  'table-14':/startkultur|starter culture|mikrob|ferment|gjæring/i,
  'table-15':/måleserie|ph|kalibrer|prøvepunkt|saltmåling/i,
  'table-16':/mikrob|toksin|botulis|avvik|sperr/i,
+ 'table-17':/merking|etikett|allerg|label|ingredien/i,
+ 'table-18':/avrent|netto|drained|fyllvekt/i,
+ 'table-19':/holdbar|best før|forbruksdag|shelf.life/i,
+ 'table-20':/emball|matkontakt|beholder|packag/i,
 };
 // Source profiles are deliberately not the same as confirmed farm tree identities.
 export const FARM_VARIETY_PROFILE_IDS=['variety-04','variety-05','variety-06','variety-07','variety-08'] as const;
