@@ -5,6 +5,23 @@ import{upsertBatch}from'../services/db';
 import { readOilQualityEvidence, oilLitersPer100Kg, oilEvidenceChecks, type OilQualityEvidence } from '../services/oilQualityEvidence';
 import CostSuggestionReview from './CostSuggestionReview';
 
+const TABLE_RECORD_FIELDS=[['process_ref','Validert prosess / SOP-versjon'],['measurement_ref','Målejournal (pH, salt med enhet, temperatur, prøvetid/metode)'],['marinade_ref','Vurdering av sluttlake og marinade (også ved uendret prosess)'],['packaging_ref','Emballasje, lagring, merking og holdbarhetsvurdering'],['release_ref','Signert frigivelsesdokument (lot-ID og dato)']] as const;
+type TableEvidence=Partial<Record<typeof TABLE_RECORD_FIELDS[number][0],string>> & {deviation_state?:'unknown'|'open'|'resolved'};
+function readTableEvidence(metadata:Batch['metadata']):TableEvidence{
+ const raw=metadata?.table_olive_evidence; const result:TableEvidence={};
+ if(!raw||typeof raw!=='object')return result;
+ for(const [key] of TABLE_RECORD_FIELDS)if(typeof raw[key]==='string')result[key]=raw[key].slice(0,250);
+ if(['unknown','open','resolved'].includes(raw.deviation_state))result.deviation_state=raw.deviation_state;
+ return result;
+}
+function tableStageBlock(stage:ProductionStage,e:TableEvidence){
+ if(!['MARINERING','PAKKING','SALG'].includes(stage))return '';
+ if(e.deviation_state!=='resolved')return 'Avvik må være vurdert og ingen uavklarte avvik kan gjenstå før dette steget.';
+ if(!e.process_ref?.trim()||!e.measurement_ref?.trim()||!e.marinade_ref?.trim())return 'Registrer referanser til validert prosess, målejournal og vurdering av sluttlake/marinade.';
+ if(['PAKKING','SALG'].includes(stage)&&!e.packaging_ref?.trim())return 'Registrer dokumentert vurdering av emballasje, lagring, merking og holdbarhet.';
+ if(stage==='SALG'&&!e.release_ref?.trim())return 'Registrer referanse til ansvarlig signert frigivelse. Olivia godkjenner ikke mattrygghet.';
+ return '';
+}
 const input='w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white outline-none focus:border-green-500/50';
 const OIL_STAGES:ProductionStage[]=['MOTTATT','PRESSING','DEKANTERING','LAGRING_TANK','ANALYSE','PAKKING','SALG'];
 const TABLE_STAGES:ProductionStage[]=['PLUKKING','LAKE','SKYLLING','MARINERING','LAGRING','PAKKING','SALG'];
@@ -24,8 +41,9 @@ const BatchProductionWorkflow:React.FC<{
  const [location,setLocation]=useState(''),[tank,setTank]=useState(''),[processDate,setProcessDate]=useState(new Date().toISOString().slice(0,10)),[notes,setNotes]=useState('');
 
  const [evidence,setEvidence]=useState<OilQualityEvidence>({});
+ const [tableEvidence,setTableEvidence]=useState<TableEvidence>({});
  const [hours,setHours]=useState(''),[temperature,setTemperature]=useState(''),[maturity,setMaturity]=useState('');
- const open=(b:Batch)=>{const e=readOilQualityEvidence(b.metadata);setEvidence(e);setHours(e.harvest_to_press_hours==null?'':String(e.harvest_to_press_hours));setTemperature(e.processing_temperature_c==null?'':String(e.processing_temperature_c));setMaturity(e.maturity_index==null?'':String(e.maturity_index));setSelected(b);setStage((b.yieldType==='Oil'?OIL_STAGES:TABLE_STAGES).includes(b.currentStage as ProductionStage)?b.currentStage!:(b.yieldType==='Oil'?'MOTTATT':'PLUKKING'));setOilLiters(b.oilYieldLiters==null?'':String(b.oilYieldLiters));setTableKg(b.tableOliveYieldKg==null?'':String(b.tableOliveYieldKg));setQuality(b.quality||'Standard');setScore(b.qualityScore==null?'':String(b.qualityScore));setAcidity(b.qualityMetrics?.acidity==null?'':String(b.qualityMetrics.acidity));setPeroxide(b.qualityMetrics?.peroxide==null?'':String(b.qualityMetrics.peroxide));setPhenols(b.qualityMetrics?.phenols==null?'':String(b.qualityMetrics.phenols));setK232(b.qualityMetrics?.k232==null?'':String(b.qualityMetrics.k232));setK270(b.qualityMetrics?.k270==null?'':String(b.qualityMetrics.k270));setDeltaK(b.qualityMetrics?.deltaK==null?'':String(b.qualityMetrics.deltaK));setLocation(String(b.metadata?.processing_location||''));setTank(String(b.metadata?.tank_id||''));setProcessDate(String(b.metadata?.last_process_date||new Date().toISOString().slice(0,10)));setNotes('');setError('');};
+ const open=(b:Batch)=>{setTableEvidence(readTableEvidence(b.metadata));const e=readOilQualityEvidence(b.metadata);setEvidence(e);setHours(e.harvest_to_press_hours==null?'':String(e.harvest_to_press_hours));setTemperature(e.processing_temperature_c==null?'':String(e.processing_temperature_c));setMaturity(e.maturity_index==null?'':String(e.maturity_index));setSelected(b);setStage((b.yieldType==='Oil'?OIL_STAGES:TABLE_STAGES).includes(b.currentStage as ProductionStage)?b.currentStage!:(b.yieldType==='Oil'?'MOTTATT':'PLUKKING'));setOilLiters(b.oilYieldLiters==null?'':String(b.oilYieldLiters));setTableKg(b.tableOliveYieldKg==null?'':String(b.tableOliveYieldKg));setQuality(b.quality||'Standard');setScore(b.qualityScore==null?'':String(b.qualityScore));setAcidity(b.qualityMetrics?.acidity==null?'':String(b.qualityMetrics.acidity));setPeroxide(b.qualityMetrics?.peroxide==null?'':String(b.qualityMetrics.peroxide));setPhenols(b.qualityMetrics?.phenols==null?'':String(b.qualityMetrics.phenols));setK232(b.qualityMetrics?.k232==null?'':String(b.qualityMetrics.k232));setK270(b.qualityMetrics?.k270==null?'':String(b.qualityMetrics.k270));setDeltaK(b.qualityMetrics?.deltaK==null?'':String(b.qualityMetrics.deltaK));setLocation(String(b.metadata?.processing_location||''));setTank(String(b.metadata?.tank_id||''));setProcessDate(String(b.metadata?.last_process_date||new Date().toISOString().slice(0,10)));setNotes('');setError('');};
  useEffect(()=>{
   if(!initialBatchId||initialBatchId===handledInitialBatchId)return;
   const batch=active.find(item=>item.id===initialBatchId);
@@ -45,6 +63,9 @@ const BatchProductionWorkflow:React.FC<{
    if(deltaK.trim()!==''&&!Number.isFinite(Number(deltaK)))throw new Error('Delta K må være et gyldig tall.');
    const output=n(selected.yieldType==='Oil'?oilLiters:tableKg);
    if(['PAKKING','SALG'].includes(stage)&&!(output!=null&&output>0))throw new Error('Registrer dokumentert positivt produksjonsutbytte før pakking eller salg.');
+   if(selected.yieldType==='Table'){
+     const block=tableStageBlock(stage,tableEvidence);if(block)throw new Error(block);
+   }
    if(selected.yieldType==='Oil'){
      if([hours,temperature,maturity].some(v=>v.trim()!==''&&(!Number.isFinite(Number(v))||Number(v)<0)))throw new Error('Prosesstall må være gyldige, ikke-negative tall.');
      if(evidence.malaxation_minutes!=null&&(!Number.isFinite(evidence.malaxation_minutes)||evidence.malaxation_minutes<0))throw new Error('Malakseringstid må være et gyldig, ikke-negativt tall.');
@@ -56,7 +77,7 @@ const BatchProductionWorkflow:React.FC<{
    const metrics={...selected.qualityMetrics,acidity:n(acidity),peroxide:n(peroxide),phenols:n(phenols),k232:n(k232),k270:n(k270),deltaK:n(deltaK)};
    Object.keys(metrics).forEach(k=>{if((metrics as any)[k]===undefined)delete(metrics as any)[k];});
    const completed=Array.from(new Set([...(selected.completedStages||[]),...(selected.currentStage&&selected.currentStage!==stage?[selected.currentStage]:[])]));
-   const updated:Batch={...selected,currentStage:stage,stageStartDate:processDate,completedStages:completed,quality,qualityScore:n(score),oilYieldLiters:selected.yieldType==='Oil'?n(oilLiters):selected.oilYieldLiters,tableOliveYieldKg:selected.yieldType==='Table'?n(tableKg):selected.tableOliveYieldKg,qualityMetrics:Object.keys(metrics).length?metrics:undefined,metadata:{...(selected.metadata||{}),processing_location:location||undefined,tank_id:tank||undefined,last_process_date:processDate,...(selected.yieldType==='Oil'?{oil_quality_evidence:oilEvidence}:{})},logs:[...(selected.logs||[]),{stage,startDate:processDate,notes:notes||('Status oppdatert til '+label(stage))}]};
+   const updated:Batch={...selected,currentStage:stage,stageStartDate:processDate,completedStages:completed,quality,qualityScore:n(score),oilYieldLiters:selected.yieldType==='Oil'?n(oilLiters):selected.oilYieldLiters,tableOliveYieldKg:selected.yieldType==='Table'?n(tableKg):selected.tableOliveYieldKg,qualityMetrics:Object.keys(metrics).length?metrics:undefined,metadata:{...(selected.metadata||{}),processing_location:location||undefined,tank_id:tank||undefined,last_process_date:processDate,...(selected.yieldType==='Oil'?{oil_quality_evidence:oilEvidence}:{table_olive_evidence:tableEvidence})},logs:[...(selected.logs||[]),{stage,startDate:processDate,notes:notes||('Status oppdatert til '+label(stage))}]};
    await upsertBatch(updated);setSelected(null);await onSaved();
  }catch(e:any){setError(e?.message||'Kunne ikke lagre produksjonsdata.');}finally{setSaving(false);}};
 
@@ -70,6 +91,14 @@ const BatchProductionWorkflow:React.FC<{
    {error&&<div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-100">{error}</div>}
    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-5"><label className="text-xs text-slate-400">Steg<select value={stage} onChange={e=>setStage(e.target.value as ProductionStage)} className={input+' mt-1'}>{(selected.yieldType==='Oil'?OIL_STAGES:TABLE_STAGES).map(s=><option key={s} value={s}>{label(s)}</option>)}</select></label><label className="text-xs text-slate-400">Dato<input type="date" value={processDate} onChange={e=>setProcessDate(e.target.value)} className={input+' mt-1'}/></label><label className="text-xs text-slate-400">Intern kvalitetsvurdering<select value={quality} onChange={e=>setQuality(e.target.value as Batch['quality'])} className={input+' mt-1'}><option>Premium</option><option>Good</option><option>Standard</option><option>Commercial</option></select></label></div>
    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">{selected.yieldType==='Oil'?<label className="text-xs text-slate-400">Produsert olje, liter<input type="number" step="0.01" value={oilLiters} onChange={e=>setOilLiters(e.target.value)} className={input+' mt-1'}/></label>:<label className="text-xs text-slate-400">Bordoliven etter sortering, kg<input type="number" step="0.01" value={tableKg} onChange={e=>setTableKg(e.target.value)} className={input+' mt-1'}/></label>}<label className="text-xs text-slate-400">Prosesseringssted<input value={location} onChange={e=>setLocation(e.target.value)} className={input+' mt-1'} placeholder="Fylles bare hvis dokumentert"/></label><label className="text-xs text-slate-400">Tank / beholder<input value={tank} onChange={e=>setTank(e.target.value)} className={input+' mt-1'} placeholder="Valgfritt"/></label></div>
+   {selected.yieldType==='Table'&&<section className="mt-6 rounded-2xl border border-amber-500/25 bg-amber-500/[0.05] p-4">
+    <h4 className="font-black text-white">Bordoliven · dokumentasjonskontroll</h4>
+    <p className="text-xs text-slate-400 mt-1">Registrer referanser til faktiske dokumenter, ikke antatte målinger eller personopplysninger. Olivia kontrollerer bare at referanser finnes, ikke innholdet, prosessen eller produktets trygghet.</p>
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">{TABLE_RECORD_FIELDS.map(([key,title])=><label key={key} className="text-xs text-slate-400">{title}<input maxLength={250} className={input+' mt-1'} value={tableEvidence[key]||''} onChange={e=>setTableEvidence(p=>({...p,[key]:e.target.value}))} placeholder="Dokument-ID / versjon"/></label>)}
+    <label className="text-xs text-slate-400">Avviksstatus<select className={input+' mt-1'} value={tableEvidence.deviation_state||'unknown'} onChange={e=>setTableEvidence(p=>({...p,deviation_state:e.target.value as TableEvidence['deviation_state']}))}><option value="unknown">Ikke avklart</option><option value="open">Uavklarte avvik / sperret</option><option value="resolved">Vurdert – ingen uavklarte avvik</option></select></label></div>
+    <p className="text-xs text-amber-200 mt-3">{tableStageBlock(stage,tableEvidence)||'Ingen automatisk frigivelse. Kontroll av referanser erstatter ikke virksomhetens HACCP eller ansvarlig faglig beslutning.'}</p>
+    <p className="text-xs text-slate-400 mt-2">Ved mistanke om forurensning: sperr fysisk, ikke smak på partiet, og kontakt mattrygghetsansvarlig. Endret marinade krever ny risikovurdering. <a className="underline" href="https://www.boe.es/buscar/act.php?id=BOE-A-2016-11953" target="_blank" rel="noreferrer">Spansk bordolivenstandard</a> · <a className="underline" href="https://eur-lex.europa.eu/eli/reg/2004/852" target="_blank" rel="noreferrer">EU 852/2004</a></p>
+   </section>}
    {selected.yieldType==='Oil'&&<section className="mt-6 rounded-2xl border border-[#d9b657]/20 bg-[#d9b657]/[0.04] p-4">
      <h4 className="font-black text-white">Pressing og råvarekvalitet</h4>
      <p className="text-xs text-slate-400 mt-1">Registrer bare dokumenterte fakta. Tidsintervallet fylles inn fra faktisk høste- og pressetid, ikke fra automatisk satt dato.</p>
