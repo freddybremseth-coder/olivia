@@ -1,82 +1,77 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Copy, Download, FileText, Loader2, PackageCheck, Printer, QrCode, RefreshCcw } from 'lucide-react';
-import { fetchUnifiedInventory, type UnifiedInventoryProduct, type UnifiedProductLot } from '../services/commerceInventory';
-
+import React,{useEffect,useMemo,useState} from 'react';
+import {AlertTriangle,Copy,Download,FileText,Loader2,PackageCheck,Printer,QrCode,RefreshCcw} from 'lucide-react';
+import {fetchUnifiedInventory,type UnifiedInventoryProduct,type UnifiedProductLot} from '../services/commerceInventory';
 type LabelLanguage='es'|'en'|'no';
 type Row=UnifiedProductLot&{product?:UnifiedInventoryProduct};
-
-function slugFor(lot:UnifiedProductLot){return lot.traceability_slug||lot.lot_code.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');}
-function traceUrl(lot:UnifiedProductLot){const path=`/trace/${slugFor(lot)}`;return typeof window==='undefined'?path:`${window.location.origin}${path}`;}
-function productTitle(product:UnifiedInventoryProduct|undefined,lang:LabelLanguage){
-  const table=product?.category?.toLowerCase().includes('table');
-  if(table)return lang==='es'?'Aceitunas de mesa':lang==='en'?'Table olives':'Bordoliven';
-  return lang==='es'?'Aceite de oliva virgen extra':lang==='en'?'Extra virgin olive oil':'Extra virgin olivenolje';
-}
-function save(filename:string,content:string){const blob=new Blob([content],{type:'text/plain;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);}
-
-const ProfessionalLabelTemplateView:React.FC=()=>{
-  const [rows,setRows]=useState<Row[]>([]);
-  const [selectedId,setSelectedId]=useState('');
-  const [language,setLanguage]=useState<LabelLanguage>('es');
-  const [loading,setLoading]=useState(false);
-  const [error,setError]=useState('');
-  const [producer,setProducer]=useState('');
-  const [address,setAddress]=useState('');
-  const [bestBefore,setBestBefore]=useState('');
-  const [ingredients,setIngredients]=useState('');
-  const [storage,setStorage]=useState('');
-  const [copied,setCopied]=useState(false);
-
-  const load=async()=>{setLoading(true);setError('');try{const inv=await fetchUnifiedInventory();const mapped=inv.lots.map(lot=>({...lot,product:inv.products.find(p=>p.id===lot.product_id)}));setRows(mapped);if(!selectedId&&mapped[0])setSelectedId(mapped[0].id);}catch(e:any){setError(e?.message||'Kunne ikke hente produktlot.');}finally{setLoading(false);}};
-  useEffect(()=>{load();},[]);
-  const selected=useMemo(()=>rows.find(r=>r.id===selectedId)||rows[0],[rows,selectedId]);
-  const product=selected?.product;
-  const isTable=product?.category?.toLowerCase().includes('table');
-
-  useEffect(()=>{
-    if(!selected)return;
-    setIngredients(isTable?(language==='es'?'Aceitunas, agua, sal.':language==='en'?'Olives, water, salt.':'Oliven, vann, salt.'):(language==='es'?'Aceite de oliva virgen extra.':language==='en'?'Extra virgin olive oil.':'Extra virgin olivenolje.'));
-    setStorage(language==='es'?'Conservar en lugar fresco y oscuro. Proteger de la luz y del calor.':language==='en'?'Store in a cool, dark place. Protect from light and heat.':'Oppbevares kjølig og mørkt. Beskyttes mot lys og varme.');
-  },[selectedId,language,isTable]);
-
-  const required=selected?[
-    'Doña Anna',
-    productTitle(product,language),
-    product?.size||'NETTOINNHOLD MÅ BEKREFTES',
-    `Lot: ${selected.lot_code}`,
-    bestBefore?`Best before / Consumir preferentemente antes de: ${bestBefore}`:'BEST FØR MÅ FYLLES INN',
-    `Ingredients / Ingredientes: ${ingredients}`,
-    storage,
-    producer?`Operator / Operador: ${producer}`:'OPERATØR/PRODUSENT MÅ BEKREFTES',
-    address||'ADRESSE MÅ BEKREFTES',
-    `Origin / Origen: Spain / España`,
-    `Trace: ${traceUrl(selected)}`,
-  ].join('\n'):'';
-
-  const copy=async()=>{await navigator.clipboard.writeText(required);setCopied(true);setTimeout(()=>setCopied(false),1500);};
-
-  return <div className="space-y-7 pb-24">
-    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4"><div><h2 className="text-3xl font-black text-white flex items-center gap-3"><FileText className="text-green-400"/> Profesjonell etikett</h2><p className="text-sm text-slate-500 mt-1">Ekte produktlot · riktig nettoinnhold fra produktmaster · ingen demo-data</p></div><div className="flex gap-2"><select value={selectedId} onChange={e=>setSelectedId(e.target.value)} className="rounded-2xl border border-white/10 bg-black/40 px-4 py-3 text-white min-w-[260px]"><option value="">Velg pakkelot</option>{rows.map(r=><option key={r.id} value={r.id}>{r.product?.name||r.product_id} · {r.lot_code}</option>)}</select><select value={language} onChange={e=>setLanguage(e.target.value as LabelLanguage)} className="rounded-2xl border border-white/10 bg-black/40 px-3 py-3 text-white"><option value="es">ES</option><option value="en">EN</option><option value="no">NO</option></select><button onClick={load} className="p-3 rounded-2xl bg-white/5 text-green-400">{loading?<Loader2 className="animate-spin"/>:<RefreshCcw/>}</button></div></div>
-
-    {error&&<div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-red-100">{error}</div>}
-    <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 flex gap-3"><AlertTriangle className="text-amber-400 shrink-0"/><div><p className="font-bold text-amber-100">Ikke send etiketten til trykk før åpne juridiske felter er bekreftet.</p><p className="text-xs text-amber-200/70 mt-1">Olivia fyller produkt, størrelse, lot og QR automatisk. Operatør/produsent, adresse, best før, ingrediens-/næringsdata og eventuelle sertifiseringspåstander må komme fra faktisk dokumentasjon. «Økologisk» legges ikke inn automatisk.</p></div></div>
-
-    {!selected?<div className="rounded-[2rem] border border-white/10 bg-white/[0.03] p-8 text-center text-slate-500">Opprett en ekte pakkelot først.</div>:<div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-      <section className="xl:col-span-5 rounded-[2rem] border border-white/10 bg-white/[0.03] p-6 space-y-3">
-        <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">Felter som må bekreftes</p>
-        <label className="block text-xs text-slate-400">Operatør / produsent<input value={producer} onChange={e=>setProducer(e.target.value)} placeholder="Ikke bekreftet" className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white"/></label>
-        <label className="block text-xs text-slate-400">Adresse<input value={address} onChange={e=>setAddress(e.target.value)} placeholder="Ikke bekreftet" className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white"/></label>
-        <label className="block text-xs text-slate-400">Best før<input value={bestBefore} onChange={e=>setBestBefore(e.target.value)} placeholder="DD.MM.YYYY" className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white"/></label>
-        <label className="block text-xs text-slate-400">Ingredienser<textarea value={ingredients} onChange={e=>setIngredients(e.target.value)} className="mt-1 w-full min-h-[80px] rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white"/></label>
-        <label className="block text-xs text-slate-400">Oppbevaring<textarea value={storage} onChange={e=>setStorage(e.target.value)} className="mt-1 w-full min-h-[80px] rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white"/></label>
-      </section>
-      <section className="xl:col-span-7 space-y-4">
-        <div className="rounded-[2rem] border border-green-500/20 bg-green-500/[0.05] p-7"><p className="text-xs uppercase tracking-[.3em] text-green-400 font-black">Doña Anna</p><h3 className="text-4xl font-black text-white mt-4">{product?.name}</h3><p className="text-2xl text-slate-200 mt-2">{product?.size}</p><div className="grid grid-cols-2 gap-3 mt-6"><div className="rounded-xl bg-black/20 p-3"><PackageCheck className="text-green-400 mb-1" size={16}/><p className="text-[9px] uppercase text-slate-500">Lot</p><p className="font-bold text-white">{selected.lot_code}</p></div><div className="rounded-xl bg-black/20 p-3"><QrCode className="text-green-400 mb-1" size={16}/><p className="text-[9px] uppercase text-slate-500">Trace</p><p className="text-xs font-bold text-white break-all">{traceUrl(selected)}</p></div></div></div>
-        <div className="rounded-[2rem] border border-white/10 bg-white/[0.03] p-6"><p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">Arbeidstekst</p><pre className="whitespace-pre-wrap font-sans text-sm text-slate-300 mt-4 leading-relaxed">{required}</pre></div>
-        <div className="grid grid-cols-3 gap-3"><button onClick={copy} className="rounded-2xl bg-white/10 py-3 font-bold text-white flex items-center justify-center gap-2"><Copy size={17}/>{copied?'Kopiert':'Kopier'}</button><button onClick={()=>save(`${slugFor(selected)}-label-data.txt`,required)} className="rounded-2xl bg-white/10 py-3 font-bold text-white flex items-center justify-center gap-2"><Download size={17}/> Data</button><button onClick={()=>window.print()} className="rounded-2xl bg-green-500 py-3 font-black text-black flex items-center justify-center gap-2"><Printer size={17}/> Print prøve</button></div>
-        <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 flex gap-3"><CheckCircle2 className="text-green-400 shrink-0"/><p className="text-xs text-slate-500">Nettoinnhold hentes nå fra produktmasteren: 750 ml for de tre flaskeproduktene og 3 L for Cocina Viva. Ingen 500 ml-standard ligger lenger i denne modulen.</p></div>
-      </section>
-    </div>}
-  </div>;
+const input='mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white';
+const fields=[
+ ['denomination','Juridisk produktbetegnelse'],['net','Dokumentert nettoinnhold med enhet'],['drained','Avrent nettovekt med enhet (ved krav)'],
+ ['ingredients','Ingredienser i dokumentert rekkefølge / begrunnet unntak'],['allergens','Allergenstatus og fremheving på etikett'],['quid','Ingrediensmengder (QUID) / vurdering av krav'],
+ ['nutrition','Næringsdeklarasjon per 100 g/ml / dokumentert unntak'],['producer','Ansvarlig næringsmiddeloperatør'],['address','Operatørens adresse'],
+ ['origin','Dokumentert opprinnelse / vurdering av krav'],['storage','Oppbevaringsvilkår'],['afterOpening','Vilkår etter åpning / vurdert ikke relevant'],
+ ['instructions','Bruksanvisning / vurdert ikke relevant'],['categoryReview','Produktspesifikke merkekrav og kategori'],['packRef','Emballasje og matkontakt-dokumentasjon (referanse)'],
+ ['shelfRef','Holdbarhetsvurdering (referanse)'],['reviewRef','Etikettkontroll / ansvarlig dokumentasjon (referanse)']
+] as const;
+type Field=typeof fields[number][0];
+type Draft=Record<Field,string>&{dateType:''|'best'|'use';date:string;market:string;drainedStatus:''|'required'|'not_applicable';drainedReason:string};
+const blank=():Draft=>({...Object.fromEntries(fields.map(([key])=>[key,''])) as Record<Field,string>,dateType:'',date:'',market:'',drainedStatus:'',drainedReason:''});
+const labels={
+ es:{best:'Consumir preferentemente antes de',use:'Fecha de caducidad',net:'Cantidad neta',drained:'Peso neto escurrido',ingredients:'Ingredientes',allergens:'Alérgenos',nutrition:'Información nutricional',operator:'Operador',origin:'Origen',storage:'Conservación',after:'Una vez abierto',instructions:'Modo de empleo',lot:'Lote'},
+ en:{best:'Best before',use:'Use by',net:'Net quantity',drained:'Drained net weight',ingredients:'Ingredients',allergens:'Allergens',nutrition:'Nutrition declaration',operator:'Operator',origin:'Origin',storage:'Storage',after:'After opening',instructions:'Instructions',lot:'Lot'},
+ no:{best:'Best før',use:'Siste forbruksdag',net:'Nettoinnhold',drained:'Avrent nettovekt',ingredients:'Ingredienser',allergens:'Allergener',nutrition:'Næringsdeklarasjon',operator:'Ansvarlig virksomhet',origin:'Opprinnelse',storage:'Oppbevaring',after:'Etter åpning',instructions:'Bruksanvisning',lot:'Lot'}
 };
-export default ProfessionalLabelTemplateView;
+function slugFor(lot:UnifiedProductLot){return lot.traceability_slug||lot.lot_code.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');}
+function traceUrl(lot:UnifiedProductLot){return 'https://www.donaanna.com/trace/'+slugFor(lot);}
+function download(filename:string,content:string){const url=URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);}
+function LabelDraft({selected,language}:{selected:Row;language:LabelLanguage}){
+ const [draft,setDraft]=useState<Draft>(blank),[copied,setCopied]=useState(false),[error,setError]=useState('');
+ const product=selected.product;
+ const table=product?.category?.toLowerCase().trim()==='table olives';
+ const oil=product?.category?.toLowerCase().trim()==='evoo';
+ const l=labels[language];
+ const field=<K extends keyof Draft,>(key:K,value:Draft[K])=>{setDraft(p=>({...p,[key]:value}));setCopied(false);};
+ const requiredFields=fields.filter(([k])=>k!=='drained'||(table&&draft.drainedStatus==='required'));
+ const missing=requiredFields.filter(([k])=>!draft[k].trim()).map(([,label])=>label);
+ if(!product||(!table&&!oil))missing.push('Bekreft produktkategori');
+ if(!draft.market.trim())missing.push('Salgsmarked og språkkrav');
+ if(!draft.dateType||!draft.date)missing.push('Dokumentert datotype og dato');
+ if(table&&!draft.drainedStatus)missing.push('Vurder krav om avrent nettovekt');
+ if(table&&draft.drainedStatus==='not_applicable'&&!draft.drainedReason.trim())missing.push('Begrunn unntak fra avrent vekt');
+ if(selected.packed_at&&draft.date&&draft.date<selected.packed_at.slice(0,10))missing.push('Dato må ikke være før pakkedato');
+ if(draft.dateType==='best'&&selected.best_before&&draft.date&&draft.date!==selected.best_before.slice(0,10))missing.push('Dato avviker fra registrert best før på pakkelot');
+ if(draft.dateType==='use'&&selected.best_before)missing.push('Avklar datotype mot pakkelot: lot har registrert best før, ikke siste forbruksdag');
+ if(draft.market.trim().toLowerCase().includes('span')&&language!=='es')missing.push('Spansk etikettversjon kreves for det spanske markedet');
+ const value=(k:Field)=>draft[k].trim()||'[IKKE BEKREFTET]';
+ const text=['UTKAST – IKKE TRYKK / NOT FOR PRINT','Doña Anna',value('denomination'),l.net+': '+value('net'),...(table&&draft.drainedStatus!=='not_applicable'?[l.drained+': '+value('drained')]:[]),l.lot+': '+selected.lot_code,
+ (draft.dateType==='best'?l.best:draft.dateType==='use'?l.use:'DATOTYPE UBEKREFTET')+': '+(draft.date||'[IKKE BEKREFTET]'),l.ingredients+': '+value('ingredients'),l.allergens+': '+value('allergens'),l.nutrition+': '+value('nutrition'),l.operator+': '+value('producer'),value('address'),l.origin+': '+value('origin'),l.storage+': '+value('storage'),l.after+': '+value('afterOpening'),l.instructions+': '+value('instructions'),'QR-kandidat (publisering må kontrolleres): '+traceUrl(selected),
+ '--- INTERNE KONTROLLNOTATER – IKKE ETIKETTTEKST ---','Marked: '+(draft.market||'[IKKE BEKREFTET]'),'QUID: '+value('quid'),'Produktkrav: '+value('categoryReview'),'Avrent vekt: '+(draft.drainedStatus||'Uavklart')+' '+draft.drainedReason,'Emballasje: '+value('packRef'),'Holdbarhet: '+value('shelfRef'),'Etikettkontroll: '+value('reviewRef'), 'Åpne felt: '+(missing.join('; ')||'Ingen tomme kontrollfelt – innhold fortsatt ikke verifisert')].join('\n');
+ const copy=async()=>{setError('');try{await navigator.clipboard.writeText(text);setCopied(true);}catch{setError('Kopiering feilet. Last ned utkastet i stedet.');}};
+ return <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+ <section className="xl:col-span-6 rounded-[2rem] border border-white/10 p-4 sm:p-6 space-y-3">
+ <p className="text-sm text-slate-400">Produktmaster: {product?.name||'Ukjent produkt'} · {product?.size||'Ukjent format'}. Dette er referanse, ikke bekreftet nettoinnhold. Registrert best før på lot: {selected.best_before||'Ikke registrert'}.</p>
+ <label className="block text-xs text-slate-400">Salgsmarked og språkkrav<input className={input} value={draft.market} onChange={e=>field('market',e.target.value)} placeholder="Spania / eksportmarked"/></label>
+ <div className="grid sm:grid-cols-2 gap-3"><label className="text-xs text-slate-400">Datotype<select className={input} value={draft.dateType} onChange={e=>field('dateType',e.target.value as Draft['dateType'])}><option value="">Ikke avklart</option><option value="best">Best før</option><option value="use">Siste forbruksdag</option></select></label><label className="text-xs text-slate-400">Dokumentert dato<input type="date" className={input} value={draft.date} onChange={e=>field('date',e.target.value)}/></label></div>
+ {table&&<div className="space-y-2"><label className="block text-xs text-slate-400">Avrent nettovekt<select className={input} value={draft.drainedStatus} onChange={e=>field('drainedStatus',e.target.value as Draft['drainedStatus'])}><option value="">Ikke avklart</option><option value="required">Kreves (fast produkt i relevant væskemedium)</option><option value="not_applicable">Ikke relevant – dokumentert vurdering</option></select></label>{draft.drainedStatus==='not_applicable'&&<input className={input} value={draft.drainedReason} onChange={e=>field('drainedReason',e.target.value)} placeholder="Begrunnelse / referanse"/>}</div>}
+ {requiredFields.map(([key,label])=><label key={key} className="block text-xs text-slate-400">{label}<textarea className={input+' min-h-[54px]'} maxLength={2000} value={draft[key]} onChange={e=>field(key,e.target.value)} placeholder="Fra dokumentasjon; ingen automatisk utfylling"/></label>)}
+ </section>
+ <section className="xl:col-span-6 space-y-4">
+ <div className="rounded-2xl border border-white/10 p-5"><p className="font-bold text-white">{product?.name||selected.product_id}</p><p className="text-xs text-slate-400 mt-1"><PackageCheck className="inline mr-1" size={14}/>{selected.lot_code} · {language.toUpperCase()}</p><p className="text-xs text-slate-400 break-all mt-2"><QrCode className="inline mr-1" size={14}/>{traceUrl(selected)}</p></div>
+ <div className="rounded-2xl border border-amber-500/30 p-4"><p className="font-bold text-amber-200">{missing.length} åpne kontrollpunkter</p>{missing.length?<ul className="text-xs text-slate-300 list-disc pl-5 mt-2 space-y-1">{missing.map(x=><li key={x}>{x}</li>)}</ul>:<p className="text-xs text-slate-300">Alle felt har tekst. Dette er ikke dokumentverifikasjon, etikettgodkjenning eller salgstillatelse.</p>}</div>
+ <div className="rounded-2xl border border-white/10 p-4"><p className="font-bold text-amber-200">UTKAST – IKKE TRYKK</p><pre className="whitespace-pre-wrap break-words font-sans text-sm text-slate-300 mt-3">{text}</pre></div>
+ {error&&<p role="alert" className="text-red-300 text-xs">{error}</p>}
+ <div className="flex flex-wrap gap-2"><button onClick={copy} className="rounded-xl bg-white/10 px-4 py-3 text-white flex gap-2"><Copy size={17}/>{copied?'Kopiert utkast':'Kopier utkast'}</button><button onClick={()=>download(slugFor(selected)+'-'+language+'-UTKAST-label-data.txt',text)} className="rounded-xl bg-white/10 px-4 py-3 text-white flex gap-2"><Download size={17}/>Last ned utkast</button><button onClick={()=>window.print()} className="rounded-xl bg-white/10 px-4 py-3 text-white flex gap-2"><Printer size={17}/>Skriv ut prøve</button></div>
+ <p className="text-xs text-slate-400">Arbeidsutkastet lagres ikke i databasen. Last ned før bytte av lot eller språk. Merkevarens godkjente grafiske etikett beholdes; dette er ikke ferdig etikettgrafikk.</p>
+ </section></div>;
+}
+export default function ProfessionalLabelTemplateView(){
+ const [rows,setRows]=useState<Row[]>([]),[selectedId,setSelectedId]=useState(''),[language,setLanguage]=useState<LabelLanguage>('es'),[loading,setLoading]=useState(false),[error,setError]=useState('');
+ const load=async()=>{setLoading(true);setError('');try{const inv=await fetchUnifiedInventory();const mapped=inv.lots.map(lot=>({...lot,product:inv.products.find(p=>p.id===lot.product_id)}));setRows(mapped);setSelectedId(id=>mapped.some(r=>r.id===id)?id:mapped[0]?.id||'');}catch(e:any){setError(e?.message||'Kunne ikke hente pakkelot.');}finally{setLoading(false);}};
+ useEffect(()=>{load();},[]);
+ const selected=useMemo(()=>rows.find(r=>r.id===selectedId),[rows,selectedId]);
+ return <div className="space-y-5 pb-24">
+ <header className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-black text-white flex gap-2"><FileText className="text-green-400"/> Profesjonell etikett · dokumentasjonsutkast</h2><p className="text-sm text-slate-400">ES / EN / NO · ekte pakkelot · ingen oppdiktede ingredienser eller holdbarhet</p></div><div className="flex flex-wrap gap-2"><select className={input} value={selectedId} onChange={e=>setSelectedId(e.target.value)}><option value="">Velg pakkelot</option>{rows.map(r=><option key={r.id} value={r.id}>{r.product?.name||r.product_id} · {r.lot_code}</option>)}</select><select className={input} value={language} onChange={e=>setLanguage(e.target.value as LabelLanguage)}><option value="es">ES</option><option value="en">EN</option><option value="no">NO</option></select><button onClick={load} disabled={loading} className="p-3 text-green-400">{loading?<Loader2 className="animate-spin"/>:<RefreshCcw/>}</button></div></header>
+ {error&&<p role="alert" className="text-red-300">{error}</p>}
+ <div className="rounded-2xl border border-amber-500/25 p-4 flex gap-2"><AlertTriangle className="text-amber-300 shrink-0"/><div><p className="font-bold text-white">Ingen automatisk godkjenning</p><p className="text-xs text-slate-400">Bruk faktiske produktdata og faglig kontroll av etikett, språk, emballasje og holdbarhet. QR erstatter ikke obligatorisk merking. Ingen automatiske oversettelser av ingredienser, økologisk påstand eller EVOO-klassifisering.</p><p className="text-xs text-blue-300 mt-2"><a href="https://eur-lex.europa.eu/eli/reg/2011/1169" target="_blank" rel="noreferrer">EU 1169/2011</a> · <a href="https://www.boe.es/buscar/act.php?id=BOE-A-2016-11953" target="_blank" rel="noreferrer">Spansk bordolivenstandard</a> · <a href="https://eur-lex.europa.eu/eli/reg/2004/1935" target="_blank" rel="noreferrer">Matkontakt</a></p></div></div>
+ {selected?<LabelDraft key={selected.id+'-'+language} selected={selected} language={language}/>:<p className="text-slate-400">Ingen valgt pakkelot. Opprett ekte pakkelot først.</p>}
+ </div>;
+}
