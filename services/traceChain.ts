@@ -3,18 +3,7 @@ import {tablePackingEvidenceBlock} from './packingValidation';
 
 export type TraceSelection={kind:'batch'|'lot';id:string};
 type Row=Record<string,any>;
-const PAGE=100;
-async function paged(make:(from:number,to:number)=>PromiseLike<{data:any;error:any}>):Promise<Row[]>{
- const rows:Row[]=[];
- for(let from=0;;from+=PAGE){
-  const {data,error}=await make(from,from+PAGE-1);
-  if(error)throw error;
-  if(!Array.isArray(data))throw new Error('Uventet svar fra sporbarhetsregisteret.');
-  rows.push(...data);
-  if(data.length<PAGE)return rows;
-  if(from>=99900)throw new Error('Oppslaget er for stort. Avgrens til ett pakkelot; ingen fullstendighet kan bekreftes.');
- }
-}
+import {paged} from './traceChainPaging';
 const unique=(values:string[])=>[...new Set(values.filter(Boolean))];
 async function byIds(table:string,columns:string,key:string,ids:string[],orderKeys:string[]){
  const result:Row[]=[];
