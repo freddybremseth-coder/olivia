@@ -7,6 +7,7 @@ import { publishProductLotTrace, publishTraceBatch } from '../services/publicTra
 import { packingKind, oilContainerLiters, validatePacking, tablePackingEvidenceBlock } from '../services/packingValidation';
 import { createProductLot, fetchUnifiedInventory, type UnifiedInventoryProduct, type UnifiedProductLot, type UnifiedProductLotSource } from '../services/commerceInventory';
 import CostSuggestionReview from './CostSuggestionReview';
+import TraceChainPanel from './TraceChainPanel';
 import { currentHarvestSeason, harvestSeasonCode } from '../services/harvestSeason';
 
 type TraceStatus = 'planned' | 'harvested' | 'processing' | 'quality_checked' | 'packed' | 'ready_for_sale' | 'ready_to_pack' | 'archived';
@@ -377,6 +378,8 @@ const TraceabilityBatchesOliviaView: React.FC<{
       </div>
 
       {error && <div className="glass rounded-[2rem] p-5 border border-red-500/30 bg-red-500/10 text-red-100 text-sm">{error}</div>}
+
+      {loaded&&!loading&&<TraceChainPanel batches={batches.map(b=>({id:b.id,label:b.batch_code}))} lots={productLots.map(l=>({id:l.id,label:l.lot_code}))}/>}
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {[
