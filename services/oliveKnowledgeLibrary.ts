@@ -1,6 +1,6 @@
 // Versioned editorial field reference, not a model fine-tune or a live regulatory database.
 // Source-linked operational summaries; farm rules are explicitly separate.
-export const OLIVE_LIBRARY_VERSION='2026-11-30.10';
+export const OLIVE_LIBRARY_VERSION='2026-11-30.11';
 export const OLIVE_SOURCES={
   EU_LABEL:{title:'EU 1169/2011 – matinformasjon til forbrukere',url:'https://eur-lex.europa.eu/eli/reg/2011/1169',kind:'live_check'},
   EU_LOT:{title:'EU 2011/91 – identifikasjon av næringsmiddelparti',url:'https://eur-lex.europa.eu/eli/dir/2011/91',kind:'live_check'},
@@ -218,6 +218,10 @@ export type OliveSourceId=keyof typeof OLIVE_SOURCES;
 export type OliveTopic='biologi'|'sorter'|'beskjæring'|'vann'|'jord'|'plantehelse'|'økologi'|'høsting'|'olje'|'bordoliven'|'økonomi'|'drift';
 export type OliveReference={id:string;topic:OliveTopic;title:string;principle:string;check:string;sources:OliveSourceId[]};
 export const OLIVE_REFERENCES:OliveReference[]=[
+{"id":"economy-02","topic":"økonomi","title":"Fordelt batchkost og faktisk utbytte","principle":"Kost per kg råvare og kost per liter eller kg ferdig produkt må bruke samme dokumenterte kostgrunnlag og relevant faktisk mengde. Fordelte kostnader er ikke nødvendigvis full selvkost.","check":"Vis antall batcher med gyldig grunnlag, kostnadstyper, ukjente poster og vektet kost per enhet. Ikke gjennomsnitt av enkeltbatchenes enhetskost uten vekting.","sources":[]},
+{"id":"economy-03","topic":"økonomi","title":"Kalkyle for salgspris og kanal","principle":"Netto salgspris minus dokumentert varekost og ekstra kanalkost gir et scenario for bidrag. Målmargin er bidrag delt på netto salgspris, ikke påslag på kost.","check":"Bruk bekreftet pakkelotkost, oppgi øvrige kanalkostnader uten dobbeltelling, skill IVA, rabatter og frakt fra netto pris. Ikke bruk scenario som faktisk ordremargin.","sources":[]},
+{"id":"economy-04","topic":"økonomi","title":"Kooperativ versus egen foredling","principle":"Sammenlign samme råvareparti og periode; felles kostnader før valget faller bort i den inkrementelle sammenligningen. Foredling binder kapital og kan etterlate usolgte varer.","check":"Bruk lokalt tilbud eller eget anslag, forventet faktisk salgbart utbytte, netto pris, solgt andel og alle ekstra kostnader. Ikke anta salg av hele produksjonen eller lagerverdi.","sources":[]},
+{"id":"economy-05","topic":"økonomi","title":"Sort, produkt og lønnsomhet","principle":"Enhetskost for oljesorter og bordoliven må grupperes separat etter registrert sort og produktform. Kost alene sier ikke hvilken sort som er mest lønnsom.","check":"Behold blandede og ukjente sorter som egne grupper. Bruk faktiske salg, dokumentert lotkost og sporbar kilde før margin tilskrives en sort.","sources":[]},
 {"id":"table-17","topic":"bordoliven","title":"Merking og salgsmarked","principle":"For ferdigpakkede matvarer må ansvarlig operatør vurdere obligatoriske opplysninger, språk, juridisk produktbetegnelse, ingredienser, allergener, mengde, dato, oppbevaring, næring og relevante unntak. Spanske bordoliven har særskilte produktregler.","check":"Bruk dokumentert produktspesifikasjon, vurder nettbutikkens opplysninger og gjeldende markedskrav. QR er supplement, ikke erstatning. Ingen automatisk oversettelse eller sertifisering.","sources":["ES_TABLE","EU_LABEL","AESAN_LABEL","EU_LOT"]},
 {"id":"table-18","topic":"bordoliven","title":"Netto og avrent nettovekt","principle":"Ved fast produkt i relevant væskemedium kan avrent nettovekt være obligatorisk i tillegg til nettoinnhold. Nominell beholderstørrelse er ikke dokumentert fyllvekt.","check":"Registrer faktisk mengde, målegrunnlag og eventuell dokumentert vurdering av unntak. Ikke anta avrent vekt eller næringsinnhold.","sources":["EU_LABEL","ES_TABLE"]},
 {"id":"table-19","topic":"bordoliven","title":"Holdbarhet og datotype","principle":"Best før gjelder kvalitetsbevaring, mens siste forbruksdag gjelder mikrobiologisk lett bedervelige matvarer der sikkerheten kan påvirkes. Valg av datotype og holdbarhet må baseres på produkt og validert prosess.","check":"Dokumenter prosess, emballasje, lagring og vilkår etter åpning. Ikke beregn dato automatisk; ikke registrer siste forbruksdag som best før.","sources":["EU_LABEL","EFSA_DATE","EU_HYGIENE"]},
@@ -1158,7 +1162,7 @@ const essential:Record<OliveRole,string[]>={
  season:['organic-02','health-11','operations-01'],
  recipe:['table-02','table-03','table-05','table-06','table-07','table-08','table-09','table-10','table-11','table-12','table-13','table-14','table-15','table-16'],
  expert:['operations-02'],
- economy:['economy-01','operations-01','oil-12'],
+ economy:['economy-01','economy-02','economy-03','economy-04','economy-05','operations-01','oil-12'],
  inspection:['variety-01','operations-02'],
 };
 export function selectOliveReferences(role:OliveRole,query=''):OliveReference[]{
