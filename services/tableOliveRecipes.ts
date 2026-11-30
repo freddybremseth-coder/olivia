@@ -39,37 +39,24 @@ function notesFromRecipe(recipe?: Partial<Recipe>) {
 }
 
 export function buildBalancedTableOlivePlan(options: TableOlivePlanOptions): BalancedTableOlivePlan {
-  const oliveKg = Math.max(0, Number(options.oliveKg || 0));
+  const rawKg = Number(options.oliveKg);
+  const oliveKg = Number.isFinite(rawKg) && rawKg > 0 ? rawKg : 0;
   const recipe = options.recipe;
   const startDate = options.startDate;
   const oliveType = options.oliveType || recipe?.recommendedOliveTypes?.[0] || 'bordoliven';
 
-  const processWaterL = oliveKg * 1.2;
-  const fermentationSaltGrams = processWaterL * 80;
-  const marinadeWaterL = oliveKg * 0.75;
-  const marinadeSaltGrams = marinadeWaterL * 60;
-  const vinegarL = marinadeWaterL * 0.12;
-  const herbsGrams = Math.max(oliveKg * 8, 10);
-  const citrusOrGarlicGrams = Math.max(oliveKg * 4, 5);
   const readyAfterDays = recipe?.readyAfterDays || 45;
   const marinadeDayFrom = recipe?.marinadeDayFrom || 30;
   const brineChangeDays = recipe?.brineChangeDays?.length ? recipe.brineChangeDays : [3, 7, 14, 21];
 
-  const baseIngredients: Ingredient[] = [
+  // No generic preservative formulation: the validated SOP determines amounts.
+  const ingredients: Ingredient[] = [
     ingredient('Rå oliven', oliveKg, 'kg'),
-    ingredient('Vann til forbehandling og skylling', processWaterL, 'L + ekstra etter behov'),
-    ingredient('Godkjent forbehandlings-SOP', 'Følg intern godkjent prosedyre', ''),
-    ingredient('Vann til fermenteringslake', processWaterL, 'L'),
-    ingredient('Havsalt til 8 % fermenteringslake', fermentationSaltGrams, 'g'),
-    ingredient('Vann til sluttlake/marinade', marinadeWaterL, 'L'),
-    ingredient('Havsalt til ca. 6 % sluttlake', marinadeSaltGrams, 'g'),
-    ingredient('Vineddik / mild eddik', vinegarL, 'L'),
-    ingredient('Urter etter profil', herbsGrams, 'g'),
-    ingredient('Sitrus eller godkjent smakstilsetning', citrusOrGarlicGrams, 'g'),
+    ingredient('Vann og salt til fermentering', 'Etter validert SOP', ''),
+    ingredient('Sluttlake og syre', 'Etter validert sluttprodukt/SOP', ''),
+    ingredient('Smakstilsetninger', 'Egen formulering og risikovurdering', ''),
   ];
-
-  const customIngredients = (recipe?.ingredients || []).filter(item => item.name && !baseIngredients.some(base => base.name.toLowerCase() === item.name.toLowerCase()));
-  const ingredients = [...baseIngredients, ...customIngredients];
+  // Saved recipes remain unchanged; their historic quantities are not an execution instruction.
 
   const logs: BatchLog[] = [
     {
@@ -90,17 +77,17 @@ export function buildBalancedTableOlivePlan(options: TableOlivePlanOptions): Bal
     {
       stage: 'LAKE',
       startDate: addDays(startDate, 3),
-      notes: `Fermentering/saltlake: planlegg ca. ${rounded(processWaterL)} L lake med ${rounded(fermentationSaltGrams, 0)} g havsalt. Hold oliven under væske og kontroller pH/salt, lukt, farge og overflate. Planlagte kontroller: dag ${brineChangeDays.join(', ')}.`,
+      notes: `Fermentering/saltlake: bruk validert prosess for partiet; registrer pH, målt salt med enhet, temperatur, prøvepunkt og tid. Foreløpige planpåminnelser: dag ${brineChangeDays.join(', ')}; ikke instruks om lakebytte eller tilstrekkelig kontrollfrekvens.`,
     },
     {
       stage: 'MARINERING',
       startDate: addDays(startDate, marinadeDayFrom),
-      notes: `Når batchen er godkjent for marinering: planlegg ca. ${rounded(marinadeWaterL)} L sluttlake, ${rounded(marinadeSaltGrams, 0)} g havsalt, ${rounded(vinegarL, 2)} L eddik og smakstilsetning. Juster etter målinger og ønsket profil.`,
+      notes: 'Foreløpig vurderingsdato, ikke startordre. Marinering krever dokumentert prosesskontroll og vurdering av sluttlake, syre, ingredienser, emballasje og oppbevaring.',
     },
     {
       stage: 'LAGRING',
       startDate: addDays(startDate, marinadeDayFrom + 7),
-      notes: 'Modning/lagring: kontroller smak, tekstur, pH/syre, salt, lukt, gass og overflate. Hold produktet dekket av lake.',
+      notes: 'Modning/lagring etter validert SOP. Registrer målinger og avvik. Sperr ved mistenkt forurensning eller uavklart prosessavvik; ikke smak på mistenkt parti.',
     },
     {
       stage: 'PAKKING',
@@ -110,18 +97,18 @@ export function buildBalancedTableOlivePlan(options: TableOlivePlanOptions): Bal
     {
       stage: 'SALG',
       startDate: addDays(startDate, readyAfterDays),
-      notes: 'Klar for salg når smak, tekstur, salt, pH/syre, emballasje, merking og dokumentasjon er kontrollert og godkjent.',
+      notes: 'Foreløpig dato for frigivelsesvurdering, ikke salgstillatelse. Krever ansvarlig dokumentert frigivelse under virksomhetens HACCP, målejournal, lukkede avvik, holdbarhetsvurdering og korrekt merking.',
     },
   ];
 
   const safetyTargets = [
     'Rå oliven må behandles og/eller fermenteres før de er klare som bordoliven.',
     'Forbehandling er et kritisk kontrollpunkt og skal følge godkjent intern SOP.',
-    'Fermenteringslake bør følges med pH-/saltmåling og visuell kontroll.',
-    'Klar-for-salg må baseres på målinger, sensorikk, hygiene og dokumentasjon, ikke kun kalenderdager.',
+    'Fermentering krever dokumentert måleserie for pH, salt med enhet og temperatur etter validert SOP.',
+    'Smak og kalenderdager er aldri bevis for mattrygghet; ingen automatisk frigivelse. Endret marinade må risikovurderes og avvik må avklares før salg.',
   ];
 
-  const notes = `${notesFromRecipe(recipe)}Automatisk balansert plan for ${rounded(oliveKg)} kg ${oliveType}. Mengdene skaleres med batchvekten. Planen er et produksjonsverktøy og må kvalitetssikres med faktiske pH-/saltmålinger, lokal hygienepraksis og gjeldende næringsmiddelkrav før salg.\n\nSikkerhetsmål:\n- ${safetyTargets.join('\n- ')}`;
+  const notes = `${notesFromRecipe(recipe)}Foreløpig arbeidsplan for ${rounded(oliveKg)} kg ${oliveType}. Datoer er kun planpåminnelser. Lake, syre, ingredienser og kontrollfrekvens fastsettes av validert prosess; ikke av automatisk skalering. Målejournal og ansvarlig frigivelse kreves før salg.\n\nSikkerhetsmål:\n- ${safetyTargets.join('\n- ')}`;
 
   return { ingredients, logs, readyAfterDays, brineChangeDays, marinadeDayFrom, notes, safetyTargets };
 }
@@ -132,7 +119,7 @@ export function buildDefaultTableOliveRecipe(): Recipe {
     id: `R${Date.now()}`,
     name: 'Doña Anna klassisk bordoliven – lake og mild middelhavsmarinade',
     flavorProfile: 'middelhav',
-    description: 'Skalerbar basisoppskrift for grønne bordoliven. Brukes som utgangspunkt når en ny batch settes, og balanseres automatisk etter kg oliven.',
+    description: 'Planmal for grønne bordoliven. Mengder for lake, syre og marinade må fastsettes av validert SOP; datoer er vurderingspåminnelser.',
     recommendedOliveTypes: ['Gordal', 'Changlot Real', 'Genoesa'],
     ingredients: plan.ingredients,
     brineChangeDays: plan.brineChangeDays,
