@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {buildJournalEntry,readTableJournal,unresolvedJournalDeviations,comparableMeasurements,phIncreased} from '../services/tableOliveJournal.ts';
+const now=new Date('2026-11-30T12:00:00Z');
+const base={at:'2026-11-29T10:00',point:'A',method:'meter-1',kind:'measurement',ph:'4.1',salt:'60',saltBasis:'g_per_l',temperature:'20',note:'',resolves:'',documentRef:''};
+const make=(patch={},rows=[])=>buildJournalEntry({...base,...patch},rows,'2026-11-28',now);
+test('measurement preserves numeric values and salt basis',()=>{const r=make();assert.equal(r.ph,4.1);assert.equal(r.salt,60);assert.equal(r.saltBasis,'g_per_l');assert.equal(readTableJournal({table_olive_journal:[r]}).length,1);});
+test('invalid readings, missing method, and date errors rejected',()=>{for(const patch of [{ph:'15'},{saltBasis:''},{salt:'101',saltBasis:'mass_percent'},{method:''},{at:'2026-11-27T10:00'},{at:'2026-12-01T10:00'},{ph:'',salt:'',temperature:''}])assert.throws(()=>make(patch));});
+test('measurement groups isolate point and method and order dates',()=>{const a=make(),b=make({at:'2026-11-30T10:00',ph:'4.2'}),c=make({point:'B',ph:'7'}),d=make({method:'meter-2',ph:'6'});assert.deepEqual(comparableMeasurements([b,c,d,a],'A','meter-1'),[a,b]);assert.equal(phIncreased([a,b]),true);assert.equal(phIncreased([b]),false);});
+test('deviation persists until linked documented resolution',()=>{const a=make({kind:'deviation',note:'synthetic test'});assert.equal(a.ph,undefined);assert.equal(unresolvedJournalDeviations([a]).length,1);assert.throws(()=>make({kind:'resolution',resolves:a.id,note:'synthetic',at:'2026-11-30T10:00'},[a]));assert.throws(()=>make({kind:'resolution',resolves:a.id,note:'synthetic',documentRef:'doc',point:'B'},[a]));const b=make({kind:'resolution',resolves:a.id,note:'synthetic',documentRef:'doc',at:'2026-11-30T10:00'},[a]);assert.equal(unresolvedJournalDeviations([a,b]).length,0);assert.equal(unresolvedJournalDeviations([a,{...b,documentRef:''}]).length,1);});
