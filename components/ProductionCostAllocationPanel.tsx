@@ -1,3 +1,4 @@
+import OliveProfitScenarioPanel from './OliveProfitScenarioPanel';
 import { batchUnitEconomics } from '../services/batchUnitEconomics';
 import { harvestSeasonForDate } from '../services/harvestSeason';
 import React,{useEffect,useMemo,useState}from'react';
@@ -44,6 +45,7 @@ const ProductionCostAllocationPanel:React.FC<{season:string}>=({season})=>{
 
   {error&&<div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-100">{error}</div>}
 
+  {loaded&&!loading&&<OliveProfitScenarioPanel batches={seasonBatches} allocations={batchAllocations} lots={lotSummaries} lotCosts={lotCosts} season={season}/>}
   {loaded&&!loading&&<section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 space-y-4">
     <h4 className="text-xl font-black text-white">Produksjonsøkonomi · {season}</h4>
     <p className="text-xs text-slate-400">Kun registrerte fordelinger, ikke full selvkost. Råvarekost per kg her betyr fordelt batchkost per kg innveid råvare, inkludert eventuelle prosesskostnader. Faktisk produsert mengde brukes i nevneren.</p>
