@@ -21,7 +21,7 @@ export default function TableOliveRecipeLab({recipes,onSave}:{recipes:Recipe[];o
  const save=async()=>{
   setError('');setNotice('');
   if(!form.name.trim()||!form.variety||!form.goal.trim()){setError('Fyll ut navn, sort og smaksmål.');return;}
-  if(form.rating!==''&&(!form.reference.trim()||!form.result.trim())){setError('Sensorisk vurdering krever referanse til frigitt prøve og faktiske observasjoner.');return;}
+  if((form.rating!==''||form.result.trim())&&(!form.reference.trim()||!form.result.trim())){setError('Sensorisk vurdering krever referanse til frigitt prøve og faktiske observasjoner.');return;}
   const rating=form.rating===''?0:Number(form.rating);
   if(!Number.isInteger(rating)||rating<0||rating>5){setError('Sensorisk karakter må være 1–5 eller tom.');return;}
   const parent=drafts.find(r=>r.id===form.parent);
