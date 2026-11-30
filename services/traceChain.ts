@@ -45,10 +45,12 @@ export async function fetchTraceChain(selection:TraceSelection){
   byIds('product_lot_cost_summary','lot_id,cost_complete,documented_unit_cost','lot_id',lotIds,['lot_id']),
  ]);
  const batchIds=unique([...seedBatch.map(r=>r.id),...links.map(r=>r.batch_id)]);
- const [batches,orders,products]=await Promise.all([
+ const [batches,orders,products,batchCosts,lotCosts]=await Promise.all([
   byIds('batches',batchFields,'id',batchIds,['id']),
   byIds('commerce_orders','id,order_number,status,ordered_at','id',unique(items.map(r=>r.order_id)),['id']),
   byIds('commerce_products','id,name,sku,category,size','id',unique(lots.map(r=>r.product_id)),['id']),
+  byIds('batch_cost_allocations','id,batch_id,currency','batch_id',batchIds,['id']),
+  byIds('product_lot_costs','id,lot_id,currency','lot_id',lotIds,['id']),
  ]);
  const [parcels,shipments]=await Promise.all([
   byIds('parcels','id,name,municipality','id',unique(batches.map(r=>r.parcel_id)),['id']),
@@ -61,7 +63,8 @@ export async function fetchTraceChain(selection:TraceSelection){
  if(lots.some(l=>!links.some(r=>r.lot_id===l.id)))gaps.push('Minst ett pakkelot mangler kildebatch.');
  if(batches.some(b=>!b.parcel_id||!parcels.some(p=>p.id===b.parcel_id)))gaps.push('Minst én batch mangler registrert parsell.');
  if(lots.some(l=>!products.some(p=>p.id===l.product_id)))gaps.push('Minst ett pakkelot mangler produktmaster.');
- return {checkedAt:new Date().toISOString(),selection,lots,links,items,costs,orders,products,parcels,shipments,gaps,batches:batches.map((b):Row=>{
+ const checkedCosts=costs.map(c=>{const sourceIds=links.filter(l=>l.lot_id===c.lot_id).map(l=>l.batch_id);const sourceCosts=batchCosts.filter(r=>sourceIds.includes(r.batch_id));const directCosts=lotCosts.filter(r=>r.lot_id===c.lot_id);const eurOnly=sourceIds.length>0&&sourceIds.every(id=>sourceCosts.some(r=>r.batch_id===id))&&[...sourceCosts,...directCosts].every(r=>r.currency==='EUR');return {...c,cost_complete:c.cost_complete===true&&eurOnly&&Number.isFinite(Number(c.documented_unit_cost))&&Number(c.documented_unit_cost)>0};});
+ return {checkedAt:new Date().toISOString(),selection,lots,links,items,costs:checkedCosts,orders,products,parcels,shipments,gaps,batches:batches.map((b):Row=>{
  const {metadata,...fields}=b;
  return {...fields,evidenceWarning:b.yield_type==='Table'?tablePackingEvidenceBlock(metadata):'',measurementCount:Array.isArray(metadata?.table_olive_journal)?metadata.table_olive_journal.filter((x:any)=>x?.kind==='measurement').length:0};
  })};
