@@ -4,7 +4,7 @@ export const OLIVE_LIBRARY_VERSION='2026-11-30.7';
 export const OLIVE_SOURCES={
   "CODEX_TABLE": {"title":"Codex · CXS 66-1981, Standard for Table Olives (2024)","url":"https://www.fao.org/fao-who-codexalimentarius/sh-proxy/en/?lnk=1&url=https%3A%2F%2Fworkspace.fao.org%2Fsites%2Fcodex%2FStandards%2FCXS+66-1981%2FCXS_066e.pdf","kind":"technical"},
   "ES_TABLE": {"title":"BOE · Real Decreto 679/2016, norma de calidad de las aceitunas de mesa","url":"https://www.boe.es/buscar/act.php?id=BOE-A-2016-11953","kind":"live_check"},
-  "AESAN_BOT": {"title":"AESAN · Conservas caseras, prevención del botulismo (2024)","url":"https://www.aesan.gob.es/actualidad/publicaciones-seguridad-alimentaria/conservas-caseras-como-aprovechar-los-alimentos-de-forma-segura","kind":"technical"},
+  "AESAN_BOT": {"title":"AESAN · Conservas caseras, prevención del botulismo (2024)","url":"https://aesan.gob.es/gl/actualidad/actualidad-noticias/conservas_caseras","kind":"technical"},
   "TABLE_REVIEW": {"title":"Frontiers in Microbiology · Technologies and Trends to Improve Table Olive Quality and Safety (2018)","url":"https://www.frontiersin.org/journals/microbiology/articles/10.3389/fmicb.2018.00617/full","kind":"technical"},
   "IOC_GROW": {
     "title": "IOC · Production techniques in olive growing (2007)",
