@@ -40,7 +40,7 @@ const TableOliveBatchPlanner: React.FC<Props> = ({ parcels, recipes, onSave }) =
     quality: 'Premium' as Batch['quality'],
   });
 
-  const selectedRecipe = useMemo(() => recipes.find(recipe => recipe.id === form.recipeId), [recipes, form.recipeId]);
+  const selectedRecipe = useMemo(() => recipes.find(recipe => !recipe.id.startsWith('RLAB-') && recipe.id === form.recipeId), [recipes, form.recipeId]);
   const selectedSop = useMemo(() => sops.find(sop => sop.id === form.sopId), [sops, form.sopId]);
   const tableRecipes = useMemo(() => recipes.filter(r=>!r.id.startsWith('RLAB-')).filter(recipe => (recipe.recommendedOliveTypes || []).length || /oliven|olive|bord/i.test(`${recipe.name} ${recipe.description || ''}`)), [recipes]);
   const plan = useMemo(() => {
