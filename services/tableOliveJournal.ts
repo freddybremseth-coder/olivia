@@ -17,7 +17,7 @@ export function buildJournalEntry(form:JournalInput,rows:JournalEntry[],harvestD
  const at=new Date(form.at);
  if(!form.at||!Number.isFinite(at.getTime())||at.getTime()>now.getTime()+60000||form.at.slice(0,10)<harvestDate.slice(0,10))throw new Error('Velg faktisk tidspunkt mellom høstedato og nå.');
  const val=(s:string)=>s.trim()===''?undefined:Number(s);
- const ph=val(form.ph),salt=val(form.salt),temperature=val(form.temperature);
+ const ph=form.kind==='measurement'?val(form.ph):undefined,salt=form.kind==='measurement'?val(form.salt):undefined,temperature=form.kind==='measurement'?val(form.temperature):undefined;
  if(ph!==undefined&&(!finite(ph)||ph<0||ph>14))throw new Error('pH må være et gyldig tall mellom 0 og 14.');
  if(salt!==undefined&&(!finite(salt)||salt<0||!['mass_percent','g_per_l'].includes(form.saltBasis)||(form.saltBasis==='mass_percent'&&salt>100)))throw new Error('Registrer gyldig saltmåling og enhet.');
  if(temperature!==undefined&&(!finite(temperature)||temperature< -273.15))throw new Error('Registrer gyldig temperatur i °C.');
