@@ -1,10 +1,10 @@
 // Versioned editorial field reference, not a model fine-tune or a live regulatory database.
 // Source-linked operational summaries; farm rules are explicitly separate.
-export const OLIVE_LIBRARY_VERSION='2026-11-30.7';
+export const OLIVE_LIBRARY_VERSION='2026-11-30.8';
 export const OLIVE_SOURCES={
-  "CODEX_TABLE": {"title":"Codex · CXS 66-1981, Standard for Table Olives (2024)","url":"https://www.fao.org/fao-who-codexalimentarius/sh-proxy/en/?lnk=1&url=https%3A%2F%2Fworkspace.fao.org%2Fsites%2Fcodex%2FStandards%2FCXS+66-1981%2FCXS_066e.pdf","kind":"technical"},
+  "CODEX_TABLE": {"title":"Codex · CXS 66-1981, Standard for Table Olives (2024)","url":"https://www.fao.org/fao-who-codexalimentarius/codex-texts/all-standards/en/","kind":"technical"},
   "ES_TABLE": {"title":"BOE · Real Decreto 679/2016, norma de calidad de las aceitunas de mesa","url":"https://www.boe.es/buscar/act.php?id=BOE-A-2016-11953","kind":"live_check"},
-  "AESAN_BOT": {"title":"AESAN · Conservas caseras, prevención del botulismo (2024)","url":"https://aesan.gob.es/gl/actualidad/actualidad-noticias/conservas_caseras","kind":"technical"},
+  "AESAN_BOT": {"title":"AESAN · Conservas caseras, prevención del botulismo","url":"https://aesan.gob.es/gl/actualidad/actualidad-noticias/conservas_caseras","kind":"technical"},
   "TABLE_REVIEW": {"title":"Frontiers in Microbiology · Technologies and Trends to Improve Table Olive Quality and Safety (2018)","url":"https://www.frontiersin.org/journals/microbiology/articles/10.3389/fmicb.2018.00617/full","kind":"technical"},
   "IOC_GROW": {
     "title": "IOC · Production techniques in olive growing (2007)",
@@ -211,6 +211,8 @@ export type OliveSourceId=keyof typeof OLIVE_SOURCES;
 export type OliveTopic='biologi'|'sorter'|'beskjæring'|'vann'|'jord'|'plantehelse'|'økologi'|'høsting'|'olje'|'bordoliven'|'økonomi'|'drift';
 export type OliveReference={id:string;topic:OliveTopic;title:string;principle:string;check:string;sources:OliveSourceId[]};
 export const OLIVE_REFERENCES:OliveReference[]=[
+{"id":"table-12","topic":"bordoliven","title":"Sensorisk produktutvikling","principle":"Smak, tekstur, aroma og bitterhet kan sammenlignes mellom dokumenterte produktversjoner. Sensorisk resultat er ikke mikrobiologisk dokumentasjon.","check":"Registrer prøvens lot, ansvarlig frigivelsesreferanse, faktiske observasjoner og neste hypotese. Ingen smaking ved mistanke eller uavklart avvik.","sources":["IOC_TABLE","TABLE_REVIEW","EU_HYGIENE"]},
+{"id":"table-13","topic":"bordoliven","title":"Oppskriftsversjoner og validering","principle":"Et smaksutkast må forbli separat fra validert SOP. Oppskrift, produktidentitet, prosess og pakking kan ha ulike dokumentasjonsbehov.","check":"Behold tidligere versjon, marker utkast, ikke angi holdbarhet eller konserveringsmengder uten validering. Kontroller gjeldende spansk standard og hygiene.","sources":["ES_TABLE","EU_HYGIENE"]},
 {"id":"table-06","topic":"bordoliven","title":"Prosessvalg og råvare","principle":"Naturlig gjæring i lake, alkalisk avbitring med etterfølgende gjæring og oksidasjonsbasert prosessering er ulike prosesser. De kan ikke bruke samme konserveringsplan.","check":"Registrer sort, modenhet, råvaretilstand og nøyaktig prosess/SOP-versjon; ingen automatisk prosessutskifting.","sources":["IOC_TABLE","CODEX_TABLE","ES_TABLE"]},
 {"id":"table-07","topic":"bordoliven","title":"Fermentering og måleserie","principle":"Melkesyrebakterier og gjær påvirker syredannelse og produktkvalitet. En enkelt pH-verdi eller tid i lake dokumenterer ikke stabil gjæring.","check":"Loggfør måletid, prøvepunkt, kalibrert metode, pH, saltkonsentrasjon med enhet og temperatur. Sammenlign med validert prosess, ikke generiske terskler.","sources":["IOC_TABLE","TABLE_REVIEW","EU_HYGIENE"]},
 {"id":"table-08","topic":"bordoliven","title":"Saltlake og likevekt","principle":"Mengden salt i oppstartslaken er ikke det samme som målt konsentrasjon etter at frukt og lake har kommet i likevekt. Ulike prosentgrunnlag og vannbytter kan endre resultatet.","check":"Registrer vann og salt, målegrunnlag (masse/masse eller masse/volum), prøvetid og eventuelle utskiftinger. Ikke bruk innkjøpsmengde som sikkerhetsbevis.","sources":["CODEX_TABLE","TABLE_REVIEW"]},
@@ -1133,7 +1135,7 @@ const essential:Record<OliveRole,string[]>={
  pruning:['prune-05','prune-03','operations-02'],
  water:['water-01','water-02','water-04'],
  season:['organic-02','health-11','operations-01'],
- recipe:['table-02','table-03','table-05','table-06','table-07','table-08','table-09','table-10','table-11'],
+ recipe:['table-02','table-03','table-05','table-06','table-07','table-08','table-09','table-10','table-11','table-12','table-13'],
  expert:['operations-02'],
  economy:['economy-01','operations-01','oil-12'],
  inspection:['variety-01','operations-02'],
