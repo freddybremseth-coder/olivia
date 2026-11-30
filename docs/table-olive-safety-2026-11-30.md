@@ -17,3 +17,10 @@
 
 ## Begrensninger
 Dette er en klientbasert dokumentasjonskontroll, ikke en database- eller API-sperre for alle mulige salgsveier. Ikke bruk den som HACCP-validering, myndighetsgodkjenning eller mikrobiologisk vurdering. Inntil serverkontroll, personvern og alle salgskanaler er testet, må fysisk sperring og ansvarlig frigivelse fortsatt håndheves utenfor systemet. Referanser er brukerregistrerte, ikke verifisert innhold. Ingen universelle grenser, behandlingstider, syredosering eller holdbarhet anbefales. Opprett og valider produktspesifikke prosesser med kvalifisert mattrygghetsansvarlig før kommersiell produksjon.
+
+## Oppskriftslaboratorium (v2026-11-30.8)
+- Produksjon → Oppskrifter: nytt laboratorium med seks smaksprofiler, oppgitt sort, mål for smak/tekstur, tidligere versjon, frigitt prøvereferanse, observasjoner, karakter og neste hypotese. Ingen doser, holdbarhetsdato eller faktisk prosessordre.
+- Nye RLAB-UUID-poster i eksisterende olivia.recipes har tomme ingredienser og is_quality_assured=false. Karakter 0 betyr ikke vurdert. Utkast utelates fra ordinær oppskriftsliste og batchplanleggerens valg og oppslag. Ikke endre tidligere versjoner.
+- Databasens policy- og grant-metadata ble lest 30.11.2026: RLS aktivert for olivia.recipes og olivia.batches; kun authenticated har tabelltilganger og policy krever olivia_private.is_internal_user(). Ingen endring av databasen. Faktisk kunde-/internbrukertest gjenstår.
+- Test: lagre idé uten prøvesmak, kontroller merking og persistens, opprett ny versjon, avvis observasjon/karakter uten prøvereferanse, kontroller at utkast ikke er valgbare i batchplanlegger. Ikke bruk faktiske sensitive dokumentdata i test. Ingen automatisk godkjenning eller direkte produksjon.
+- Kildekontroll: BOE konsolidert RD 679/2016 (endret i 2026), Codex liste (2024), AESAN generell konservesikkerhet og Frontiers 2018 er lokalisert; AESAN-lenken er rettet. AESAN-husholdningsråd er ikke validering av kommersiell prosess.
