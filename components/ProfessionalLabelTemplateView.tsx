@@ -31,7 +31,7 @@ function LabelDraft({selected,language}:{selected:Row;language:LabelLanguage}){
  const l=labels[language];
  const field=<K extends keyof Draft,>(key:K,value:Draft[K])=>{setDraft(p=>({...p,[key]:value}));setCopied(false);};
  const requiredFields=fields.filter(([k])=>k!=='drained'||(table&&draft.drainedStatus==='required'));
- const missing=requiredFields.filter(([k])=>!draft[k].trim()).map(([,label])=>label);
+ const missing:string[]=requiredFields.filter(([k])=>!draft[k].trim()).map(([,label])=>label);
  if(!product||(!table&&!oil))missing.push('Bekreft produktkategori');
  if(!draft.market.trim())missing.push('Salgsmarked og språkkrav');
  if(!draft.dateType||!draft.date)missing.push('Dokumentert datotype og dato');
@@ -40,7 +40,7 @@ function LabelDraft({selected,language}:{selected:Row;language:LabelLanguage}){
  if(selected.packed_at&&draft.date&&draft.date<selected.packed_at.slice(0,10))missing.push('Dato må ikke være før pakkedato');
  if(draft.dateType==='best'&&selected.best_before&&draft.date&&draft.date!==selected.best_before.slice(0,10))missing.push('Dato avviker fra registrert best før på pakkelot');
  if(draft.dateType==='use'&&selected.best_before)missing.push('Avklar datotype mot pakkelot: lot har registrert best før, ikke siste forbruksdag');
- if(draft.market.trim().toLowerCase().includes('span')&&language!=='es')missing.push('Spansk etikettversjon kreves for det spanske markedet');
+ if(/spania|spain|españa|espana|españa/i.test(draft.market)&&language!=='es')missing.push('Spansk etikettversjon kreves for det spanske markedet');
  const value=(k:Field)=>draft[k].trim()||'[IKKE BEKREFTET]';
  const text=['UTKAST – IKKE TRYKK / NOT FOR PRINT','Doña Anna',value('denomination'),l.net+': '+value('net'),...(table&&draft.drainedStatus!=='not_applicable'?[l.drained+': '+value('drained')]:[]),l.lot+': '+selected.lot_code,
  (draft.dateType==='best'?l.best:draft.dateType==='use'?l.use:'DATOTYPE UBEKREFTET')+': '+(draft.date||'[IKKE BEKREFTET]'),l.ingredients+': '+value('ingredients'),l.allergens+': '+value('allergens'),l.nutrition+': '+value('nutrition'),l.operator+': '+value('producer'),value('address'),l.origin+': '+value('origin'),l.storage+': '+value('storage'),l.after+': '+value('afterOpening'),l.instructions+': '+value('instructions'),'QR-kandidat (publisering må kontrolleres): '+traceUrl(selected),
