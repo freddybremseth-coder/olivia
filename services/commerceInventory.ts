@@ -1,4 +1,4 @@
-import { validatePacking } from './packingValidation';
+import { validatePacking,packingKind,tablePackingEvidenceBlock } from './packingValidation';
 import { isSupabaseConfigured, supabase } from './supabaseClient';
 
 export type UnifiedInventoryProduct = {
@@ -292,6 +292,17 @@ export async function createProductLot(params: {
   const {data:product,error:productError}=await supabase.from('commerce_products').select('category,size,active').eq('id',params.productId).single();
   if(productError||!product)throw productError||new Error('Produktet finnes ikke.');
   validatePacking(product,params.units,sources);
+  if(packingKind(product)==='table'){
+    const {data:batchRows,error:batchError}=await supabase.from('batches').select('id,metadata').in('id',sources.map(s=>s.batchId));
+    if(batchError)throw batchError;
+    for(const source of sources){
+      const batch=batchRows?.find(row=>row.id===source.batchId);
+      if(!batch)throw new Error('Kildebatch finnes ikke eller er utilgjengelig.');
+      const block=tablePackingEvidenceBlock(batch.metadata);
+      if(block)throw new Error(block+' Pakkelot kan legge varer på lager. Avklar dokumentasjon først.');
+    }
+    if(!params.bestBefore)throw new Error('Registrer dokumentert best før-dato. Pakkeflyten støtter foreløpig ikke siste forbruksdag; ikke bruk best før som erstatning.');
+  }
   if(params.bestBefore&&params.packedAt&&params.bestBefore<params.packedAt.slice(0,10))throw new Error('Best før kan ikke være før pakkedato.');
   const lotId = `lot-${Date.now()}`;
   const packedAt = params.packedAt || new Date().toISOString();

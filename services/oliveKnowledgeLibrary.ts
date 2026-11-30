@@ -1,7 +1,19 @@
 // Versioned editorial field reference, not a model fine-tune or a live regulatory database.
 // Source-linked operational summaries; farm rules are explicitly separate.
-export const OLIVE_LIBRARY_VERSION='2026-11-29.6';
+export const OLIVE_LIBRARY_VERSION='2026-11-30.12';
 export const OLIVE_SOURCES={
+  EU_TRACE_178:{title:'EU 178/2002 – artikkel 18 og 19, sporbarhet og tiltak',url:'https://eur-lex.europa.eu/eli/reg/2002/178/2026-01-01/eng',kind:'live_check'},
+  EU_LABEL:{title:'EU 1169/2011 – matinformasjon til forbrukere',url:'https://eur-lex.europa.eu/eli/reg/2011/1169',kind:'live_check'},
+  EU_LOT:{title:'EU 2011/91 – identifikasjon av næringsmiddelparti',url:'https://eur-lex.europa.eu/eli/dir/2011/91',kind:'live_check'},
+  EU_CONTACT:{title:'EU 1935/2004 – materialer i kontakt med mat',url:'https://eur-lex.europa.eu/eli/reg/2004/1935',kind:'live_check'},
+  AESAN_LABEL:{title:'AESAN – Etiquetado general de alimentos',url:'https://aesan.gob.es/seguridad-alimentaria/informacion-alimentaria/etiquetado-general',kind:'live_check'},
+  EFSA_DATE:{title:'EFSA – Food date labelling',url:'https://www.efsa.europa.eu/enIE/safe2eat/food-date-labelling',kind:'technical'},
+  TABLE_FERMENT: {title:'Frontiers · Current Status, Recent Advances, and Main Challenges on Table Olive Fermentation (2021)',url:'https://www.frontiersin.org/journals/microbiology/articles/10.3389/fmicb.2021.797295/full',kind:'technical'},
+  TABLE_HAZARD: {title:'Frontiers · Presence of toxic microbial metabolites in table olives (2015)',url:'https://www.frontiersin.org/journals/microbiology/articles/10.3389/fmicb.2015.00873/full',kind:'technical'},
+  "CODEX_TABLE": {"title":"Codex · CXS 66-1981, Standard for Table Olives (2024)","url":"https://www.fao.org/fao-who-codexalimentarius/codex-texts/all-standards/en/","kind":"technical"},
+  "ES_TABLE": {"title":"BOE · Real Decreto 679/2016, norma de calidad de las aceitunas de mesa","url":"https://www.boe.es/buscar/act.php?id=BOE-A-2016-11953","kind":"live_check"},
+  "AESAN_BOT": {"title":"AESAN · Conservas caseras, prevención del botulismo","url":"https://aesan.gob.es/gl/actualidad/actualidad-noticias/conservas_caseras","kind":"technical"},
+  "TABLE_REVIEW": {"title":"Frontiers in Microbiology · Technologies and Trends to Improve Table Olive Quality and Safety (2018)","url":"https://www.frontiersin.org/journals/microbiology/articles/10.3389/fmicb.2018.00617/full","kind":"technical"},
   "IOC_GROW": {
     "title": "IOC · Production techniques in olive growing (2007)",
     "url": "https://www.internationaloliveoil.org/wp-content/uploads/2019/12/Olivicultura_eng.pdf",
@@ -207,6 +219,27 @@ export type OliveSourceId=keyof typeof OLIVE_SOURCES;
 export type OliveTopic='biologi'|'sorter'|'beskjæring'|'vann'|'jord'|'plantehelse'|'økologi'|'høsting'|'olje'|'bordoliven'|'økonomi'|'drift';
 export type OliveReference={id:string;topic:OliveTopic;title:string;principle:string;check:string;sources:OliveSourceId[]};
 export const OLIVE_REFERENCES:OliveReference[]=[
+{"id":"operations-02","topic":"drift","title":"Sporbarhet gjennom verdikjeden","principle":"Sporbarhet krever dokumenterte koblinger mellom råvarer, produksjon, ferdig lot og distribusjon. Leverandører og virksomheter som mottar varer må kunne identifiseres der dette kreves.","check":"Bruk registrert parsell, batch-ID, lot-ID, faktisk mengde og ordrelinje. Ikke anta kobling fra produktnavn eller dato. QR er supplement, ikke full sporbarhetsjournal.","sources":["EU_TRACE_178"]},
+{"id":"operations-03","topic":"drift","title":"Avvik, tilbaketrekking og tilbakekalling","principle":"Ved mistanke om utrygge varer må ansvarlig virksomhet vurdere og gjennomføre nødvendige tiltak etter gjeldende regler. Et registeroppslag alene er ikke gjennomført tilbakekalling.","check":"Identifiser berørte batcher, lot og registrerte ordre. Kontroller fysisk lager og eventuelle ukoblede salg; vurder varsling og tilbakekalling med ansvarlig person og myndighet. Ikke send varsler automatisk.","sources":["EU_TRACE_178"]},
+{"id":"economy-02","topic":"økonomi","title":"Fordelt batchkost og faktisk utbytte","principle":"Kost per kg råvare og kost per liter eller kg ferdig produkt må bruke samme dokumenterte kostgrunnlag og relevant faktisk mengde. Fordelte kostnader er ikke nødvendigvis full selvkost.","check":"Vis antall batcher med gyldig grunnlag, kostnadstyper, ukjente poster og vektet kost per enhet. Ikke gjennomsnitt av enkeltbatchenes enhetskost uten vekting.","sources":[]},
+{"id":"economy-03","topic":"økonomi","title":"Kalkyle for salgspris og kanal","principle":"Netto salgspris minus dokumentert varekost og ekstra kanalkost gir et scenario for bidrag. Målmargin er bidrag delt på netto salgspris, ikke påslag på kost.","check":"Bruk bekreftet pakkelotkost, oppgi øvrige kanalkostnader uten dobbeltelling, skill IVA, rabatter og frakt fra netto pris. Ikke bruk scenario som faktisk ordremargin.","sources":[]},
+{"id":"economy-04","topic":"økonomi","title":"Kooperativ versus egen foredling","principle":"Sammenlign samme råvareparti og periode; felles kostnader før valget faller bort i den inkrementelle sammenligningen. Foredling binder kapital og kan etterlate usolgte varer.","check":"Bruk lokalt tilbud eller eget anslag, forventet faktisk salgbart utbytte, netto pris, solgt andel og alle ekstra kostnader. Ikke anta salg av hele produksjonen eller lagerverdi.","sources":[]},
+{"id":"economy-05","topic":"økonomi","title":"Sort, produkt og lønnsomhet","principle":"Enhetskost for oljesorter og bordoliven må grupperes separat etter registrert sort og produktform. Kost alene sier ikke hvilken sort som er mest lønnsom.","check":"Behold blandede og ukjente sorter som egne grupper. Bruk faktiske salg, dokumentert lotkost og sporbar kilde før margin tilskrives en sort.","sources":[]},
+{"id":"table-17","topic":"bordoliven","title":"Merking og salgsmarked","principle":"For ferdigpakkede matvarer må ansvarlig operatør vurdere obligatoriske opplysninger, språk, juridisk produktbetegnelse, ingredienser, allergener, mengde, dato, oppbevaring, næring og relevante unntak. Spanske bordoliven har særskilte produktregler.","check":"Bruk dokumentert produktspesifikasjon, vurder nettbutikkens opplysninger og gjeldende markedskrav. QR er supplement, ikke erstatning. Ingen automatisk oversettelse eller sertifisering.","sources":["ES_TABLE","EU_LABEL","AESAN_LABEL","EU_LOT"]},
+{"id":"table-18","topic":"bordoliven","title":"Netto og avrent nettovekt","principle":"Ved fast produkt i relevant væskemedium kan avrent nettovekt være obligatorisk i tillegg til nettoinnhold. Nominell beholderstørrelse er ikke dokumentert fyllvekt.","check":"Registrer faktisk mengde, målegrunnlag og eventuell dokumentert vurdering av unntak. Ikke anta avrent vekt eller næringsinnhold.","sources":["EU_LABEL","ES_TABLE"]},
+{"id":"table-19","topic":"bordoliven","title":"Holdbarhet og datotype","principle":"Best før gjelder kvalitetsbevaring, mens siste forbruksdag gjelder mikrobiologisk lett bedervelige matvarer der sikkerheten kan påvirkes. Valg av datotype og holdbarhet må baseres på produkt og validert prosess.","check":"Dokumenter prosess, emballasje, lagring og vilkår etter åpning. Ikke beregn dato automatisk; ikke registrer siste forbruksdag som best før.","sources":["EU_LABEL","EFSA_DATE","EU_HYGIENE"]},
+{"id":"table-20","topic":"bordoliven","title":"Emballasje i kontakt med mat","principle":"Beholder, lokk og andre matkontaktmaterialer må være egnet for tiltenkt bruk. Sammensetning, syre, salt, temperatur og oppbevaring påvirker egnetheten.","check":"Innhent relevant leverandørdokumentasjon, sporbarhet og vurdering av faktisk bruk; registrer lukking og integritet etter godkjent prosess. Knytt kostnader til faktisk lot.","sources":["EU_CONTACT","EU_HYGIENE"]},
+{"id":"table-14","topic":"bordoliven","title":"Mikrobiell utvikling og startkultur","principle":"Melkesyrebakterier og gjær påvirkes av råvare, tilgjengelig substrat, prosess, salt og temperatur. Spontan gjæring er variabel; startkultur alene er ingen sikkerhetsgaranti.","check":"Dokumenter prosessversjon, kultur hvis brukt, råvare og faktisk målehistorikk. Ikke foreslå prosessjustering eller frigivelse uten validering.","sources":["TABLE_FERMENT","IOC_TABLE","EU_HYGIENE"]},
+{"id":"table-15","topic":"bordoliven","title":"Sammenlignbare måleserier","principle":"pH, salt og temperatur kan utvikle seg ulikt mellom beholdere, prosessfaser og prøvemetoder. En pH-stigning kan være verdt å undersøke, men er ikke alene en diagnose.","check":"Registrer prøvetid, prøvepunkt, kalibrert metode og enhet. Sammenlign bare relevante måleserier og kontroller mot produktets validerte SOP.","sources":["TABLE_FERMENT","IOC_TABLE","EU_HYGIENE"]},
+{"id":"table-16","topic":"bordoliven","title":"Mikrobiologiske farer og avviksjournal","principle":"Gjæringens flere barrierer kan begrense uønskede mikroorganismer, men sensoriske eller enkelte kjemiske målinger beviser ikke fravær av patogener eller toksiner.","check":"Sperr mistenkte batcher, dokumenter avvik og ansvarlig behandling med referanser. Ingen automatisk frigivelse fra graf eller lukket journalpost.","sources":["TABLE_HAZARD","EU_HYGIENE"]},
+{"id":"table-12","topic":"bordoliven","title":"Sensorisk produktutvikling","principle":"Smak, tekstur, aroma og bitterhet kan sammenlignes mellom dokumenterte produktversjoner. Sensorisk resultat er ikke mikrobiologisk dokumentasjon.","check":"Registrer prøvens lot, ansvarlig frigivelsesreferanse, faktiske observasjoner og neste hypotese. Ingen smaking ved mistanke eller uavklart avvik.","sources":["IOC_TABLE","TABLE_REVIEW","EU_HYGIENE"]},
+{"id":"table-13","topic":"bordoliven","title":"Oppskriftsversjoner og validering","principle":"Et smaksutkast må forbli separat fra validert SOP. Oppskrift, produktidentitet, prosess og pakking kan ha ulike dokumentasjonsbehov.","check":"Behold tidligere versjon, marker utkast, ikke angi holdbarhet eller konserveringsmengder uten validering. Kontroller gjeldende spansk standard og hygiene.","sources":["ES_TABLE","EU_HYGIENE"]},
+{"id":"table-06","topic":"bordoliven","title":"Prosessvalg og råvare","principle":"Naturlig gjæring i lake, alkalisk avbitring med etterfølgende gjæring og oksidasjonsbasert prosessering er ulike prosesser. De kan ikke bruke samme konserveringsplan.","check":"Registrer sort, modenhet, råvaretilstand og nøyaktig prosess/SOP-versjon; ingen automatisk prosessutskifting.","sources":["IOC_TABLE","CODEX_TABLE","ES_TABLE"]},
+{"id":"table-07","topic":"bordoliven","title":"Fermentering og måleserie","principle":"Melkesyrebakterier og gjær påvirker syredannelse og produktkvalitet. En enkelt pH-verdi eller tid i lake dokumenterer ikke stabil gjæring.","check":"Loggfør måletid, prøvepunkt, kalibrert metode, pH, saltkonsentrasjon med enhet og temperatur. Sammenlign med validert prosess, ikke generiske terskler.","sources":["IOC_TABLE","TABLE_REVIEW","EU_HYGIENE"]},
+{"id":"table-08","topic":"bordoliven","title":"Saltlake og likevekt","principle":"Mengden salt i oppstartslaken er ikke det samme som målt konsentrasjon etter at frukt og lake har kommet i likevekt. Ulike prosentgrunnlag og vannbytter kan endre resultatet.","check":"Registrer vann og salt, målegrunnlag (masse/masse eller masse/volum), prøvetid og eventuelle utskiftinger. Ikke bruk innkjøpsmengde som sikkerhetsbevis.","sources":["CODEX_TABLE","TABLE_REVIEW"]},
+{"id":"table-09","topic":"bordoliven","title":"Marinade og endrede farer","principle":"Smakstilsetninger som hvitløk, urter, sitrus og olje kan endre mikrobiologiske forhold, syre og produktets stabilitet. Oppskrift er ikke prosessvalidering.","check":"Krev egen vurdering av endret sammensetning, emballasje, lagring og holdbarhet før kommersiell bruk; ingen universell dose eller holdbarhet.","sources":["ES_TABLE","EU_HYGIENE","AESAN_BOT"]},
+{"id":"table-10","topic":"bordoliven","title":"Avvik og sperring","principle":"Fravær av dårlig lukt, smak eller synlig mugg er ikke bevis på trygghet; botulinumtoksin kan ikke påvises sensorisk.","check":"Sperr mistenkt eller avvikende parti; ikke smak eller forsøk å redde det ved improvisert tilsetning. Faglig vurdering og dokumentert avviksbehandling kreves.","sources":["AESAN_BOT","EU_HYGIENE"]},
+{"id":"table-11","topic":"bordoliven","title":"Pakking, lagring og frigivelse","principle":"Stabilitet må vurderes for valgt prosess, sluttprodukt, emballasje og lagringsvilkår. Kommersiell frigivelse er en separat beslutning under virksomhetens HACCP-system.","check":"Krev referanse til validert prosess, målejournal, lukkede avvik, emballasje-/merke- og holdbarhetsvurdering samt ansvarlig signert frigivelse. Ikke bruk dager eller sensorikk som frigivelse.","sources":["CODEX_TABLE","ES_TABLE","EU_HYGIENE"]},
   {
     "id": "biology-01",
     "topic": "biologi",
@@ -1106,6 +1139,19 @@ const targeted:Record<string,RegExp>={
  'organic-02':/preparat|sprøyt|plantevern|fitosanit|pesticid|innsatsmiddel|kobber/i,
  'table-02':/haccp|mattrygg|ph|saltlake|brine|holdbar/i,
  'table-03':/mugg|slim|gass|hvitløk|garlic|botulis|mold/i,
+ 'table-06':/avbitr|prosessvalg|ferment|gjæring/i,
+ 'table-07':/ferment|gjæring|måleserie|ph|kalibrer/i,
+ 'table-08':/saltlake|brine|saltprosent|likevekt/i,
+ 'table-09':/marin|hvitløk|garlic|urter/i,
+ 'table-10':/botulis|mugg|slim|avvik|sperr/i,
+ 'table-11':/holdbar|frigiv|pakking|salgsklar|haccp/i,
+ 'table-14':/startkultur|starter culture|mikrob|ferment|gjæring/i,
+ 'table-15':/måleserie|ph|kalibrer|prøvepunkt|saltmåling/i,
+ 'table-16':/mikrob|toksin|botulis|avvik|sperr/i,
+ 'table-17':/merking|etikett|allerg|label|ingredien/i,
+ 'table-18':/avrent|netto|drained|fyllvekt/i,
+ 'table-19':/holdbar|best før|forbruksdag|shelf.life/i,
+ 'table-20':/emball|matkontakt|beholder|packag/i,
 };
 // Source profiles are deliberately not the same as confirmed farm tree identities.
 export const FARM_VARIETY_PROFILE_IDS=['variety-04','variety-05','variety-06','variety-07','variety-08'] as const;
@@ -1116,10 +1162,10 @@ const essential:Record<OliveRole,string[]>={
  field:['health-07','organic-02','operations-02'],
  pruning:['prune-05','prune-03','operations-02'],
  water:['water-01','water-02','water-04'],
- season:['organic-02','health-11','operations-01'],
- recipe:['table-02','table-03','table-05'],
+ season:['organic-02','health-11','operations-01','operations-02','operations-03'],
+ recipe:['table-02','table-03','table-05','table-06','table-07','table-08','table-09','table-10','table-11','table-12','table-13','table-14','table-15','table-16'],
  expert:['operations-02'],
- economy:['economy-01','operations-01','oil-12'],
+ economy:['economy-01','economy-02','economy-03','economy-04','economy-05','operations-01','operations-02','operations-03','oil-12'],
  inspection:['variety-01','operations-02'],
 };
 export function selectOliveReferences(role:OliveRole,query=''):OliveReference[]{

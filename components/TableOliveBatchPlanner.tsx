@@ -40,11 +40,11 @@ const TableOliveBatchPlanner: React.FC<Props> = ({ parcels, recipes, onSave }) =
     quality: 'Premium' as Batch['quality'],
   });
 
-  const selectedRecipe = useMemo(() => recipes.find(recipe => recipe.id === form.recipeId), [recipes, form.recipeId]);
+  const selectedRecipe = useMemo(() => recipes.find(recipe => !recipe.id.startsWith('RLAB-') && recipe.id === form.recipeId), [recipes, form.recipeId]);
   const selectedSop = useMemo(() => sops.find(sop => sop.id === form.sopId), [sops, form.sopId]);
-  const tableRecipes = useMemo(() => recipes.filter(recipe => (recipe.recommendedOliveTypes || []).length || /oliven|olive|bord/i.test(`${recipe.name} ${recipe.description || ''}`)), [recipes]);
+  const tableRecipes = useMemo(() => recipes.filter(r=>!r.id.startsWith('RLAB-')).filter(recipe => (recipe.recommendedOliveTypes || []).length || /oliven|olive|bord/i.test(`${recipe.name} ${recipe.description || ''}`)), [recipes]);
   const plan = useMemo(() => {
-    if (!form.weight) return null;
+    if (!Number.isFinite(form.weight) || form.weight <= 0 || !form.harvestDate) return null;
     return buildBalancedTableOlivePlan({
       oliveKg: Number(form.weight),
       recipe: selectedRecipe,
@@ -84,7 +84,7 @@ const TableOliveBatchPlanner: React.FC<Props> = ({ parcels, recipes, onSave }) =
 
   const save = async () => {
     setError('');
-    if (!form.parcelId || !form.harvestDate || !form.weight) {
+    if (!form.parcelId || !form.harvestDate || !Number.isFinite(form.weight) || form.weight <= 0) {
       setError('Velg parsell, dato og kg oliven før du lagrer batch.');
       return;
     }
@@ -109,7 +109,7 @@ const TableOliveBatchPlanner: React.FC<Props> = ({ parcels, recipes, onSave }) =
       quality: form.quality,
       status: 'ACTIVE',
       yieldType: 'Table',
-      tableOliveYieldKg: Number(form.weight),
+      // Raw input weight is not a measured finished yield.
       traceabilityCode: `DA-${harvestSeasonCode(harvestSeasonForDate(form.harvestDate))}-${String(Date.now()).slice(-5)}`,
       currentStage: 'PLUKKING',
       stageStartDate: form.harvestDate,
@@ -134,7 +134,7 @@ const TableOliveBatchPlanner: React.FC<Props> = ({ parcels, recipes, onSave }) =
       <div className="flex items-start justify-between gap-4">
         <div>
           <h3 className="text-white font-bold flex items-center gap-2"><PackageCheck size={18} className="text-purple-300" /> Bordoliven batchplan</h3>
-          <p className="text-xs text-slate-500 mt-1">Velg kg, sort, oppskrift og SOP. Appen skalerer ingredienser og lager arbeidsplan som lagres på batchen.</p>
+          <p className="text-xs text-slate-500 mt-1">Velg kg, sort, oppskrift og SOP. Appen lager en foreløpig arbeidsplan. Konserveringsmengder og prosess fastsettes av validert SOP.</p>
         </div>
         <ShieldCheck className="text-amber-300" size={22} />
       </div>
@@ -151,7 +151,7 @@ const TableOliveBatchPlanner: React.FC<Props> = ({ parcels, recipes, onSave }) =
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-        <div><label className={labelClass}>Oppskrift</label><select className={inputClass} value={form.recipeId} onChange={e => setForm(prev => ({ ...prev, recipeId: e.target.value }))}><option value="">Balansert standardplan</option>{tableRecipes.map(recipe => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}</select></div>
+        <div><label className={labelClass}>Oppskrift</label><select className={inputClass} value={form.recipeId} onChange={e => setForm(prev => ({ ...prev, recipeId: e.target.value }))}><option value="">Foreløpig arbeidsplan</option>{tableRecipes.map(recipe => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}</select></div>
         <div>
           <div className="flex items-center justify-between gap-3 mb-1"><label className={labelClass}>SOP / arbeidsprosedyre</label><button onClick={loadSops} type="button" className="text-[10px] text-slate-500 hover:text-white flex items-center gap-1">{isLoadingSops ? <Loader2 size={11} className="animate-spin" /> : <RefreshCcw size={11} />} Oppdater</button></div>
           <select className={inputClass} value={form.sopId} onChange={e => setForm(prev => ({ ...prev, sopId: e.target.value }))}>
@@ -172,14 +172,14 @@ const TableOliveBatchPlanner: React.FC<Props> = ({ parcels, recipes, onSave }) =
 
       <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4 text-xs text-amber-100 flex gap-3 leading-relaxed">
         <ShieldCheck size={18} className="flex-shrink-0" />
-        <p>Kritiske kontrollpunkter og matsikkerhet må dokumenteres før salg. Denne planen er en produksjons- og sporbarhetsplan, ikke en erstatning for lokal godkjenning, målinger eller faglig kvalitetssikring.</p>
+        <p>Kun planlegging. En valgt eller aktiv SOP er ikke i seg selv dokumentasjon på validert konservering. Bruk målejournal, vurder endringer i marinade og dokumenter ansvarlig frigivelse før salg.</p>
       </div>
 
       {plan && (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           <div className="rounded-2xl bg-black/25 border border-white/10 p-4">
-            <h4 className="text-white font-bold flex items-center gap-2"><BookOpen size={16} /> Skalert oppskrift</h4>
-            <p className="text-xs text-slate-500 mt-1">Klar etter ca. {plan.readyAfterDays} dager. Marinering fra dag {plan.marinadeDayFrom}.</p>
+            <h4 className="text-white font-bold flex items-center gap-2"><BookOpen size={16} /> Råvare og prosessgrunnlag</h4>
+            <p className="text-xs text-slate-500 mt-1">Vurderingspåminnelser: marinering dag {plan.marinadeDayFrom}, frigivelse dag {plan.readyAfterDays}. Ikke startordre eller salgstillatelse.</p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-4">
               {plan.ingredients.slice(0, 10).map((item, index) => <div key={`${item.name}-${index}`} className="rounded-xl bg-white/5 p-3 text-xs"><p className="text-slate-400">{item.name}</p><p className="text-white font-bold">{item.amount} {item.unit}</p></div>)}
             </div>

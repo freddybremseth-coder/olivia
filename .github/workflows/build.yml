@@ -23,6 +23,10 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build
+      - name: Test table olive measurement and packing guards
+        run: |
+          npx esbuild tests/tableOliveJournal.test.mjs tests/tableOlivePacking.test.mjs tests/oliveProfitScenarios.test.mjs tests/traceChainPaging.test.mjs --bundle --platform=node --format=esm --outdir=/tmp/olivia-table-tests
+          TZ=Europe/Madrid node --test /tmp/olivia-table-tests/*.js
       - name: Verify AI serverless function entrypoints
         run: |
           node --test tests/aiFunctionEntrypoints.test.mjs

@@ -4,9 +4,10 @@ import type { Batch } from '../types';
 import { oilLitersPer100Kg } from '../services/oilQualityEvidence';
 import { fetchBatches, upsertBatch } from '../services/db';
 import { publishProductLotTrace, publishTraceBatch } from '../services/publicTrace';
-import { packingKind, oilContainerLiters, validatePacking } from '../services/packingValidation';
+import { packingKind, oilContainerLiters, validatePacking, tablePackingEvidenceBlock } from '../services/packingValidation';
 import { createProductLot, fetchUnifiedInventory, type UnifiedInventoryProduct, type UnifiedProductLot, type UnifiedProductLotSource } from '../services/commerceInventory';
 import CostSuggestionReview from './CostSuggestionReview';
+import TraceChainPanel from './TraceChainPanel';
 import { currentHarvestSeason, harvestSeasonCode } from '../services/harvestSeason';
 
 type TraceStatus = 'planned' | 'harvested' | 'processing' | 'quality_checked' | 'packed' | 'ready_for_sale' | 'ready_to_pack' | 'archived';
@@ -185,6 +186,7 @@ const TraceabilityBatchesOliviaView: React.FC<{
       const stage = String(batch.sourceBatch.currentStage || '').toUpperCase();
       return batch.sourceBatch.status === 'ACTIVE'
         && ['PAKKING', 'SALG'].includes(stage)
+        && (batch.type!=='table_olives'||!tablePackingEvidenceBlock(batch.sourceBatch.metadata))
         && sourceRemaining(batch) > 0.005;
     }),
     [batches, lotSources],
@@ -377,6 +379,8 @@ const TraceabilityBatchesOliviaView: React.FC<{
 
       {error && <div className="glass rounded-[2rem] p-5 border border-red-500/30 bg-red-500/10 text-red-100 text-sm">{error}</div>}
 
+      {loaded&&!loading&&<TraceChainPanel batches={batches.map(b=>({id:b.id,label:b.batch_code}))} lots={productLots.map(l=>({id:l.id,label:l.lot_code}))}/>}
+
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {[
           { label: 'Høstet kg', value: stats.kg.toLocaleString('no-NO'), icon: <Scale size={18} />, cls: 'border-green-500/20 bg-green-500/10 text-green-400' },
@@ -487,7 +491,7 @@ const TraceabilityBatchesOliviaView: React.FC<{
             <label className="block text-xs text-slate-400 mt-3">Lotkode<input value={lotCode} onChange={e=>setLotCode(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white"/></label>
             <div className="grid grid-cols-2 gap-3 mt-3">
               <label className="text-xs text-slate-400">Pakkedato<input type="date" value={lotPackedAt} onChange={e=>setLotPackedAt(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white"/></label>
-              <label className="text-xs text-slate-400">Best før<input type="date" value={lotBestBefore} onChange={e=>setLotBestBefore(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white"/></label>
+              <label className="text-xs text-slate-400">Dokumentert best før (ikke siste forbruksdag)<input type="date" value={lotBestBefore} onChange={e=>setLotBestBefore(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-white"/></label>
             </div>
             <div className="mt-5"><p className="text-xs text-slate-400 font-bold mb-2">Velg kildebatch(er) og faktisk brukt mengde</p><div className="space-y-2">{compatibleSources.map(batch=>{const checked=lotSourceIds.includes(batch.id);return <div key={batch.id} className="rounded-xl border border-white/10 bg-white/5 p-3"><label className="flex items-center gap-3 cursor-pointer"><input type="checkbox" checked={checked} onChange={()=>toggleLotSource(batch.id)}/><div className="flex-1"><p className="text-sm font-bold text-white">{batch.batch_code}</p><p className="text-xs text-slate-500">{batch.variety} · {batch.kg_harvested} kg høstet{batch.liters_oil?' · '+batch.liters_oil+' L olje':''} · tilgjengelig {sourceRemaining(batch).toLocaleString('no-NO')} {batch.type==='evoo'?'L':'kg'} · {batch.harvest_date}</p></div></label>{checked&&<label className="block text-xs text-slate-400 mt-3">Brukt i denne pakkeloten ({batch.type==='evoo'?'liter':'kg'})<input type="number" min="0" max={sourceRemaining(batch)} step="0.01" value={lotAllocations[batch.id]||''} onChange={e=>setLotAllocations(prev=>({...prev,[batch.id]:e.target.value}))} className="mt-1 w-full rounded-xl border border-green-500/20 bg-black/40 px-3 py-3 text-white" placeholder={'Maks '+sourceRemaining(batch).toLocaleString('no-NO')}/></label>}</div>})}</div><p className="text-[10px] text-slate-600 mt-2">Mengden blir del av offentlig sporbarhet. Hele kildebatchen brukes aldri automatisk som lotmengde.</p></div>
             {kind==='oil'&&<div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300"><p>Volum i ferdige flasker: {expectedLiters==null?'—':expectedLiters.toLocaleString('no-NO')+' L'}</p><p>Registrert brukt olje: {usedAmount.toLocaleString('no-NO')} L</p>{expectedLiters!=null&&<p className="mt-2 text-xs">{usedAmount<expectedLiters-1e-8?'For lite olje registrert.':usedAmount>expectedLiters+1e-8?'Differanse mellom brukt olje og nominelt flaskevolum: '+(usedAmount-expectedLiters).toLocaleString('no-NO',{maximumFractionDigits:3})+' L. Kontroller faktisk svinn/rest før lagring.':'Volum stemmer.'}</p>}</div>}

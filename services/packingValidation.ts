@@ -1,3 +1,14 @@
+import {readTableJournal,unresolvedJournalDeviations} from './tableOliveJournal';
+
+export function tablePackingEvidenceBlock(metadata:Record<string,any>|undefined|null):string {
+ const evidence=metadata?.table_olive_evidence;
+ if(unresolvedJournalDeviations(readTableJournal(metadata||undefined)).length)return 'Kildebatch har uavklarte journalavvik.';
+ if(!evidence||evidence.deviation_state!=='resolved')return 'Kildebatch mangler avklart avviksstatus.';
+ for(const key of ['process_ref','measurement_ref','marinade_ref','packaging_ref','release_ref']){
+   if(typeof evidence[key]!=='string'||!evidence[key].trim())return 'Kildebatch mangler dokumentert prosess, målejournal, marinade-/emballasjevurdering eller signert frigivelsesreferanse.';
+ }
+ return '';
+}
 export type PackingProduct = {category?:string;size?:string;active:boolean};
 export type PackingSource = {batchId:string;inputKg?:number;inputLiters?:number};
 
