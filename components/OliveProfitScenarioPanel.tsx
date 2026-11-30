@@ -15,7 +15,7 @@ export default function OliveProfitScenarioPanel({batches,allocations,lots,lotCo
  const lot=lots.find(l=>l.lot_id===lotId);
  const unitCost=confirmedLotUnitCost(lot);
  const breakdown=lot?lotCostBreakdown(lot,lotCosts):undefined;
- const routeResult=harvestRouteScenario(Object.fromEntries(Object.entries(route).map(([k,v])=>[k,scenarioNumber(v)])));
+ const routeResult=harvestRouteScenario({rawKg:scenarioNumber(route.rawKg),coopNetPerKg:scenarioNumber(route.coopNetPerKg),coopExtra:scenarioNumber(route.coopExtra),units:scenarioNumber(route.units),sellThroughPct:scenarioNumber(route.sellThroughPct),netPrice:scenarioNumber(route.netPrice),processCost:scenarioNumber(route.processCost),salesCost:scenarioNumber(route.salesCost)});
  const varieties=varietyCostRows(batches,allocations);
  const card=(title:string,value:string)=><div key={title} className="rounded-xl bg-black/25 p-3"><p className="text-xs text-slate-400">{title}</p><p className="text-lg font-bold text-white mt-1">{value}</p></div>;
  return <section className="rounded-3xl border border-green-500/25 bg-green-500/[0.03] p-4 sm:p-6 space-y-6">
