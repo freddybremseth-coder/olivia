@@ -11,7 +11,7 @@ export function readTableJournal(metadata:Batch['metadata']):JournalEntry[]{
  return raw.filter((r):r is JournalEntry=>!!r&&typeof r.id==='string'&&validDate(r.at)&&validDate(r.recordedAt)&&typeof r.point==='string'&&typeof r.method==='string'&&typeof r.note==='string'&&['measurement','deviation','resolution'].includes(r.kind));
 }
 export function unresolvedJournalDeviations(rows:JournalEntry[]):JournalEntry[]{
- return rows.filter(r=>r.kind==='deviation'&&!rows.some(x=>x.kind==='resolution'&&x.resolves===r.id&&!!x.documentRef?.trim()&&!!x.note.trim()&&Date.parse(x.at)>=Date.parse(r.at)));
+ return rows.filter(r=>r.kind==='deviation'&&!rows.some(x=>x.kind==='resolution'&&x.resolves===r.id&&x.point===r.point&&!!x.documentRef?.trim()&&!!x.note.trim()&&Date.parse(x.at)>=Date.parse(r.at)));
 }
 export function buildJournalEntry(form:JournalInput,rows:JournalEntry[],harvestDate:string,now=new Date()):JournalEntry{
  const at=new Date(form.at);
