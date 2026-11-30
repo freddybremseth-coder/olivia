@@ -1,13 +1,14 @@
 // Versioned editorial field reference, not a model fine-tune or a live regulatory database.
 // Source-linked operational summaries; farm rules are explicitly separate.
-export const OLIVE_LIBRARY_VERSION='2026-11-30.11';
+export const OLIVE_LIBRARY_VERSION='2026-11-30.12';
 export const OLIVE_SOURCES={
+  EU_TRACE_178:{title:'EU 178/2002 – artikkel 18 og 19, sporbarhet og tiltak',url:'https://eur-lex.europa.eu/eli/reg/2002/178/2026-01-01/eng',kind:'live_check'},
   EU_LABEL:{title:'EU 1169/2011 – matinformasjon til forbrukere',url:'https://eur-lex.europa.eu/eli/reg/2011/1169',kind:'live_check'},
   EU_LOT:{title:'EU 2011/91 – identifikasjon av næringsmiddelparti',url:'https://eur-lex.europa.eu/eli/dir/2011/91',kind:'live_check'},
   EU_CONTACT:{title:'EU 1935/2004 – materialer i kontakt med mat',url:'https://eur-lex.europa.eu/eli/reg/2004/1935',kind:'live_check'},
   AESAN_LABEL:{title:'AESAN – Etiquetado general de alimentos',url:'https://aesan.gob.es/seguridad-alimentaria/informacion-alimentaria/etiquetado-general',kind:'live_check'},
   EFSA_DATE:{title:'EFSA – Food date labelling',url:'https://www.efsa.europa.eu/enIE/safe2eat/food-date-labelling',kind:'technical'},
-  TABLE_FERMENT: {title:'Frontiers · Current Status, Recent Advances, and Main Challenges on Table Olive Fermentation (2022)',url:'https://www.frontiersin.org/journals/microbiology/articles/10.3389/fmicb.2021.797295/full',kind:'technical'},
+  TABLE_FERMENT: {title:'Frontiers · Current Status, Recent Advances, and Main Challenges on Table Olive Fermentation (2021)',url:'https://www.frontiersin.org/journals/microbiology/articles/10.3389/fmicb.2021.797295/full',kind:'technical'},
   TABLE_HAZARD: {title:'Frontiers · Presence of toxic microbial metabolites in table olives (2015)',url:'https://www.frontiersin.org/journals/microbiology/articles/10.3389/fmicb.2015.00873/full',kind:'technical'},
   "CODEX_TABLE": {"title":"Codex · CXS 66-1981, Standard for Table Olives (2024)","url":"https://www.fao.org/fao-who-codexalimentarius/codex-texts/all-standards/en/","kind":"technical"},
   "ES_TABLE": {"title":"BOE · Real Decreto 679/2016, norma de calidad de las aceitunas de mesa","url":"https://www.boe.es/buscar/act.php?id=BOE-A-2016-11953","kind":"live_check"},
@@ -218,6 +219,8 @@ export type OliveSourceId=keyof typeof OLIVE_SOURCES;
 export type OliveTopic='biologi'|'sorter'|'beskjæring'|'vann'|'jord'|'plantehelse'|'økologi'|'høsting'|'olje'|'bordoliven'|'økonomi'|'drift';
 export type OliveReference={id:string;topic:OliveTopic;title:string;principle:string;check:string;sources:OliveSourceId[]};
 export const OLIVE_REFERENCES:OliveReference[]=[
+{"id":"operations-02","topic":"drift","title":"Sporbarhet gjennom verdikjeden","principle":"Sporbarhet krever dokumenterte koblinger mellom råvarer, produksjon, ferdig lot og distribusjon. Leverandører og virksomheter som mottar varer må kunne identifiseres der dette kreves.","check":"Bruk registrert parsell, batch-ID, lot-ID, faktisk mengde og ordrelinje. Ikke anta kobling fra produktnavn eller dato. QR er supplement, ikke full sporbarhetsjournal.","sources":["EU_TRACE_178"]},
+{"id":"operations-03","topic":"drift","title":"Avvik, tilbaketrekking og tilbakekalling","principle":"Ved mistanke om utrygge varer må ansvarlig virksomhet vurdere og gjennomføre nødvendige tiltak etter gjeldende regler. Et registeroppslag alene er ikke gjennomført tilbakekalling.","check":"Identifiser berørte batcher, lot og registrerte ordre. Kontroller fysisk lager og eventuelle ukoblede salg; vurder varsling og tilbakekalling med ansvarlig person og myndighet. Ikke send varsler automatisk.","sources":["EU_TRACE_178"]},
 {"id":"economy-02","topic":"økonomi","title":"Fordelt batchkost og faktisk utbytte","principle":"Kost per kg råvare og kost per liter eller kg ferdig produkt må bruke samme dokumenterte kostgrunnlag og relevant faktisk mengde. Fordelte kostnader er ikke nødvendigvis full selvkost.","check":"Vis antall batcher med gyldig grunnlag, kostnadstyper, ukjente poster og vektet kost per enhet. Ikke gjennomsnitt av enkeltbatchenes enhetskost uten vekting.","sources":[]},
 {"id":"economy-03","topic":"økonomi","title":"Kalkyle for salgspris og kanal","principle":"Netto salgspris minus dokumentert varekost og ekstra kanalkost gir et scenario for bidrag. Målmargin er bidrag delt på netto salgspris, ikke påslag på kost.","check":"Bruk bekreftet pakkelotkost, oppgi øvrige kanalkostnader uten dobbeltelling, skill IVA, rabatter og frakt fra netto pris. Ikke bruk scenario som faktisk ordremargin.","sources":[]},
 {"id":"economy-04","topic":"økonomi","title":"Kooperativ versus egen foredling","principle":"Sammenlign samme råvareparti og periode; felles kostnader før valget faller bort i den inkrementelle sammenligningen. Foredling binder kapital og kan etterlate usolgte varer.","check":"Bruk lokalt tilbud eller eget anslag, forventet faktisk salgbart utbytte, netto pris, solgt andel og alle ekstra kostnader. Ikke anta salg av hele produksjonen eller lagerverdi.","sources":[]},
@@ -1159,10 +1162,10 @@ const essential:Record<OliveRole,string[]>={
  field:['health-07','organic-02','operations-02'],
  pruning:['prune-05','prune-03','operations-02'],
  water:['water-01','water-02','water-04'],
- season:['organic-02','health-11','operations-01'],
+ season:['organic-02','health-11','operations-01','operations-02','operations-03'],
  recipe:['table-02','table-03','table-05','table-06','table-07','table-08','table-09','table-10','table-11','table-12','table-13','table-14','table-15','table-16'],
  expert:['operations-02'],
- economy:['economy-01','economy-02','economy-03','economy-04','economy-05','operations-01','oil-12'],
+ economy:['economy-01','economy-02','economy-03','economy-04','economy-05','operations-01','operations-02','operations-03','oil-12'],
  inspection:['variety-01','operations-02'],
 };
 export function selectOliveReferences(role:OliveRole,query=''):OliveReference[]{
