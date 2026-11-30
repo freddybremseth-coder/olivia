@@ -61,7 +61,7 @@ export async function fetchTraceChain(selection:TraceSelection){
  if(lots.some(l=>!links.some(r=>r.lot_id===l.id)))gaps.push('Minst ett pakkelot mangler kildebatch.');
  if(batches.some(b=>!b.parcel_id||!parcels.some(p=>p.id===b.parcel_id)))gaps.push('Minst én batch mangler registrert parsell.');
  if(lots.some(l=>!products.some(p=>p.id===l.product_id)))gaps.push('Minst ett pakkelot mangler produktmaster.');
- return {checkedAt:new Date().toISOString(),selection,lots,links,items,costs,orders,products,parcels,shipments,gaps,batches:batches.map(b=>{
+ return {checkedAt:new Date().toISOString(),selection,lots,links,items,costs,orders,products,parcels,shipments,gaps,batches:batches.map((b):Row=>{
  const {metadata,...fields}=b;
  return {...fields,evidenceWarning:b.yield_type==='Table'?tablePackingEvidenceBlock(metadata):'',measurementCount:Array.isArray(metadata?.table_olive_journal)?metadata.table_olive_journal.filter((x:any)=>x?.kind==='measurement').length:0};
  })};
