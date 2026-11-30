@@ -1,3 +1,4 @@
+import {tablePackingEvidenceBlock} from './packingValidation';
 import { publicOilProcess } from './oilQualityEvidence';
 import { isSupabaseConfigured, supabase, supabasePublic } from './supabaseClient';
 
@@ -178,6 +179,7 @@ export async function publishProductLotTrace(lotId: string): Promise<PublicTrace
     throw new Error('Minst én kildebatch er arkivert. QR-sporbarhet kan bare publiseres fra aktive, dokumenterte batcher.');
   }
 
+  if ((batches || []).some((batch:any)=>batch.yield_type==='Table'&&tablePackingEvidenceBlock(batch.metadata)))throw new Error('Bordoliven: kildebatch har uavklarte avvik eller manglende dokumentasjon. Ny QR-publisering stoppet.');
   const parcelIds = [...new Set((batches || []).map((batch: any) => batch.parcel_id).filter(Boolean))];
   const parcelMap = new Map<string, any>();
   if (parcelIds.length) {
@@ -197,7 +199,7 @@ export async function publishProductLotTrace(lotId: string): Promise<PublicTrace
       batch_id: batch.id,
       batch_code: batch.traceability_code || batch.id,
       harvest_date: batch.harvest_date || undefined,
-      variety: batch.olive_type || batch.recipe_name || parcel?.tree_variety || undefined,
+      variety: batch.olive_type || undefined,
       yield_type: batch.yield_type || undefined,
       kg_harvested: Number(batch.weight || 0) || undefined,
       liters_oil: Number(batch.oil_yield_liters || 0) || undefined,
@@ -211,7 +213,7 @@ export async function publishProductLotTrace(lotId: string): Promise<PublicTrace
       polyphenols_mg_kg: metrics.phenols == null ? undefined : Number(metrics.phenols),
       parcel_name: publicParcelLabel(parcel?.name, sigpacParcel),
       parcel_number: sigpacParcel || undefined,
-      municipality: parcel?.municipality || 'Biar, Alicante',
+      municipality: parcel?.municipality || undefined,
     };
   });
 
