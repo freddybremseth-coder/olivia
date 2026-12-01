@@ -48,7 +48,10 @@ export interface AppDocument {
   parcelId?: string; 
 }
 
+import type { SigpacProfile } from './services/sigpacProfile';
+
 export interface Parcel {
+  sigpacProfile?: SigpacProfile;
   id: string;
   name: string;
   municipality?: string;
