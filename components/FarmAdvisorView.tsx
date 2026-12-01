@@ -19,8 +19,10 @@ import { fetchTreeGroups, fetchLatestSensorReadings, fetchRecentFarmObservations
 import { fetchClimateInput } from '../services/farmClimateWater';
 import { buildIrrigationAdvice, type ClimateWaterInput } from '../services/irrigationAdvisor';
 import { fetchFarmIntelligenceSummary } from '../services/farmIntelligence';
-import type { Batch, Task } from '../types';
-import { fetchBatches, fetchTasks } from '../services/db';
+import type { Batch, Task, Parcel } from '../types';
+import { FarmSigpacSummary } from './ParcelSigpacProfile';
+import { summarizeProfiles } from '../services/sigpacProfile';
+import { fetchBatches, fetchTasks, fetchParcels } from '../services/db';
 import FarmQuestionsPanel from './FarmQuestionsPanel';
 import OliveKnowledgePanel from './OliveKnowledgePanel';
 
@@ -60,8 +62,15 @@ function buildRecommendations(params: {
   batches: Batch[];
   tasks: Task[];
   unavailable: string[];
+  parcels: Parcel[];
 }): AdvisorRecommendation[] {
   const recommendations: AdvisorRecommendation[] = [];
+  if (!params.unavailable.includes('Parsellregister')) {
+    const s = summarizeProfiles(params.parcels);
+    if (s.nitrateMappedM2 > 0) recommendations.push({id:'sigpac-nitrate-review',priority:'medium',title:'Kontroller nitratvilkår før gjødsling',summary:'Registrert nitratkartdekning på '+s.nitrateMappedM2.toLocaleString('nb-NO')+' m² av dokumenterte SIGPAC-delområder. Kildedata kan være eldre enn dagens regler.',action:'Kontroller gjeldende sone, gjødslingsplan og dokumentasjonskrav før gjødsling. Ingen dose beregnes fra kartet.',source:'SIGPAC · historisk kildesammendrag'});
+    if (s.scrublandM2 > 0) recommendations.push({id:'sigpac-scrubland-review',priority:'medium',title:'Avklar arealbruk før rydding eller nyplanting',summary:s.scrublandM2.toLocaleString('nb-NO')+' m² dokumentert som MT (buskmark). Dette er ikke et vedtak om skogsmark.',action:'Innhent gjeldende kommunal og skogfaglig avklaring før arealendring. Ikke bruk SIGPAC som byggetillatelse.',source:'SIGPAC · historisk kildesammendrag'});
+    if (s.documented < s.total || s.unknownM2 > 0) recommendations.push({id:'sigpac-coverage-review',priority:'low',title:'Suppler dokumentasjonen for arealbruk',summary:'Registrerte kildeprofiler dekker '+s.documented+' av '+s.total+' parseller; '+s.unknownM2.toLocaleString('nb-NO')+' m² uavklart innenfor dokumenterte parseller.',action:'Kontroller oppdaterte SIGPAC-utskrifter og alle recintos. Ikke anta arealbruk der kildedata mangler.',source:'SIGPAC · datakvalitet'});
+  }
   const freshReadings = params.readings.filter(reading => isSensorReadingOperationallyUsable(reading));
   const irrigationAdvice = buildIrrigationAdvice({ readings: freshReadings, treeGroups:params.treeGroups, climate: params.climate, irrigationEvents: params.irrigationEvents });
   const criticalIrrigation = irrigationAdvice.filter(item => item.severity === 'critical');
@@ -188,6 +197,7 @@ const FarmAdvisorView: React.FC = () => {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [unavailable, setUnavailable] = useState<string[]>([]);
+  const [parcels,setParcels]=useState<Parcel[]>([]);
   const [intelligence,setIntelligence]=useState<any>(null);
 
   const loadData = async () => {
@@ -202,8 +212,9 @@ const FarmAdvisorView: React.FC = () => {
         fetchBatches(true),
         fetchTasks(true),
         fetchTreeGroups(undefined,true),
+        fetchParcels(),
       ] as const);
-      const names = ['Sensorer', 'Vanning', 'Feltlogg', 'Klima', 'Kunnskapsbase', 'Batcher', 'Oppgaver', 'Tregrupper'];
+      const names = ['Sensorer', 'Vanning', 'Feltlogg', 'Klima', 'Kunnskapsbase', 'Batcher', 'Oppgaver', 'Tregrupper', 'Parsellregister'];
       setUnavailable(names.filter((_, index) => results[index].status === 'rejected'));
       const value = <T,>(result: PromiseSettledResult<T>, fallback: T): T => result.status === 'fulfilled' ? result.value : fallback;
       setReadings(value(results[0], []));
@@ -214,6 +225,7 @@ const FarmAdvisorView: React.FC = () => {
       setBatches(value(results[5], []));
       setTasks(value(results[6], []));
       setTreeGroups(value(results[7], []));
+      setParcels(value(results[8], []));
       setLastRefresh(new Date());
     } finally {
       setIsLoading(false);
@@ -222,7 +234,7 @@ const FarmAdvisorView: React.FC = () => {
 
   useEffect(() => { loadData(); }, []);
 
-  const recommendations = useMemo(() => isLoading ? [] : buildRecommendations({ readings, treeGroups, irrigationEvents, observations, climate, batches, tasks, unavailable }), [isLoading, readings, treeGroups, irrigationEvents, observations, climate, batches, tasks, unavailable]);
+  const recommendations = useMemo(() => isLoading ? [] : buildRecommendations({ readings, treeGroups, irrigationEvents, observations, climate, batches, tasks, unavailable, parcels }), [isLoading, readings, treeGroups, irrigationEvents, observations, climate, batches, tasks, unavailable, parcels]);
   const critical = recommendations.filter(r => r.priority === 'critical').length;
   const high = recommendations.filter(r => r.priority === 'high').length;
   const medium = recommendations.filter(r => r.priority === 'medium').length;
@@ -232,14 +244,14 @@ const FarmAdvisorView: React.FC = () => {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h2 className="text-3xl font-bold text-white tracking-tight flex items-center gap-3"><Sparkles className="text-green-400" /> Olivia Advisor</h2>
-          <p className="text-slate-500 text-sm font-bold uppercase tracking-widest mt-1">Samlet rådgiver · DonaAnna · Biar 650 moh. · {lastRefresh ? `Sist kontrollert ${lastRefresh.toLocaleTimeString('no-NO', { hour: '2-digit', minute: '2-digit' })}` : 'Laster datakilder'}</p>
+          <p className="text-slate-500 text-sm font-bold uppercase tracking-widest mt-1">Samlet rådgiver · DonaAnna · Biar · {lastRefresh ? `Sist kontrollert ${lastRefresh.toLocaleTimeString('no-NO', { hour: '2-digit', minute: '2-digit' })}` : 'Laster datakilder'}</p>
         </div>
         <button aria-label="Oppdater datakilder" onClick={loadData} disabled={isLoading} className="p-3.5 glass border border-white/10 rounded-2xl text-green-400 hover:bg-white/5 transition-all disabled:opacity-50">
           {isLoading ? <Loader2 size={18} className="animate-spin" /> : <RefreshCcw size={18} />}
         </button>
       </div>
 
-      {isLoading ? <p role="status" className="text-sm text-slate-400">Kontrollerer datakilder…</p> : <div role="status" className="rounded-2xl border border-white/10 p-4 text-sm text-slate-300">{8 - unavailable.length}/8 datakilder tilgjengelige.{unavailable.length ? ` Mangler: ${unavailable.join(", ")}.` : " Tilgjengelig betyr ikke at kilden inneholder registreringer."}</div>}
+      {isLoading ? <p role="status" className="text-sm text-slate-400">Kontrollerer datakilder…</p> : <div role="status" className="rounded-2xl border border-white/10 p-4 text-sm text-slate-300">{9 - unavailable.length}/9 datakilder tilgjengelige.{unavailable.length ? ` Mangler: ${unavailable.join(", ")}.` : " Tilgjengelig betyr ikke at kilden inneholder registreringer."}</div>}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
           { label: 'Kritisk', value: critical, icon: <AlertTriangle size={18} />, cls: 'border-red-500/20 bg-red-500/10 text-red-400' },
@@ -255,6 +267,7 @@ const FarmAdvisorView: React.FC = () => {
         <div className="glass rounded-[2rem] p-5 border border-green-500/20 bg-green-500/5"><Sparkles className="text-green-300 mb-3"/><p className="text-[10px] text-slate-500 uppercase font-bold tracking-widest">Lagrede analyser</p><p className="text-3xl font-black text-white mt-1">{intelligence?.assessmentCount ?? '—'}</p></div>
       </div>
 
+      {!isLoading && <FarmSigpacSummary parcels={parcels}/>}
       <FarmQuestionsPanel title="Spørsmål Olivia ikke vil gjette på" compact />
       <OliveKnowledgePanel/>
 
