@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import React, { useState, useEffect, useRef } from 'react';
 import { Parcel, Language } from '../types';
+import { ParcelSigpacProfile, FarmSigpacSummary } from './ParcelSigpacProfile';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { geminiService, CadastralDetails } from '../services/geminiService';
@@ -1215,6 +1216,7 @@ const FarmMap: React.FC<FarmMapProps> = ({ parcels, onParcelSave, onParcelDelete
               <p className="text-xs mt-1">Søk etter matrikkel eller bruk direkteoppslag.</p>
             </div>
           )}
+          <FarmSigpacSummary parcels={parcels}/>
           <div className="space-y-3">
             {parcels.map(p => (
               <div key={p.id} onClick={() => handleZoomToParcel(p)} className={`p-5 rounded-2xl border transition-all cursor-pointer ${selectedParcel?.id === p.id ? 'border-green-500 bg-green-500/5' : 'bg-white/5 border-white/5 hover:border-white/10'}`}>
@@ -1227,6 +1229,7 @@ const FarmMap: React.FC<FarmMapProps> = ({ parcels, onParcelSave, onParcelDelete
                 </div>
                 {selectedParcel?.id === p.id && editingParcelId !== p.id && (
                   <>
+                    <ParcelSigpacProfile parcel={p}/>
                     {/* Quick-glance current values so the user can see what they'd be editing */}
                     <div className="grid grid-cols-2 gap-2 mb-3">
                       <div className="bg-white/5 rounded-xl px-3 py-2 border border-white/5">
