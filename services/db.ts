@@ -6,6 +6,7 @@
  */
 
 import { supabase } from './supabaseClient';
+import { readSigpacProfile } from './sigpacProfile';
 import type {
   Parcel,
   HarvestRecord,
@@ -273,6 +274,7 @@ function rowToParcel(r: any): Parcel {
     name: r.name,
     municipality: r.municipality ?? undefined,
     cadastralId: r.cadastral_id ?? undefined,
+    sigpacProfile: readSigpacProfile(r.metadata, r.cadastral_id) ?? undefined,
     cropType: r.crop_type ?? undefined,
     crop: r.crop ?? undefined,
     treeVariety: r.tree_variety ?? undefined,
