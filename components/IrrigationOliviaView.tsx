@@ -30,6 +30,7 @@ import {
   upsertSensorDevice,
 } from '../services/farmIoT';
 import type { Parcel } from '../types';
+import IrrigationPlanningPanel from './IrrigationPlanningPanel';
 import DonaAnnaBrandMark from './DonaAnnaBrandMark';
 
 type LoadState = 'loading' | 'supabase' | 'empty' | 'error';
@@ -117,7 +118,7 @@ const IrrigationOliviaView: React.FC = () => {
 
   const stats = useMemo(() => {
     const online = devices.filter(device => device.status === 'Online').length;
-    const lowBattery = devices.filter(device => (device.battery_percent || 100) < 30 || device.status === 'Low Battery').length;
+    const lowBattery = devices.filter(device => (device.battery_percent ?? 100) < 30 || device.status === 'Low Battery').length;
     const moisture = readings.find(reading => reading.type === 'soil_moisture');
     const pressure = readings.find(reading => reading.type === 'pressure');
     return { online, lowBattery, latestMoisture: moisture, latestPressure: pressure, alerts: alerts.length };
@@ -222,6 +223,8 @@ const IrrigationOliviaView: React.FC = () => {
         </div>
       </div>
 
+      <IrrigationPlanningPanel />
+
       {errorMessage && <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-4 text-sm text-amber-100 flex gap-3"><AlertTriangle size={18} className="flex-shrink-0 mt-0.5" /> {errorMessage}</div>}
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
@@ -282,7 +285,7 @@ const IrrigationOliviaView: React.FC = () => {
                 <span className="text-lg text-slate-500 mb-1">{latest?.unit || device.unit}</span>
               </div>
               <div className="flex items-center justify-between pt-4 border-t border-white/5">
-                <div className="flex items-center gap-2 text-slate-400"><Battery size={14} className={(device.battery_percent || latest?.battery_percent || 100) < 30 ? 'text-yellow-400' : 'text-green-500'} /> <span className="text-[10px] font-bold">{device.battery_percent || latest?.battery_percent || '—'}%</span></div>
+                <div className="flex items-center gap-2 text-slate-400"><Battery size={14} className={(device.battery_percent ?? latest?.battery_percent ?? 100) < 30 ? 'text-yellow-400' : 'text-green-500'} /> <span className="text-[10px] font-bold">{device.battery_percent ?? latest?.battery_percent ?? '—'}%</span></div>
                 <div className="flex items-center gap-2 text-slate-400"><Zap size={14} className="text-blue-400" /> <span className="text-[10px] font-bold uppercase">{device.source}</span></div>
               </div>
               {latest && <p className="text-[10px] text-slate-600 mt-3">Målt {new Date(latest.measured_at).toLocaleString('no-NO')}</p>}
