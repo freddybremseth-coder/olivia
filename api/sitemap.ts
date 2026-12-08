@@ -51,6 +51,7 @@ export default async function handler(_req: IncomingMessage, res: ServerResponse
     '/olivenolje-for-restauranter',
     '/bordoliven-fra-biar',
     '/magasin',
+    '/livet-pa-landet',
     '/artikler',
     '/blogg',
     '/oppskrifter',
