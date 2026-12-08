@@ -1,0 +1,111 @@
+name: Olivia field journal SQL tests
+on:
+  pull_request:
+    paths:
+      - 'supabase_migrations/**'
+      - '.github/workflows/field-journal-sql.yml'
+  push:
+    branches: [feat/olivia-field-journal]
+permissions:
+  contents: read
+jobs:
+  sql:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: local-test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: local-test-only
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Prepare isolated fixture schema
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
+          CREATE SCHEMA olivia; CREATE SCHEMA olivia_private; CREATE SCHEMA auth;
+          CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('test.uid',true),'')::uuid $$;
+          CREATE FUNCTION olivia_private.is_internal_user() RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT auth.uid() = '00000000-0000-0000-0000-000000000001'::uuid $$;
+          GRANT USAGE ON SCHEMA olivia,olivia_private,auth TO authenticated,anon;
+          CREATE TABLE olivia.parcels(id text PRIMARY KEY);
+          CREATE TABLE olivia.equipment(id text PRIMARY KEY);
+          CREATE TABLE olivia.irrigation_events(id text PRIMARY KEY);
+          CREATE TABLE olivia.batches(id text PRIMARY KEY, parcel_id text, harvest_date text);
+          CREATE TABLE olivia.harvest_records(id text PRIMARY KEY,parcel_id text,date text,harvested_at timestamptz,batch_id text);
+          CREATE TABLE olivia.product_lots(id text PRIMARY KEY,lot_code text,product_id text);
+          CREATE TABLE olivia.product_lot_sources(lot_id text,batch_id text,PRIMARY KEY(lot_id,batch_id));
+          CREATE TABLE olivia.commerce_orders(id text PRIMARY KEY,status text,shipped_at timestamptz,delivered_at timestamptz);
+          CREATE TABLE olivia.commerce_order_items(id text PRIMARY KEY,order_id text,lot_id text,batch_id text);
+          CREATE TABLE olivia.commerce_shipments(id text PRIMARY KEY,order_id text,status text,shipped_at timestamptz,delivered_at timestamptz);
+          GRANT SELECT ON ALL TABLES IN SCHEMA olivia TO authenticated;
+          GRANT INSERT,UPDATE ON olivia.batches,olivia.harvest_records TO authenticated;
+          SQL
+      - name: Apply exact PR migrations
+        run: |
+          for f in supabase_migrations/20261208_0{13,14,15,16,17,18,19}_*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
+      - name: Verify field safety and access
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO olivia.parcels VALUES ('p1'),('p2');
+          INSERT INTO olivia.batches VALUES ('old','p1','2026-10-10'),('clean','p2','2026-10-10');
+          INSERT INTO olivia.harvest_records VALUES ('h1','p1','2026-10-10',NULL,'old');
+          INSERT INTO olivia.product_lots VALUES ('lot1','L1','oil');
+          INSERT INTO olivia.product_lot_sources VALUES ('lot1','old'),('lot1','clean');
+          INSERT INTO olivia.commerce_orders(id,status) VALUES ('o1','draft'),('o2','draft');
+          INSERT INTO olivia.commerce_order_items VALUES ('i1','o1','lot1',NULL),('i2','o2',NULL,'clean');
+          SET ROLE authenticated;
+          SELECT set_config('test.uid','00000000-0000-0000-0000-000000000001',false);
+          INSERT INTO olivia.field_operations(id,group_id,operation_type,date,parcel_id,treated_area_m2,product_name,safety_interval_days,applicator_name) VALUES ('f1','g1','phytosanitary','2026-10-01','p1',100,'test',21,'worker');
+          DO $$ BEGIN
+            BEGIN
+              INSERT INTO olivia.harvest_records VALUES ('blocked','p1','2026-10-15',NULL,NULL);
+              RAISE EXCEPTION 'expected harvest rejection';
+            EXCEPTION WHEN check_violation THEN NULL; END;
+            BEGIN
+              INSERT INTO olivia.batches VALUES ('blocked','p1','2026-10-15');
+              RAISE EXCEPTION 'expected batch rejection';
+            EXCEPTION WHEN check_violation THEN NULL; END;
+            INSERT INTO olivia.harvest_records VALUES ('allowed','p1','2026-10-22',NULL,NULL);
+            BEGIN
+              DELETE FROM olivia.field_operations WHERE id='f1';
+              RAISE EXCEPTION 'expected deletion rejection';
+            EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+            BEGIN
+              PERFORM olivia.correct_field_operation('f1','Documented correction',(SELECT updated_at FROM olivia.field_operations WHERE id='f1'),'note','worker','R','M',1);
+              RAISE EXCEPTION 'expected interval reduction rejection';
+            EXCEPTION WHEN check_violation THEN NULL; END;
+            PERFORM olivia.correct_field_operation('f1','Documented correction',(SELECT updated_at FROM olivia.field_operations WHERE id='f1'),'note','worker corrected','R','M',21);
+            IF NOT EXISTS (SELECT 1 FROM olivia.field_operation_audit WHERE operation_id='f1' AND action='UPDATE' AND correction_reason='Documented correction' AND old_row->>'applicator_name'='worker') THEN RAISE EXCEPTION 'missing correction audit'; END IF;
+            IF NOT EXISTS (SELECT 1 FROM olivia.field_conflicted_product_lots WHERE lot_id='lot1') THEN RAISE EXCEPTION 'missing mixed lot conflict'; END IF;
+          END $$;
+          SELECT set_config('test.uid','00000000-0000-0000-0000-000000000002',false);
+          DO $$ BEGIN
+            IF EXISTS (SELECT 1 FROM olivia.field_operations) THEN RAISE EXCEPTION 'RLS leak'; END IF;
+            BEGIN
+              PERFORM olivia.correct_field_operation('f1','Unauthorized correction',NULL,'note','worker','R','M',21);
+              RAISE EXCEPTION 'expected unauthorized rejection';
+            EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+          END $$;
+          RESET ROLE;
+          DO $$ BEGIN
+            BEGIN
+              UPDATE olivia.commerce_orders SET status='Sendt' WHERE id='o1';
+              RAISE EXCEPTION 'expected dispatch rejection';
+            EXCEPTION WHEN check_violation THEN NULL; END;
+            BEGIN
+              INSERT INTO olivia.commerce_shipments VALUES ('s1','o1','Sendt',now(),NULL);
+              RAISE EXCEPTION 'expected shipment rejection';
+            EXCEPTION WHEN check_violation THEN NULL; END;
+            UPDATE olivia.commerce_orders SET status='Sendt' WHERE id='o2';
+          END $$;
+          SQL
