@@ -1,6 +1,8 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {fetchRecentFarmObservations,insertFarmObservation} from '../services/farmIoT';
 import type {FarmObservation} from '../types/farmIoT';
+import {fetchPlantHealthWeather,screenPlantHealth} from '../services/plantHealthWeather';
+import type {Screening} from '../services/plantHealthWeather';
 import type {Parcel} from '../types';
 
 const prefix='Plantehelse · ';
@@ -9,6 +11,15 @@ type Kind=keyof typeof labels;
 const cls='w-full rounded-xl border border-white/10 bg-[#181818] p-3 text-white';
 export default function PlantHealthView({parcels}:{parcels:Parcel[]}){
  const [rows,setRows]=useState<FarmObservation[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[saving,setSaving]=useState(false),[kind,setKind]=useState<Kind>('fly'),[parcel,setParcel]=useState(''),[message,setMessage]=useState('');
+ const [weatherParcel,setWeatherParcel]=useState(''),[weather,setWeather]=useState<{fly:Screening;repilo:Screening;checked:string;parcelId:string}|null>(null),[weatherError,setWeatherError]=useState(''),[weatherLoading,setWeatherLoading]=useState(false),[revision,setRevision]=useState(0);
+ const selected=parcels.find(p=>p.id===weatherParcel);
+ const lat=selected?.lat,lon=selected?.lon;
+ useEffect(()=>{setWeather(null);setWeatherError('');setWeatherLoading(false);if(!weatherParcel)return;
+ if(typeof lat!=='number'||typeof lon!=='number'||!Number.isFinite(lat)||!Number.isFinite(lon)||(lat===0&&lon===0)){setWeatherError('Parsellens koordinater mangler eller er ugyldige. Ingen værvurdering tilgjengelig.');return;}
+ const controller=new AbortController();let active=true;setWeatherLoading(true);
+ fetchPlantHealthWeather(lat,lon,controller.signal).then(hours=>{if(active)setWeather({...screenPlantHealth(hours),checked:new Date().toISOString(),parcelId:weatherParcel})}).catch(()=>{if(active)setWeatherError('Kunne ikke hente værvarsel. Risiko er ikke vurdert.');}).finally(()=>{if(active)setWeatherLoading(false)});
+ return()=>{active=false;controller.abort()};
+ },[weatherParcel,lat,lon,revision]);
  const pending=useRef<string|null>(null);
  async function load(){setLoading(true);try{const data=await fetchRecentFarmObservations(500,true);setRows(data.filter(o=>o.title.startsWith(prefix)));setError('')}catch(e){setError((e as Error).message||'Kunne ikke hente observasjoner')}finally{setLoading(false)}}
  useEffect(()=>{void load()},[]);
@@ -20,6 +31,10 @@ export default function PlantHealthView({parcels}:{parcels:Parcel[]}){
  setSaving(true);setError('');setMessage('');try{if(!pending.current)pending.current=crypto.randomUUID();await insertFarmObservation({id:pending.current,parcel_id:parcel,category:kind==='repilo'?'disease':'pest',title:prefix+labels[kind],notes,observed_at:date.toISOString()});pending.current=null;form.reset();setMessage('Observasjonen er lagret.');await load()}catch(e){setError((e as Error).message||'Lagring mislyktes; prøv igjen.')}finally{setSaving(false)}}
  const field=(name:string,label:string,type='text',extra:Record<string,unknown>={})=><label className="block text-sm">{label}<input className={cls} name={name} type={type} required {...extra}/></label>;
  return <section className="space-y-5 text-white"><header><h2 className="text-xl font-bold">Plantehelse · Sanidad vegetal</h2><p className="text-slate-400 text-sm">Faktiske feltobservasjoner. Ingen automatisk diagnose eller behandlingsordre.</p></header>
+ <section className="rounded-2xl border border-white/10 p-4 space-y-3"><h3 className="font-bold">Værindikatorer · neste 48 timer</h3><p className="text-sm text-slate-400">Open-Meteo · modellert vær ved parsellens koordinater, ikke lokale sensormålinger.</p><label className="block text-sm">Velg parsell for værvurdering<select className={cls} value={weatherParcel} onChange={e=>setWeatherParcel(e.target.value)}><option value="">Velg parsell</option>{parcels.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><button type="button" disabled={!weatherParcel||weatherLoading} onClick={()=>setRevision(n=>n+1)} className="rounded-xl border border-white/20 px-3 py-2 disabled:opacity-40">Oppdater værvarsel</button>
+ {weatherLoading&&<p role="status">Henter værvarsel…</p>}{weatherError&&<p role="alert" className="text-amber-300">{weatherError}</p>}
+ {weather&&weather.parcelId===weatherParcel&&<><p className="text-xs text-slate-400">Hentet {new Date(weather.checked).toLocaleString('no-NO',{timeZone:'Europe/Madrid'})}</p>{([{label:'Olivenflue',value:weather.fly,unit:'timer i temperaturoptimum'},{label:'Repilo',value:weather.repilo,unit:'timer i lengste estimerte fuktperiode'}]).map(item=><article key={item.label} className="border border-white/10 rounded-xl p-3"><h4 className="font-bold">{item.label}</h4><p className={item.value.status==='favorable'?'text-amber-300':'text-slate-300'}>{item.value.status==='favorable'?'Gunstige værforhold registrert i prognosen':item.value.status==='insufficient'?'Utilstrekkelig datagrunnlag':'Valgt værindikator ikke påvist'}</p>{item.value.status!=='insufficient'&&<p>{item.value.hours} {item.unit}</p>}<p className="text-sm text-slate-400">{item.value.note}</p></article>)}</>}
+ <p className="text-xs text-slate-400">Fravær av værindikator er ikke lav risiko. Kontroller feller, frukt og blader. Ingen automatisk diagnose eller behandlingsanbefaling.</p></section>
  {error&&<p role="alert" className="text-red-300">{error}</p>}{message&&<p role="status" className="text-green-300">{message}</p>}
  <form onSubmit={save} className="space-y-3 rounded-2xl border border-white/10 p-4"><fieldset disabled={saving} className="space-y-3"><label className="block">Parsell<select required className={cls} value={parcel} onChange={e=>setParcel(e.target.value)}><option value="">Velg parsell</option>{parcels.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><label className="block">Observasjonstype<select className={cls} value={kind} onChange={e=>setKind(e.target.value as Kind)}>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
  {field('observed','Faktisk observasjonstid (lokal tid)','datetime-local')}
