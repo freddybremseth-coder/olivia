@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/livet-pa-landet",
+      "destination": "/api/public-social-feed"
+    },
+    {
+      "source": "/livet-pa-landet/",
+      "destination": "/api/public-social-feed"
+    },
+    {
       "source": "/magasin",
       "destination": "/api/public-listing?destination=magasin"
     },
