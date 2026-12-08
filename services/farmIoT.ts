@@ -321,7 +321,7 @@ export function isSensorReadingOperationallyUsable(
   reading:Pick<SensorReading,'measured_at'|'quality_score'|'source'>,
   now=new Date()
 ):boolean{
-  return reading.source!=='simulation'&&isSensorReadingFresh(reading,SENSOR_ACTION_MAX_AGE_HOURS,now)&&isSensorReadingQualityAcceptable(reading);
+  return !['simulation','simulated','demo','mock','test'].includes(String(reading.source||'').trim().toLowerCase())&&isSensorReadingFresh(reading,SENSOR_ACTION_MAX_AGE_HOURS,now)&&isSensorReadingQualityAcceptable(reading);
 }
 
 function latestByType(readings: SensorReading[], type: SensorType, now=new Date()): SensorReading | undefined {
