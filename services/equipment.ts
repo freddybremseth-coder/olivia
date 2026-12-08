@@ -18,6 +18,8 @@ export interface EquipmentItem {
   purchasePrice?: number;
   estimatedValue?: number;
   serialNumber?: string;
+  romaNumber?: string;
+  lastInspection?: string;
   location?: string;
   notes?: string;
 }
@@ -49,6 +51,8 @@ function rowToEquipment(row: any): EquipmentItem {
     purchasePrice: row.purchase_price !== null && row.purchase_price !== undefined ? Number(row.purchase_price) : undefined,
     estimatedValue: row.estimated_value !== null && row.estimated_value !== undefined ? Number(row.estimated_value) : undefined,
     serialNumber: row.serial_number ?? undefined,
+    romaNumber: row.roma_number ?? undefined,
+    lastInspection: row.last_inspection ?? undefined,
     location: row.location ?? undefined,
     notes: row.notes ?? undefined,
   };
@@ -70,6 +74,8 @@ function equipmentToRow(item: EquipmentItem) {
     purchase_price: item.purchasePrice ?? null,
     estimated_value: item.estimatedValue ?? null,
     serial_number: item.serialNumber ?? null,
+    roma_number: item.romaNumber ?? null,
+    last_inspection: item.lastInspection ?? null,
     location: item.location ?? null,
     notes: item.notes ?? null,
   };
