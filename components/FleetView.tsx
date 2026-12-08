@@ -50,6 +50,8 @@ type EquipmentForm = {
   purchasePrice: string;
   estimatedValue: string;
   serialNumber: string;
+  romaNumber: string;
+  lastInspection: string;
   location: string;
   notes: string;
 };
@@ -87,6 +89,8 @@ function emptyEquipmentForm(): EquipmentForm {
     purchasePrice: '',
     estimatedValue: '',
     serialNumber: '',
+    romaNumber: '',
+    lastInspection: '',
     location: '',
     notes: '',
   };
@@ -132,9 +136,15 @@ function isServiceDue(item: EquipmentItem): boolean {
   return false;
 }
 
-function toEquipmentItem(form: EquipmentForm): EquipmentItem {
+function isServiceSoon(item: EquipmentItem): boolean {
+  if (!item.nextServiceDate || isServiceDue(item) || item.status === 'inactive') return false;
+  const days = (Date.parse(item.nextServiceDate) - Date.parse(today())) / 86400000;
+  return days >= 0 && days <= 30;
+}
+
+function toEquipmentItem(form: EquipmentForm, id?: string): EquipmentItem {
   return {
-    id: `eq-${Date.now()}`,
+    id: id || `eq-${crypto.randomUUID()}`,
     name: form.name.trim(),
     equipmentType: form.equipmentType,
     status: form.status,
@@ -148,6 +158,8 @@ function toEquipmentItem(form: EquipmentForm): EquipmentItem {
     purchasePrice: Number(form.purchasePrice || 0) || undefined,
     estimatedValue: Number(form.estimatedValue || 0) || undefined,
     serialNumber: form.serialNumber || undefined,
+    romaNumber: form.romaNumber.trim() || undefined,
+    lastInspection: form.lastInspection || undefined,
     location: form.location || undefined,
     notes: form.notes || undefined,
   };
@@ -164,6 +176,7 @@ const FleetView: React.FC<FleetViewProps> = () => {
   const [isSavingService, setIsSavingService] = useState(false);
   const [lastRefresh, setLastRefresh] = useState(new Date());
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | undefined>();
   const [equipmentForm, setEquipmentForm] = useState<EquipmentForm>(() => emptyEquipmentForm());
   const [serviceForm, setServiceForm] = useState<ServiceForm>(() => emptyServiceForm());
 
@@ -200,19 +213,28 @@ const FleetView: React.FC<FleetViewProps> = () => {
     return { active, service, broken, value, cost30 };
   }, [equipment, serviceLogs]);
 
+  const openNewEquipment = () => { setEditingId(undefined); setEquipmentForm(emptyEquipmentForm()); setIsEquipmentModalOpen(true); };
+  const editEquipment = (item: EquipmentItem) => {
+    setEditingId(item.id);
+    setEquipmentForm({name:item.name,equipmentType:item.equipmentType,status:item.status,condition:item.condition,trackingUnit:item.trackingUnit,currentValue:String(item.currentValue),lastServiceDate:item.lastServiceDate||'',nextServiceDate:item.nextServiceDate||'',nextServiceValue:item.nextServiceValue?.toString()||'',purchaseDate:item.purchaseDate||'',purchasePrice:item.purchasePrice?.toString()||'',estimatedValue:item.estimatedValue?.toString()||'',serialNumber:item.serialNumber||'',romaNumber:item.romaNumber||'',lastInspection:item.lastInspection||'',location:item.location||'',notes:item.notes||''});
+    setIsEquipmentModalOpen(true);
+  };
   const saveEquipment = async () => {
     setErrorMessage(null);
     if (!equipmentForm.name.trim() || !equipmentForm.equipmentType) {
       setErrorMessage('Navn og type må fylles ut før lagring.');
       return;
     }
+    if (equipmentForm.lastInspection && equipmentForm.lastInspection > today()) { setErrorMessage('Siste inspeksjon kan ikke være i fremtiden.'); return; }
+    if (equipmentForm.lastServiceDate && equipmentForm.nextServiceDate && equipmentForm.nextServiceDate < equipmentForm.lastServiceDate) { setErrorMessage('Neste service kan ikke være før siste service.'); return; }
     setIsSavingEquipment(true);
     try {
-      const saved = await upsertEquipment(toEquipmentItem(equipmentForm));
-      setEquipment(prev => [saved, ...prev]);
+      const saved = await upsertEquipment(toEquipmentItem(equipmentForm, editingId));
+      setEquipment(prev => editingId ? prev.map(item => item.id === saved.id ? saved : item) : [saved, ...prev]);
       setLoadState('supabase');
       setIsEquipmentModalOpen(false);
       setEquipmentForm(emptyEquipmentForm());
+      setEditingId(undefined);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Utstyret ble ikke lagret i Supabase.');
     } finally {
@@ -292,7 +314,7 @@ const FleetView: React.FC<FleetViewProps> = () => {
           <div className="flex flex-wrap gap-2">
             <button onClick={loadData} disabled={isLoading} className="p-3.5 glass border border-white/10 rounded-2xl text-[#d9b657] hover:bg-white/5 transition-all disabled:opacity-50">{isLoading ? <Loader2 size={18} className="animate-spin" /> : <RefreshCcw size={18} />}</button>
             <button onClick={() => setIsServiceModalOpen(true)} disabled={!equipment.length} className="bg-white/10 hover:bg-white/15 disabled:opacity-40 text-white px-5 py-3.5 rounded-2xl font-bold transition-all flex items-center gap-2"><Wrench size={18} /> Registrer service</button>
-            <button onClick={() => setIsEquipmentModalOpen(true)} className="bg-[#d9b657] hover:bg-[#f0cf70] text-black px-5 py-3.5 rounded-2xl font-bold transition-all shadow-xl shadow-[#d9b657]/20 flex items-center gap-2"><Plus size={20} /> Registrer utstyr</button>
+            <button onClick={openNewEquipment} className="bg-[#d9b657] hover:bg-[#f0cf70] text-black px-5 py-3.5 rounded-2xl font-bold transition-all shadow-xl shadow-[#d9b657]/20 flex items-center gap-2"><Plus size={20} /> Registrer utstyr</button>
           </div>
         </div>
       </div>
@@ -316,7 +338,7 @@ const FleetView: React.FC<FleetViewProps> = () => {
           <Tractor className="mx-auto text-[#d9b657] mb-3" size={34} />
           <h4 className="text-white font-bold text-lg">Ingen maskiner eller utstyr registrert ennå</h4>
           <p className="text-sm text-slate-400 mt-2 max-w-xl mx-auto leading-relaxed">Registrer traktor, tilhenger, vanningspumpe, tank, verktøy eller høsteutstyr. Det opprettes ikke demo-utstyr.</p>
-          <button onClick={() => setIsEquipmentModalOpen(true)} className="mt-5 bg-[#d9b657] hover:bg-[#f0cf70] text-black px-5 py-3 rounded-2xl font-bold inline-flex items-center gap-2"><Plus size={18} /> Registrer første utstyr</button>
+          <button onClick={openNewEquipment} className="mt-5 bg-[#d9b657] hover:bg-[#f0cf70] text-black px-5 py-3 rounded-2xl font-bold inline-flex items-center gap-2"><Plus size={18} /> Registrer første utstyr</button>
         </div>
       ) : null}
 
@@ -335,12 +357,13 @@ const FleetView: React.FC<FleetViewProps> = () => {
                       <p className="text-[10px] text-slate-500 uppercase font-bold tracking-widest mt-1">{item.equipmentType} · {item.location || 'ingen plassering'}</p>
                     </div>
                   </div>
-                  <button onClick={() => removeEquipment(item.id)} className="text-slate-500 hover:text-red-400"><Trash2 size={16} /></button>
+                  <div className="flex gap-3"><button className="text-[#d9b657] text-sm" onClick={() => editEquipment(item)}>Rediger</button><button onClick={() => { if (window.confirm('Slette utstyr og eventuell tilknyttet servicehistorikk?')) void removeEquipment(item.id); }} className="text-slate-500 hover:text-red-400"><Trash2 size={16} /></button></div>
                 </div>
 
                 <div className="flex flex-wrap gap-2 mt-4">
                   <span className={`text-[10px] px-3 py-1 rounded-full border font-bold uppercase tracking-widest ${statusClass(item.status)}`}>{statusLabel(item.status)}</span>
                   <span className="text-[10px] px-3 py-1 rounded-full border border-white/10 bg-white/5 text-slate-300 font-bold uppercase tracking-widest">{conditionLabel(item.condition)}</span>
+                  {isServiceSoon(item) && <span className="text-xs text-amber-300">Service innen 30 dager</span>}
                   {due && <span className="text-[10px] px-3 py-1 rounded-full border border-yellow-500/25 bg-yellow-500/10 text-yellow-300 font-bold uppercase tracking-widest">Service nå</span>}
                 </div>
 
@@ -351,6 +374,7 @@ const FleetView: React.FC<FleetViewProps> = () => {
                   <Metric label="Neste verdi" value={item.nextServiceValue !== undefined ? item.nextServiceValue.toLocaleString('no-NO') : '—'} />
                 </div>
 
+                <div className="grid grid-cols-2 gap-3 mt-3"><Metric label="ROMA" value={item.romaNumber || '—'} /><Metric label="Siste ITEAF" value={item.lastInspection || '—'} /></div>
                 {item.notes && <p className="text-sm text-slate-400 mt-4 leading-relaxed">{item.notes}</p>}
 
                 <div className="mt-5 pt-4 border-t border-white/10">
@@ -364,12 +388,13 @@ const FleetView: React.FC<FleetViewProps> = () => {
       )}
 
       {isEquipmentModalOpen && (
-        <div className="fixed inset-0 z-[2000] flex items-end md:items-center justify-center p-0 md:p-4 bg-black/80 backdrop-blur-md"><div className="glass w-full md:max-w-3xl rounded-t-[2.5rem] md:rounded-[2.5rem] p-6 md:p-8 border border-white/20 shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto"><ModalHeader title="Registrer utstyr" onClose={() => setIsEquipmentModalOpen(false)} />
+        <div className="fixed inset-0 z-[2000] flex items-end md:items-center justify-center p-0 md:p-4 bg-black/80 backdrop-blur-md"><div className="glass w-full md:max-w-3xl rounded-t-[2.5rem] md:rounded-[2.5rem] p-6 md:p-8 border border-white/20 shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto"><ModalHeader title={editingId ? "Rediger utstyr" : "Registrer utstyr"} onClose={() => setIsEquipmentModalOpen(false)} />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3"><Field label="Navn *" help="F.eks. traktor, pumpe, tank eller høsteutstyr."><input className={inputClass} value={equipmentForm.name} onChange={e => setEquipmentForm(p => ({ ...p, name: e.target.value }))} placeholder="Traktor / vannpumpe" /></Field><Field label="Type *" help="Kategori for utstyret."><select className={inputClass} value={equipmentForm.equipmentType} onChange={e => setEquipmentForm(p => ({ ...p, equipmentType: e.target.value }))}><option className="bg-slate-900" value="tractor">Traktor</option><option className="bg-slate-900" value="pump">Pumpe</option><option className="bg-slate-900" value="irrigation">Vanning</option><option className="bg-slate-900" value="harvest">Høsting</option><option className="bg-slate-900" value="vehicle">Kjøretøy</option><option className="bg-slate-900" value="tool">Verktøy</option><option className="bg-slate-900" value="other">Annet</option></select></Field></div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3"><Field label="Status" help="Driftsstatus."><select className={inputClass} value={equipmentForm.status} onChange={e => setEquipmentForm(p => ({ ...p, status: e.target.value as EquipmentStatus }))}><option className="bg-slate-900" value="active">Aktiv</option><option className="bg-slate-900" value="service">Service</option><option className="bg-slate-900" value="broken">Ødelagt</option><option className="bg-slate-900" value="inactive">Inaktiv</option></select></Field><Field label="Tilstand" help="Visuell/teknisk tilstand."><select className={inputClass} value={equipmentForm.condition} onChange={e => setEquipmentForm(p => ({ ...p, condition: e.target.value as EquipmentCondition }))}><option className="bg-slate-900" value="excellent">Svært god</option><option className="bg-slate-900" value="good">God</option><option className="bg-slate-900" value="fair">Middels</option><option className="bg-slate-900" value="poor">Dårlig</option></select></Field><Field label="Måleenhet" help="Timer, km, liter eller annet."><input className={inputClass} value={equipmentForm.trackingUnit} onChange={e => setEquipmentForm(p => ({ ...p, trackingUnit: e.target.value }))} /></Field><Field label="Nåverdi" help="Driftstimer/km osv."><input type="number" className={inputClass} value={equipmentForm.currentValue} onChange={e => setEquipmentForm(p => ({ ...p, currentValue: e.target.value }))} /></Field></div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3"><Field label="Sist service" help="Valgfritt."><input type="date" className={inputClass} value={equipmentForm.lastServiceDate} onChange={e => setEquipmentForm(p => ({ ...p, lastServiceDate: e.target.value }))} /></Field><Field label="Neste service dato" help="Valgfritt."><input type="date" className={inputClass} value={equipmentForm.nextServiceDate} onChange={e => setEquipmentForm(p => ({ ...p, nextServiceDate: e.target.value }))} /></Field><Field label="Neste service verdi" help="F.eks. timer/km."><input type="number" className={inputClass} value={equipmentForm.nextServiceValue} onChange={e => setEquipmentForm(p => ({ ...p, nextServiceValue: e.target.value }))} /></Field></div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3"><Field label="Kjøpsdato" help="Valgfritt."><input type="date" className={inputClass} value={equipmentForm.purchaseDate} onChange={e => setEquipmentForm(p => ({ ...p, purchaseDate: e.target.value }))} /></Field><Field label="Kjøpspris" help="Valgfritt."><input type="number" className={inputClass} value={equipmentForm.purchasePrice} onChange={e => setEquipmentForm(p => ({ ...p, purchasePrice: e.target.value }))} /></Field><Field label="Estimert verdi" help="Valgfritt."><input type="number" className={inputClass} value={equipmentForm.estimatedValue} onChange={e => setEquipmentForm(p => ({ ...p, estimatedValue: e.target.value }))} /></Field></div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3"><Field label="Serienummer" help="Valgfritt."><input className={inputClass} value={equipmentForm.serialNumber} onChange={e => setEquipmentForm(p => ({ ...p, serialNumber: e.target.value }))} /></Field><Field label="Plassering" help="F.eks. Biar, pumpehus, lager."><input className={inputClass} value={equipmentForm.location} onChange={e => setEquipmentForm(p => ({ ...p, location: e.target.value }))} /></Field></div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3"><Field label="ROMA-nummer" help="Registreringsnummer dersom relevant."><input className={inputClass} value={equipmentForm.romaNumber} onChange={e => setEquipmentForm(p => ({ ...p, romaNumber:e.target.value }))}/></Field><Field label="Siste ITEAF-inspeksjon" help="Registrer faktisk inspeksjonsdato dersom relevant."><input type="date" max={today()} className={inputClass} value={equipmentForm.lastInspection} onChange={e => setEquipmentForm(p => ({ ...p, lastInspection:e.target.value }))}/></Field></div>
           <Field label="Notat" help="Vedlikehold, forsikring, eierforhold eller teknisk info."><textarea className="w-full min-h-[110px] bg-black/40 border border-white/10 rounded-2xl px-5 py-4 text-white focus:outline-none focus:border-[#d9b657]/60" value={equipmentForm.notes} onChange={e => setEquipmentForm(p => ({ ...p, notes: e.target.value }))} /></Field>
           <button onClick={saveEquipment} disabled={isSavingEquipment} className="w-full bg-[#d9b657] text-black font-bold py-5 rounded-[2rem] text-lg shadow-2xl hover:bg-[#f0cf70] transition-all flex items-center justify-center gap-2 disabled:opacity-50">{isSavingEquipment ? <Loader2 size={20} className="animate-spin" /> : <Save size={20} />} Lagre utstyr</button>
         </div></div>
