@@ -410,6 +410,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onRegister }) => {
     ['Historien', '/om-dona-anna'],
     ['Kunnskap', '/kunnskap-og-boker'],
     ['Magasin', '/magasin'],
+    ['Livet på landet', '/livet-pa-landet'],
   ];
 
   return (
