@@ -32,12 +32,13 @@ import {
   type FarmInputEvidenceLine,
   type RainMeasurement,
 } from '../services/farmJournal';
+import FieldJournalView from './FieldJournalView';
 import FarmQuestionsPanel from './FarmQuestionsPanel';
 import OliveKnowledgePanel from './OliveKnowledgePanel';
 import EstablishmentPlanningPanel from './EstablishmentPlanningPanel';
 import { fetchFarmIntelligenceSummary, fetchFarmKnowledge, type FarmKnowledgeItem } from '../services/farmIntelligence';
 
-export type FarmJournalTab='timeline'|'inbox'|'yearwheel'|'rain'|'photos'|'inputs'|'learning';
+export type FarmJournalTab='timeline'|'inbox'|'yearwheel'|'rain'|'photos'|'inputs'|'learning'|'field_operations';
 type Tab=FarmJournalTab;
 
 const MONTHS=['Januar','Februar','Mars','April','Mai','Juni','Juli','August','September','Oktober','November','Desember'];
@@ -541,10 +542,11 @@ const FarmJournalView:React.FC<{
     <div className="flex gap-2 overflow-x-auto pb-1">
       {([
         ['timeline','Driftstidslinje',ShieldCheck],['inbox','Dokumentskanning',ScanLine],['yearwheel','Årshjul',CalendarDays],
-        ['rain','Regn',CloudRain],['photos','Bilder / video',ImageIcon],['inputs','Sprøytemidler & gjødsel',PackageSearch],['learning','Spørsmål / læring',Brain]
+        ['rain','Regn',CloudRain],['photos','Bilder / video',ImageIcon],['inputs','Sprøytemidler & gjødsel',PackageSearch],['field_operations','Cuaderno de campo',FileText],['learning','Spørsmål / læring',Brain]
       ] as [Tab,string,any][]).map(([id,label,Icon])=><button key={id} onClick={()=>setTab(id)} className={'whitespace-nowrap rounded-xl px-4 py-3 text-xs font-bold flex items-center gap-2 border '+(tab===id?'bg-green-500 text-black border-green-400':'bg-white/5 text-slate-300 border-white/10')}><Icon size={15}/>{label}</button>)}
     </div>
 
+    {tab==='field_operations'&&<FieldJournalView parcels={parcels}/>}
     {tab==='timeline'&&<div className="space-y-3">
       <div className="flex items-end justify-between gap-4"><div><p className="text-[10px] uppercase tracking-widest font-black text-green-400">Fasit</p><h3 className="text-xl font-black text-white">Hva er gjort, observert og planlagt?</h3></div><button onClick={()=>setTab('inbox')} className="rounded-xl bg-green-500 px-4 py-2.5 text-xs font-black text-black flex items-center gap-2"><Plus size={14}/> Legg inn kilde</button></div>
       {events.map(event=><div key={event.id} className="glass rounded-2xl border border-white/10 p-4">
