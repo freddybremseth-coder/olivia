@@ -515,7 +515,6 @@ function sanitizeComprehensiveAnalysis(raw: Partial<ComprehensiveAnalysisResult>
 }
 
 export class GeminiService {
-  private cache = new Map<string, CadastralDetails>();
 
   private getClaudeKey(): string | null {
     if (typeof localStorage === 'undefined') return null;
@@ -856,68 +855,10 @@ export class GeminiService {
     );
   }
 
-  async analyzeParcelCadastre(searchQueryOrCoords: string, lang: string = 'no'): Promise<CadastralDetails> {
-    const cacheKey = searchQueryOrCoords.trim().toUpperCase();
-    if (this.cache.has(cacheKey)) {
-      return this.cache.get(cacheKey)!;
-    }
-
-    const ai = this.getAI();
-    try {
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: `Du er en spesialisert agent for spansk eiendomsinformasjon (Catastro).
-        OPPGAVE: Identifiser matrikkeldata for følgende forespørsel: "${searchQueryOrCoords}".
-
-        INSTRUKSER:
-        1. Bruk Google Search til å finne offisielle matrikkeldata fra Sede Electrónica del Catastro.
-        2. Identifiser "Referencia Catastral" (20 tegn) og arealet i m2.
-        3. Hvis forespørselen er for Biar, Alicante, starter referansen ofte med 03040A.
-        4. Returner nøyaktige GPS-koordinater (lat/lon) for senteret av parsellen.
-
-        Returner KUN JSON:
-        {
-          "cadastralId": "20 tegn",
-          "municipalityCode": "3 siffer",
-          "provinceCode": "2 siffer",
-          "areaSqm": antall_m2,
-          "treeCount": estimert_trær,
-          "neighbors": [],
-          "landUse": "Klassifisering",
-          "soilQuality": "Beskrivelse",
-          "municipality": "Navn",
-          "latitude": float,
-          "longitude": float,
-          "description": "Kort sammendrag"
-        }`,
-        config: {
-          tools: [{ googleSearch: {} }],
-          temperature: 0.1,
-        }
-      });
-      
-      const text = response.text || "";
-      const jsonMatch = text.match(/\{[\s\S]*?\}/);
-      
-      if (jsonMatch) {
-        const data = JSON.parse(jsonMatch[0]) as CadastralDetails;
-        
-        if (!data.cadastralId || data.cadastralId.length < 14) {
-          throw new Error("Fant ikke en gyldig matrikkelreferanse. Vennligst sjekk Polígono/Parcela.");
-        }
-        
-        this.cache.set(cacheKey, data);
-        return data;
-      }
-      
-      throw new Error("Kunne ikke tyde svaret fra matrikkelregisteret.");
-    } catch (error: any) {
-      console.error("Cadastral Analysis Error:", error);
-      if (error.message?.includes('500') || error.message?.includes('xhr')) {
-        throw new Error("Tilkoblingsproblem mot spanske registre. Prøv igjen om noen sekunder.");
-      }
-      throw error;
-    }
+  /** Legacy compatibility entry point. Cadastral facts must come from Catastro, never AI. */
+  async analyzeParcelCadastre(searchQueryOrCoords: string, _lang: string = 'no'): Promise<CadastralDetails> {
+    const {lookupCadastralReference}=await import('./cadastralLookup');
+    return lookupCadastralReference(searchQueryOrCoords);
   }
 
   async adjustRecipe(currentRecipe: Partial<Recipe>, prompt: string, lang: string = 'no', flavorTarget?: string): Promise<Partial<Recipe>> {
