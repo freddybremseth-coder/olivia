@@ -11,7 +11,7 @@ import { Parcel, Language } from '../types';
 import { ParcelSigpacProfile, FarmSigpacSummary } from './ParcelSigpacProfile';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { geminiService, CadastralDetails } from '../services/geminiService';
+import type { CadastralDetails } from '../services/geminiService';
 import { sedecService } from '../services/sedecService';
 import { useTranslation } from '../services/i18nService';
 import { MUNICIPALITIES, Municipality, PROVINCE_CODE_MAP } from '../data/es_municipalities';
@@ -424,13 +424,15 @@ const FarmMap: React.FC<FarmMapProps> = ({ parcels, onParcelSave, onParcelDelete
       const { lat, lng } = e.latlng;
       setIsAnalyzing(true);
       setAnalyzedDetails(null);
+      setDrawingCoords([]);
       drawingLayerRef.current.clearLayers();
       try {
         setAnalysisStatus('Henter matrikkelreferanse...');
         const { rc, address } = await sedecService.getParcelRC(lat, lng);
 
         setAnalysisStatus('Henter grenser...');
-        const polygon = await sedecService.getParcelPolygon(rc, [lat, lng]);
+        const polygon = await sedecService.getParcelPolygon(rc);
+        if (!polygon) throw new Error('Catastro fant referansen, men grensene er utilgjengelige. Prøv igjen senere.');
 
         let areaSqm = 0;
         let landUse = 'Ukjent';
@@ -558,8 +560,13 @@ const FarmMap: React.FC<FarmMapProps> = ({ parcels, onParcelSave, onParcelDelete
     setIsVerifying(true);
     setVerifyStatus(null);
     try {
-      const details = await geminiService.analyzeParcelCadastre(selectedParcel.cadastralId || '', language);
-      if (details.cadastralId === selectedParcel.cadastralId) {
+      const ref = (selectedParcel.cadastralId || '').replace(/\s/g, '').toUpperCase().slice(0,14);
+      if (!/^[A-Z0-9]{14}$/.test(ref)) throw new Error('Ugyldig matrikkelreferanse');
+      const polygon = await sedecService.getParcelPolygon(ref);
+      if (!polygon) throw new Error('Grenser ikke tilgjengelige');
+      const center = turf.pointOnFeature(turf.polygon([polygon.map(p => [p[1],p[0]])])).geometry.coordinates;
+      const verified = await sedecService.getParcelRC(center[1],center[0]);
+      if (verified.rc.slice(0,14).toUpperCase() === ref) {
         setVerifyStatus({ success: true, message: "Matrikkeldata verifisert OK" });
       } else {
         setVerifyStatus({ success: false, message: "Data avviker fra registeret" });
@@ -576,7 +583,8 @@ const FarmMap: React.FC<FarmMapProps> = ({ parcels, onParcelSave, onParcelDelete
     setAnalysisStatus('Verifiserer grenser og areal...');
 
     setAnalysisStatus('Tegner eiendomsgrenser...');
-    const finalPolygon = polygonCoords || await sedecService.getParcelPolygon(details.cadastralId, [details.latitude, details.longitude]);
+    const finalPolygon = polygonCoords || await sedecService.getParcelPolygon(details.cadastralId);
+    if (!finalPolygon) throw new Error('Catastro-grenser er utilgjengelige.');
 
     // Compute area from polygon if API returned 0 or missing
     if ((!details.areaSqm || details.areaSqm <= 0) && finalPolygon && finalPolygon.length > 2) {
@@ -641,9 +649,32 @@ const FarmMap: React.FC<FarmMapProps> = ({ parcels, onParcelSave, onParcelDelete
           return;
         }
       }
-      // Fallback til Gemini AI-søk
-      const details = await geminiService.analyzeParcelCadastre(query.trim().toUpperCase(), language);
-      await processCadastralDetails(details);
+      // Direct authoritative lookup; no generative AI.
+      const raw=query.trim();
+      const rc=raw.replace(/\s/g,'').toUpperCase();
+      const coord=raw.match(/^(-?\d+(?:\.\d+)?)\s*[,;]\s*(-?\d+(?:\.\d+)?)$/);
+      let ref:string,address='Ukjent';
+      if(coord){
+        const lat=Number(coord[1]),lon=Number(coord[2]);
+        if(Math.abs(lat)>90||Math.abs(lon)>180)throw new Error('Ugyldige koordinater. Bruk breddegrad, lengdegrad.');
+        const result=await sedecService.getParcelRC(lat,lon);ref=result.rc.slice(0,14).toUpperCase();address=result.address||'Ukjent';
+      }else if(/^[A-Z0-9]{14}([A-Z0-9]{6})?$/.test(rc)){ref=rc.slice(0,14);}
+      else throw new Error('Bruk matrikkelreferanse (14 eller 20 tegn), koordinater (lat, lon), eller kommune, pol X, par Y. Adressesøk med fritekst er ikke tilgjengelig.');
+      const polygon=await sedecService.getParcelPolygon(ref);
+      if(!polygon)throw new Error('Fant ikke offisielle eiendomsgrenser hos Catastro.');
+      const poly=turf.polygon([polygon.map(p=>[p[1],p[0]])]);
+      const center=turf.pointOnFeature(poly).geometry.coordinates;
+      const verified=await sedecService.getParcelRC(center[1],center[0]);
+      if(verified.rc.slice(0,14).toUpperCase()!==ref)throw new Error('Matrikkelreferansen kunne ikke verifiseres mot grensene.');
+      address=verified.address||address;
+      let areaSqm=Math.round(turf.area(poly)),landUse='Ukjent';
+      if(/^[0-9]{5}[A-Z]/.test(ref)){
+        try{
+          const data=await sedecService.getAlphanumericDataByCode(ref.slice(0,2),String(parseInt(ref.slice(2,5),10)),String(parseInt(ref.slice(6,9),10)),String(parseInt(ref.slice(9,14),10)));
+          if(data.cadastralId?.slice(0,14)===ref){if(data.areaSqm>0)areaSqm=data.areaSqm;landUse=data.landUse||landUse;address=data.address||address;}
+        }catch{/* official geometry still available */}
+      }
+      await processCadastralDetails({cadastralId:ref,areaSqm,address,municipality:address.split(',')[0]||'Ukjent',latitude:center[1],longitude:center[0],landUse,description:null,soilQuality:null,treeCount:0},polygon);
     } catch (err: any) {
       alert(err.message || "Kunne ikke identifisere eiendommen.");
     } finally {
@@ -917,7 +948,7 @@ const FarmMap: React.FC<FarmMapProps> = ({ parcels, onParcelSave, onParcelDelete
               <Search size={18} className="text-slate-400" />
               <input
                 type="text"
-                placeholder="Søk matrikkel, adresse, koordinater..."
+                placeholder="Søk matrikkel, koordinater, kommune/pol/par..."
                 className="bg-transparent text-sm text-white w-full py-2.5 focus:outline-none placeholder:text-slate-500"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
