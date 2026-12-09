@@ -1,3 +1,4 @@
+import {getAiMode,providerOrder,assertAiProvider,type AiProvider} from './aiPolicy';
 
 import { GoogleGenAI, Type } from "@google/genai";
 import { Sensor, Recipe, Ingredient } from "../types";
@@ -531,6 +532,7 @@ export class GeminiService {
   private useClaudeProxy(): boolean { return !this.getClaudeKey(); }
 
   private getAI() {
+    assertAiProvider('gemini');
     if (this.useGeminiProxy()) {
       // Point the SDK at our proxy; the placeholder key is never used upstream.
       return new GoogleGenAI({
@@ -609,6 +611,7 @@ export class GeminiService {
   }
 
   async callClaude(prompt: string, model?: string): Promise<string> {
+    assertAiProvider('claude');
     const tryModel = async (m: string): Promise<string> => {
       const useProxy = this.useClaudeProxy();
       const url = useProxy ? ANTHROPIC_PROXY_URL : 'https://api.anthropic.com/v1/messages';
@@ -655,6 +658,7 @@ export class GeminiService {
 
   /** Vision call to Claude — used as fallback when Gemini quota is hit. */
   private async callClaudeVision(imagesBase64: string[], prompt: string, model?: string): Promise<string> {
+    assertAiProvider('claude');
     const tryModel = async (m: string): Promise<string> => {
       const useProxy = this.useClaudeProxy();
       const url = useProxy ? ANTHROPIC_PROXY_URL : 'https://api.anthropic.com/v1/messages';
@@ -703,6 +707,7 @@ export class GeminiService {
 
   /** Text call to OpenAI Chat Completions — second-tier fallback. */
   async callOpenAI(prompt: string, model: string = DEFAULT_OPENAI_MODEL, json: boolean = false): Promise<string> {
+    assertAiProvider('openai');
     const body: any = {
       model,
       max_tokens: 4096,
@@ -739,6 +744,7 @@ export class GeminiService {
 
   /** Vision call to OpenAI — used as second-tier fallback. Accepts raw base64 OR data-URL. */
   private async callOpenAIVision(imagesBase64: string[], prompt: string, model: string = DEFAULT_OPENAI_VISION_MODEL): Promise<string> {
+    assertAiProvider('openai');
     const content: any[] = imagesBase64.map(data => ({
       type: 'image_url',
       image_url: {
@@ -827,15 +833,12 @@ export class GeminiService {
     const claude = async () => parse(opts.images?.length
       ? await this.callClaudeVision(opts.images,prompt)
       : await this.callClaude(prompt));
-    const providers = this.getClaudeKey()
-      ? [{name:'Claude',call:claude},{name:'OpenAI',call:openai}]
-      : [{name:'OpenAI',call:openai},{name:'Claude',call:claude}];
-    if(this.getGeminiKey()) providers.push({name:'Gemini (lokalt valgt)',call:geminiFn});
-    // Existing Supabase vision bridge may have its own provider configuration.
-    if(opts.images?.length) providers.push({name:'Supabase vision',call:async()=>parse(await this.callSupabaseVision(opts.images!,prompt))});
-    for(const provider of providers){
-      try{return await provider.call();}
-      catch{console.warn('[olivia-ai] Valgfri AI-leverandør utilgjengelig:',provider.name);}
+    const mode=getAiMode();
+    if(mode==='off')throw Error('Valgfri AI er deaktivert i Innstillinger.');
+    const calls:Record<AiProvider,()=>Promise<T>>={openai,claude,gemini:geminiFn};
+    for(const provider of providerOrder(mode,!!this.getClaudeKey())){
+      try{assertAiProvider(provider);return await calls[provider]();}
+      catch{console.warn('[olivia-ai] Valgfri AI-leverandør utilgjengelig:',provider);}
     }
     throw new Error('AI-analyse er midlertidig utilgjengelig. Prøv igjen senere eller sjekk Innstillinger → AI-helsesjekk. Ordinære gårdsregistreringer krever ikke AI.');
   }
@@ -989,20 +992,8 @@ Svar i JSON med feltene: amount (string), unit (string), rationale (string).`;
   }
 
   private async callExpertCritic(prompt:string):Promise<OliveExpertReview>{
-    const fallback={} as OliveExpertReview;
-    try{
-      const text=await this.generateText(prompt);
-      return normalizeExpertReview(this.extractJson<OliveExpertReview>(text,fallback));
-    }catch(primaryError){
-      if(!isSupabaseConfigured)throw primaryError;
-      const {data,error}=await supabase.functions.invoke('ai-proxy',{
-        body:{provider:'gemini',task:'olivia_expert_critic',prompt},
-      });
-      if(error)throw primaryError;
-      const text=String(data?.text||'').trim();
-      if(!text)throw primaryError;
-      return normalizeExpertReview(this.extractJson<OliveExpertReview>(text,fallback));
-    }
+    const text=await this.generateText(prompt);
+    return normalizeExpertReview(this.extractJson<OliveExpertReview>(text));
   }
 
   private needsComprehensiveCritic(result:ComprehensiveAnalysisResult){
