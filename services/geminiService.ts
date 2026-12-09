@@ -806,91 +806,42 @@ export class GeminiService {
    * @param opts.json     Append "Return ONLY valid JSON" hint to prompt.
    * @param opts.images   Optional base64 images — switches to vision fallback.
    */
+  // Optional AI: use existing server-side provider routes first. Gemini is
+  // opt-in via an explicitly configured legacy key, not a runtime prerequisite.
   private async runWithFallback<T>(
     geminiFn: () => Promise<T>,
     fallbackPrompt: string,
     parser: (text: string) => T,
     opts: { json?: boolean; images?: string[] } = {},
   ): Promise<T> {
-    let geminiErrMsg = '';
-    try {
-      return await geminiFn();
-    } catch (e: any) {
-      geminiErrMsg = e?.message || String(e);
-      if (!shouldFallback(e)) throw e;
-      console.warn('[geminiService] Gemini failed (quota/model/server), attempting Claude fallback…', geminiErrMsg);
-    }
-
-    const promptForFallback = opts.json
-      ? `${fallbackPrompt}\n\nVIKTIG: Returner KUN gyldig JSON, uten markdown-koding eller annen tekst rundt.`
+    const prompt = opts.json
+      ? fallbackPrompt + '\n\nReturner kun gyldig JSON i det etterspurte formatet (objekt eller liste).'
       : fallbackPrompt;
-
-    // Tier 1: Claude
-    let claudeErrMsg = '';
-    try {
-      const text = opts.images?.length
-        ? await this.callClaudeVision(opts.images, promptForFallback)
-        : await this.callClaude(promptForFallback);
-      return parser(text);
-    } catch (claudeErr: any) {
-      claudeErrMsg = claudeErr?.message || String(claudeErr);
-      console.warn('[geminiService] Claude fallback failed, trying OpenAI…', claudeErrMsg);
-    }
-
-    // Tier 2: OpenAI
-    let openaiErrMsg = '';
-    try {
-      const text = opts.images?.length
-        ? await this.callOpenAIVision(opts.images, promptForFallback)
-        : await this.callOpenAI(promptForFallback, DEFAULT_OPENAI_MODEL, !!opts.json);
-      return parser(text);
-    } catch (openaiErr: any) {
-      openaiErrMsg = openaiErr?.message || String(openaiErr);
-      console.error('[geminiService] OpenAI fallback also failed', openaiErrMsg);
-    }
-
-    // Build a user-actionable error. Translate the most common known causes
-    // into Norwegian so the user knows what to do without opening DevTools.
-    const explain = (msg: string): string => {
-      const m = msg.toLowerCase();
-      if (m.includes('not configured')) return `Mangler API-nøkkel i Vercel (${msg})`;
-      if (m.includes('insufficient') || m.includes('credit') || m.includes('billing')) return `Kontoen er tom eller uten kreditt (${msg})`;
-      if (m.includes('quota') || m.includes('exhausted') || m.includes('429') || m.includes('rate')) return `Kvote/rate-limit nådd (${msg})`;
-      if (m.includes('not_found_error') || m.includes('model')) return `Ugyldig modell-navn (${msg})`;
-      if (m.includes('401') || m.includes('unauthor')) return `Ugyldig API-nøkkel (${msg})`;
-      return msg || 'ukjent feil';
+    const parse = (text:string):T => {
+      if(!text.trim()) throw new Error('Tom respons fra AI.');
+      // Do not require OpenAI json_object: several callers request JSON arrays.
+      return parser(opts.json ? JSON.stringify(this.extractJson<unknown>(text)) : text);
     };
-
-    if(opts.images?.length){
-      try{
-        const text=await this.callSupabaseVision(opts.images,promptForFallback);
-        return parser(text);
-      }catch(edgeErr:any){
-        const edgeMsg=edgeErr?.message||String(edgeErr);
-        throw new Error(
-          'AI-analyse feilet i både Vercel og Supabase:\n' +
-          `• Gemini: ${explain(geminiErrMsg)}\n` +
-          `• Claude: ${explain(claudeErrMsg)}\n` +
-          `• OpenAI: ${explain(openaiErrMsg)}\n` +
-          `• Supabase vision: ${edgeMsg}`
-        );
-      }
+    const openai = async () => parse(opts.images?.length
+      ? await this.callOpenAIVision(opts.images,prompt)
+      : await this.callOpenAI(prompt,DEFAULT_OPENAI_MODEL,false));
+    const claude = async () => parse(opts.images?.length
+      ? await this.callClaudeVision(opts.images,prompt)
+      : await this.callClaude(prompt));
+    const providers = this.getClaudeKey()
+      ? [{name:'Claude',call:claude},{name:'OpenAI',call:openai}]
+      : [{name:'OpenAI',call:openai},{name:'Claude',call:claude}];
+    if(this.getGeminiKey()) providers.push({name:'Gemini (lokalt valgt)',call:geminiFn});
+    // Existing Supabase vision bridge may have its own provider configuration.
+    if(opts.images?.length) providers.push({name:'Supabase vision',call:async()=>parse(await this.callSupabaseVision(opts.images!,prompt))});
+    for(const provider of providers){
+      try{return await provider.call();}
+      catch{console.warn('[olivia-ai] Valgfri AI-leverandør utilgjengelig:',provider.name);}
     }
-
-    throw new Error(
-      'AI-analyse feilet for alle tre leverandører:\n' +
-      `• Gemini: ${explain(geminiErrMsg)}\n` +
-      `• Claude: ${explain(claudeErrMsg)}\n` +
-      `• OpenAI: ${explain(openaiErrMsg)}\n\n` +
-      'Sjekk /api/ai/health for status, eller åpne Innstillinger → AI-helsesjekk.',
-    );
+    throw new Error('AI-analyse er midlertidig utilgjengelig. Prøv igjen senere eller sjekk Innstillinger → AI-helsesjekk. Ordinære gårdsregistreringer krever ikke AI.');
   }
 
   private async generateText(prompt: string): Promise<string> {
-    // Prefer Claude only when the user has explicitly set a Claude key
-    if (this.getClaudeKey()) {
-      return this.callClaude(prompt);
-    }
     return this.runWithFallback(
       async () => {
         const ai = this.getAI();
