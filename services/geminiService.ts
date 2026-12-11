@@ -517,30 +517,12 @@ function sanitizeComprehensiveAnalysis(raw: Partial<ComprehensiveAnalysisResult>
 
 export class GeminiService {
 
-  private getClaudeKey(): string | null {
-    if (typeof localStorage === 'undefined') return null;
-    return localStorage.getItem('olivia_claude_api_key') || null;
-  }
-
-  private getGeminiKey(): string {
-    if (typeof localStorage === 'undefined') return '';
-    return localStorage.getItem('olivia_gemini_api_key') || '';
-  }
-
-  /** True when we should route AI calls through our serverless proxies. */
-  private useGeminiProxy(): boolean { return !this.getGeminiKey(); }
-  private useClaudeProxy(): boolean { return !this.getClaudeKey(); }
-
-  private getAI() {
+  private async getAI() {
     assertAiProvider('gemini');
-    if (this.useGeminiProxy()) {
-      // Point the SDK at our proxy; the placeholder key is never used upstream.
-      return new GoogleGenAI({
-        apiKey: PROXY_PLACEHOLDER_KEY,
-        httpOptions: { baseUrl: GEMINI_PROXY_BASE },
-      });
-    }
-    return new GoogleGenAI({ apiKey: this.getGeminiKey() });
+    return new GoogleGenAI({
+      apiKey: PROXY_PLACEHOLDER_KEY,
+      httpOptions: { baseUrl: GEMINI_PROXY_BASE, headers: await aiProxyJsonHeaders() },
+    });
   }
 
   /**
@@ -571,13 +553,11 @@ export class GeminiService {
           generationConfig: { responseMimeType: 'application/json' },
         };
 
-        const url = this.useGeminiProxy()
-          ? `${GEMINI_PROXY_BASE}/v1beta/models/gemini-2.5-flash:generateContent`
-          : `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${this.getGeminiKey()}`;
+        const url = `${GEMINI_PROXY_BASE}/v1beta/models/gemini-2.5-flash:generateContent`;
 
         const response = await fetch(url, {
           method: 'POST',
-          headers: this.useGeminiProxy() ? await aiProxyJsonHeaders() : { 'Content-Type': 'application/json' },
+          headers: await aiProxyJsonHeaders(),
           body: JSON.stringify(body),
         });
 
@@ -613,21 +593,16 @@ export class GeminiService {
   async callClaude(prompt: string, model?: string): Promise<string> {
     assertAiProvider('claude');
     const tryModel = async (m: string): Promise<string> => {
-      const useProxy = this.useClaudeProxy();
-      const url = useProxy ? ANTHROPIC_PROXY_URL : 'https://api.anthropic.com/v1/messages';
+      const url = ANTHROPIC_PROXY_URL;
 
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         'anthropic-version': '2023-06-01',
       };
-      if (!useProxy) {
-        headers['x-api-key'] = this.getClaudeKey()!;
-        headers['anthropic-dangerous-direct-browser-access'] = 'true';
-      }
 
       const response = await fetch(url, {
         method: 'POST',
-        headers: useProxy ? await aiProxyJsonHeaders(headers) : headers,
+        headers: await aiProxyJsonHeaders(headers),
         body: JSON.stringify({
           model: m,
           max_tokens: 4096,
@@ -660,16 +635,11 @@ export class GeminiService {
   private async callClaudeVision(imagesBase64: string[], prompt: string, model?: string): Promise<string> {
     assertAiProvider('claude');
     const tryModel = async (m: string): Promise<string> => {
-      const useProxy = this.useClaudeProxy();
-      const url = useProxy ? ANTHROPIC_PROXY_URL : 'https://api.anthropic.com/v1/messages';
+      const url = ANTHROPIC_PROXY_URL;
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         'anthropic-version': '2023-06-01',
       };
-      if (!useProxy) {
-        headers['x-api-key'] = this.getClaudeKey()!;
-        headers['anthropic-dangerous-direct-browser-access'] = 'true';
-      }
       const content: any[] = imagesBase64.map(data => ({
         type: 'image',
         source: {
@@ -681,7 +651,7 @@ export class GeminiService {
       content.push({ type: 'text', text: prompt });
       const response = await fetch(url, {
         method: 'POST',
-        headers: useProxy ? await aiProxyJsonHeaders(headers) : headers,
+        headers: await aiProxyJsonHeaders(headers),
         body: JSON.stringify({ model: m, max_tokens: 4096, messages: [{ role: 'user', content }] }),
       });
       if (!response.ok) {
@@ -836,7 +806,7 @@ export class GeminiService {
     const mode=getAiMode();
     if(mode==='off')throw Error('Valgfri AI er deaktivert i Innstillinger.');
     const calls:Record<AiProvider,()=>Promise<T>>={openai,claude,gemini:geminiFn};
-    for(const provider of providerOrder(mode,!!this.getClaudeKey())){
+    for(const provider of providerOrder(mode)){
       try{assertAiProvider(provider);return await calls[provider]();}
       catch{console.warn('[olivia-ai] Valgfri AI-leverandør utilgjengelig:',provider);}
     }
@@ -846,7 +816,7 @@ export class GeminiService {
   private async generateText(prompt: string): Promise<string> {
     return this.runWithFallback(
       async () => {
-        const ai = this.getAI();
+        const ai = await this.getAI();
         const response = await ai.models.generateContent({
           model: 'gemini-2.5-flash',
           contents: prompt,
@@ -894,7 +864,7 @@ Svar i JSON med feltene: name, description, flavorProfile, ingredients (array av
 
     return this.runWithFallback<Partial<Recipe>>(
       async () => {
-        const ai = this.getAI();
+        const ai = await this.getAI();
         const response = await ai.models.generateContent({
           model: 'gemini-2.5-flash',
           contents: fullPrompt,
@@ -966,7 +936,7 @@ Svar i JSON med feltene: amount (string), unit (string), rationale (string).`;
     const fallback = { amount: '1', unit: 'stk', rationale: '' };
     return this.runWithFallback<{ amount: string; unit: string; rationale: string }>(
       async () => {
-        const ai = this.getAI();
+        const ai = await this.getAI();
         const response = await ai.models.generateContent({
           model: 'gemini-2.5-flash',
           contents: fullPrompt,
@@ -1410,7 +1380,7 @@ Svar i JSON med feltene: canopyDensity (string), ndviSimulated (number 0–1), w
 
     return this.runWithFallback<DroneAnalysisResult>(
       async () => {
-        const ai = this.getAI();
+        const ai = await this.getAI();
         const imageParts = imagesBase64.map(data => ({ inlineData: { mimeType: 'image/jpeg', data } }));
         const response = await ai.models.generateContent({
           model: 'gemini-2.5-flash',
@@ -1511,7 +1481,7 @@ Svar i JSON: { "amount": number, "date": "YYYY-MM-DD", "category": "...", "note"
 
     return this.runWithFallback<any>(
       async () => {
-        const ai = this.getAI();
+        const ai = await this.getAI();
         const response = await ai.models.generateContent({
           model: 'gemini-2.5-flash',
           contents: { parts: [{ inlineData: { mimeType: 'image/jpeg', data: base64Image } }, { text: receiptPrompt }] },
@@ -1549,7 +1519,7 @@ Bruk ${lang === 'no' ? 'norsk' : 'engelsk'} språk.`;
     try {
       return await this.runWithFallback<FarmInsight[]>(
         async () => {
-          const ai = this.getAI();
+          const ai = await this.getAI();
           const response = await ai.models.generateContent({
             model: 'gemini-2.5-flash',
             contents: fullPrompt,
@@ -1597,7 +1567,7 @@ Svar i JSON: { "recommendation": "...", "criticalFactors": [...], "amount": "...
 
     const advice=await this.runWithFallback<IrrigationAdvice>(
       async () => {
-        const ai = this.getAI();
+        const ai = await this.getAI();
         const response = await ai.models.generateContent({
           model: 'gemini-2.5-flash',
           contents: fullPrompt,
@@ -1633,7 +1603,7 @@ Svar i JSON: { "title": "...", "content": "...", "actionItems": ["...", "..."], 
 
     return this.runWithFallback<{ title: string; content: string; actionItems: string[]; urgency: 'low' | 'medium' | 'high' }>(
       async () => {
-        const ai = this.getAI();
+        const ai = await this.getAI();
         const response = await ai.models.generateContent({
           model: 'gemini-2.5-flash',
           contents: fullPrompt,
@@ -1678,7 +1648,7 @@ Svar i JSON med nøyaktige tall basert på dataene over. Felter: totalRevenue, t
 
     return this.runWithFallback(
       async () => {
-        const ai = this.getAI();
+        const ai = await this.getAI();
         const response = await ai.models.generateContent({
           model: 'gemini-2.5-flash',
           contents: fullPrompt,
