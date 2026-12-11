@@ -30,6 +30,8 @@ jobs:
       - name: Verify AI serverless function entrypoints
         run: |
           node --test tests/aiFunctionEntrypoints.test.mjs
+          npx esbuild tests/aiGateway.test.mjs --bundle --platform=node --format=cjs --outfile=/tmp/olivia-ai-gateway.test.cjs
+          node --test /tmp/olivia-ai-gateway.test.cjs
           npx esbuild \
             api/ai/gemini-vision.ts \
             api/ai/anthropic-messages.ts \
