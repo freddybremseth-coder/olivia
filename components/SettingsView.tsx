@@ -58,19 +58,16 @@ const SettingsView: React.FC<SettingsViewProps> = ({ language, onLanguageChange 
   const [aiModeNotice,setAiModeNotice]=useState('');
   const [health, setHealth] = useState<{ gemini: Health; anthropic: Health; openai: Health } | null>(null);
   const [healthLoading, setHealthLoading] = useState(false);
-  const [healthMode, setHealthMode] = useState<'env' | 'probe'>('env');
-
-  const checkHealth = async (mode: 'env' | 'probe' = 'env') => {
-    if(mode==='probe'&&getAiMode()==='off')return;
+  
+  const checkHealth = async (_mode: 'env' = 'env') => {
     setHealthLoading(true);
-    setHealthMode(mode);
     try {
       const headers: Record<string, string> = {};
       if (isSupabaseConfigured) {
         const { data } = await supabase.auth.getSession();
         if (data.session?.access_token) headers.Authorization = `Bearer ${data.session.access_token}`;
       }
-      const res = await fetch(`/api/ai/health${mode === 'probe' ? '?probe=1' : ''}`, { headers });
+      const res = await fetch('/api/ai/health', { headers });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setHealth(await res.json());
     } catch (err) {
@@ -263,11 +260,11 @@ const SettingsView: React.FC<SettingsViewProps> = ({ language, onLanguageChange 
         <div className="flex items-center justify-between mb-6">
           <div>
             <h3 className="text-lg font-bold text-white flex items-center gap-2"><Activity size={18} className="text-green-400" /> AI-helsesjekk</h3>
-            <p className="text-xs text-slate-500 mt-0.5">Viser nøkkelstatus. Live-sjekk kontakter alle konfigurerte leverandører, kan bruke kvote og bekrefter ikke gjenværende kreditt.</p>
+            <p className="text-xs text-slate-500 mt-0.5">Viser konfigurert nøkkelstatus for innloggede gårdsbrukere. Ingen betalte testkall. Tilgjengelighet og kreditt er ikke bekreftet.</p>
           </div>
           <div className="flex gap-2">
-            <button onClick={() => checkHealth('env')} disabled={healthLoading} className="px-3 py-2 bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-bold rounded-xl border border-white/10 flex items-center gap-2">{healthLoading && healthMode === 'env' ? <Loader2 size={12} className="animate-spin" /> : <RefreshCcw size={12} />} Nøkler</button>
-            <button onClick={() => checkHealth('probe')} disabled={healthLoading||aiMode==='off'} className="px-3 py-2 bg-green-500/10 hover:bg-green-500/20 text-green-400 text-xs font-bold rounded-xl border border-green-500/20 flex items-center gap-2">{healthLoading && healthMode === 'probe' ? <Loader2 size={12} className="animate-spin" /> : <Activity size={12} />} Sjekk live</button>
+            <button onClick={() => checkHealth('env')} disabled={healthLoading} className="px-3 py-2 bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-bold rounded-xl border border-white/10 flex items-center gap-2">{healthLoading ? <Loader2 size={12} className="animate-spin" /> : <RefreshCcw size={12} />} Nøkler</button>
+
           </div>
         </div>
 
@@ -284,7 +281,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({ language, onLanguageChange 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2 mb-0.5">
                       <p className="text-sm font-bold text-white">{label}</p>
-                      <span className={`text-[10px] uppercase tracking-widest font-bold px-2 py-0.5 rounded-full ${h.ok ? 'bg-green-500/15 text-green-400' : h.configured ? 'bg-amber-500/15 text-amber-400' : 'bg-red-500/15 text-red-400'}`}>{!h.configured ? 'MANGLER' : healthMode==='env' ? 'KONFIGURERT' : h.ok ? 'SVARTE' : 'FEIL'}</span>
+                      <span className={`text-[10px] uppercase tracking-widest font-bold px-2 py-0.5 rounded-full ${h.ok ? 'bg-green-500/15 text-green-400' : h.configured ? 'bg-amber-500/15 text-amber-400' : 'bg-red-500/15 text-red-400'}`}>{!h.configured ? 'MANGLER' : 'KONFIGURERT'}</span>
                     </div>
                     {!h.configured && <p className="text-xs text-red-300">Sett <code className="bg-black/30 px-1.5 py-0.5 rounded text-red-200">{envName}</code> i Vercel → Settings → Environment Variables, og redeploy.</p>}
                     {h.configured && h.error && <p className="text-xs text-amber-200 break-all">Status {h.status ?? '—'} · {h.status===429?'Kvote eller forespørselsgrense nådd.':h.status===401||h.status===403?'Tilgang avvist.':'Leverandøren svarte med feil.'}</p>}
