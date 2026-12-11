@@ -13,7 +13,7 @@ const fail=(res:ServerResponse,status:number,message:string)=>send(res,status,{e
 function header(value:string|string[]|undefined){return Array.isArray(value)?value[0]||'':value||''}
 async function readJson(req:IncomingMessage & {body?:unknown}):Promise<any>{
  if(Number(header(req.headers['content-length']))>MAX_BYTES)throw Error('size');
- if(req.body!==undefined){const raw=typeof req.body==='string'?req.body:JSON.stringify(req.body);if(Buffer.byteLength(raw)>MAX_BYTES)throw Error('size');return JSON.parse(raw)}
+ if(req.body!==undefined){const raw=typeof req.body==='string'?req.body:Buffer.isBuffer(req.body)?req.body.toString('utf8'):JSON.stringify(req.body);if(Buffer.byteLength(raw)>MAX_BYTES)throw Error('size');return JSON.parse(raw)}
  const chunks:Buffer[]=[];let size=0;
  for await(const chunk of req){const b=Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk);size+=b.length;if(size>MAX_BYTES)throw Error('size');chunks.push(b)}
  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -41,12 +41,14 @@ export default async function guardedAiProxy(provider:Provider,req:IncomingMessa
  if(req.method!=='POST')return fail(res,405,'Only POST is allowed');
  const config=configs[provider],prefix='/api/ai/'+(provider==='claude'?'anthropic':provider);
  const path=(req.url||'').split('?')[0];
- if(path!==prefix+config.path)return fail(res,404,'Unsupported AI endpoint');
+ const alias=provider==='openai'?'/api/ai/openai-chat':provider==='claude'?'/api/ai/anthropic-messages':'/api/ai/gemini-vision';
+ if(path!==prefix+config.path&&path!==alias)return fail(res,404,'Unsupported AI endpoint');
  const bearer=header(req.headers.authorization);
  if(!/^Bearer [^\s]+$/.test(bearer))return fail(res,401,'Login required');
  const url=process.env.SUPABASE_URL||process.env.VITE_SUPABASE_URL||process.env.NEXT_PUBLIC_SUPABASE_URL;
  const serviceKey=process.env.SUPABASE_SERVICE_ROLE_KEY;
- if(!url||!serviceKey||new URL(url).hostname!=='ereapsfcsqtdmzosgnnn.supabase.co')return fail(res,503,'AI control unavailable');
+ if(!url||!serviceKey)return fail(res,503,'AI control unavailable');
+ try{if(new URL(url).origin!=='https://ereapsfcsqtdmzosgnnn.supabase.co')return fail(res,503,'AI control unavailable')}catch{return fail(res,503,'AI control unavailable')}
  const key=config.key();if(!key)return fail(res,503,'AI provider not configured');
  let body:any;
  try{body=normalizeRequest(provider,await readJson(req))}catch(e){return fail(res,(e as Error).message==='size'?413:400,'Invalid or unsupported AI request')}
