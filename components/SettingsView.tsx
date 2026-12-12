@@ -18,6 +18,7 @@ import { Language } from '../types';
 import { fetchSettings, saveSettings as dbSaveSettings } from '../services/db';
 import { isSupabaseConfigured, supabase } from '../services/supabaseClient';
 import {getAiMode,setAiMode,type AiMode} from '../services/aiPolicy';
+import AiUsagePanel,{type AiUsageSnapshot} from './AiUsagePanel';
 import DonaAnnaBrandMark from './DonaAnnaBrandMark';
 
 interface SettingsViewProps {
@@ -56,7 +57,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({ language, onLanguageChange 
   const [saveWarning, setSaveWarning] = useState<string | null>(null);
   const [aiMode,setMode]=useState<AiMode>(getAiMode);
   const [aiModeNotice,setAiModeNotice]=useState('');
-  const [health, setHealth] = useState<{ gemini: Health; anthropic: Health; openai: Health } | null>(null);
+  const [health, setHealth] = useState<{ gemini: Health; anthropic: Health; openai: Health; usage?:AiUsageSnapshot|null } | null>(null);
   const [healthLoading, setHealthLoading] = useState(false);
   
   const checkHealth = async (_mode: 'env' = 'env') => {
@@ -263,11 +264,12 @@ const SettingsView: React.FC<SettingsViewProps> = ({ language, onLanguageChange 
             <p className="text-xs text-slate-500 mt-0.5">Viser konfigurert nøkkelstatus for innloggede gårdsbrukere. Ingen betalte testkall. Tilgjengelighet og kreditt er ikke bekreftet.</p>
           </div>
           <div className="flex gap-2">
-            <button onClick={() => checkHealth('env')} disabled={healthLoading} className="px-3 py-2 bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-bold rounded-xl border border-white/10 flex items-center gap-2">{healthLoading ? <Loader2 size={12} className="animate-spin" /> : <RefreshCcw size={12} />} Nøkler</button>
+            <button onClick={() => checkHealth('env')} disabled={healthLoading} className="px-3 py-2 bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-bold rounded-xl border border-white/10 flex items-center gap-2">{healthLoading ? <Loader2 size={12} className="animate-spin" /> : <RefreshCcw size={12} />} Oppdater</button>
 
           </div>
         </div>
 
+        <AiUsagePanel usage={health?.usage} loading={healthLoading}/>
         {!health && !healthLoading && <p className="text-xs text-slate-500 italic">Ingen helsedata. Klikk en av knappene over.</p>}
         {health && (
           <div className="space-y-3">
