@@ -125,7 +125,7 @@ Deno.serve(async(req)=>{
   if(req.method==='OPTIONS')return new Response('ok',{headers:corsHeaders});
   if(req.method!=='POST')return json({error:'POST only'},405);
   try{
-    const ctx=await authorize(req);
+    const ctx=await authorize(req,'olivia-vision');
     const body=await readJson(req);
     const order=providers(body.aiMode,['openai','claude','gemini']);
     const prompt=String(body?.prompt||'').trim();
