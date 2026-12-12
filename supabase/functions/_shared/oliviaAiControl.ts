@@ -9,7 +9,7 @@ const MAX_IMAGE=3_000_000;
 const providerUrls:Record<Provider,string>={
  openai:'https://api.openai.com/v1/chat/completions',
  claude:'https://api.anthropic.com/v1/messages',
- gemini:'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'
+ gemini:'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent'
 };
 export async function authorize(req:Request,source:EdgeSource):Promise<Context>{
  const auth=req.headers.get('authorization')||'';
@@ -97,7 +97,7 @@ export async function meteredFetch(ctx:Context,provider:Provider,url:string,init
  const upstream=new URL(url);
  if(upstream.origin+upstream.pathname!==providerUrls[provider])throw new GatewayError(400,'Unsupported provider route');
  let model:string;
- try{model=provider==='gemini'?'gemini-2.5-flash':JSON.parse(String(init.body)).model;if(typeof model!=='string')throw Error('Missing model')}catch{throw new GatewayError(400,'Invalid model')}
+ try{model=provider==='gemini'?'gemini-3.5-flash-lite':JSON.parse(String(init.body)).model;if(typeof model!=='string')throw Error('Missing model')}catch{throw new GatewayError(400,'Invalid model')}
  const r=await rpc(ctx,'ai_gateway_reserve_model',{p_user_id:ctx.userId,p_provider:provider,p_model:model,p_source:ctx.source});
  if(r?.allowed!==true||typeof r.request_id!=='string'){
   if(r?.reason==='forbidden')throw new GatewayError(403,'Farm access required');
