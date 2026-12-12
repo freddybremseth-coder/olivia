@@ -18,6 +18,7 @@ import { Language } from '../types';
 import { fetchSettings, saveSettings as dbSaveSettings } from '../services/db';
 import { isSupabaseConfigured, supabase } from '../services/supabaseClient';
 import {getAiMode,setAiMode,type AiMode} from '../services/aiPolicy';
+import AiBudgetPanel,{type AiBudgetSnapshot} from './AiBudgetPanel';
 import AiAdminPolicyPanel from './AiAdminPolicyPanel';
 import AiMonthlyUsagePanel,{type AiMonthlySnapshot} from './AiMonthlyUsagePanel';
 import AiUsagePanel,{type AiUsageSnapshot} from './AiUsagePanel';
@@ -59,7 +60,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({ language, onLanguageChange 
   const [saveWarning, setSaveWarning] = useState<string | null>(null);
   const [aiMode,setMode]=useState<AiMode>(getAiMode);
   const [aiModeNotice,setAiModeNotice]=useState('');
-  const [health, setHealth] = useState<{ gemini: Health; anthropic: Health; openai: Health; usage?:AiUsageSnapshot|null; can_manage?:boolean; monthly?:AiMonthlySnapshot|null } | null>(null);
+  const [health, setHealth] = useState<{ gemini: Health; anthropic: Health; openai: Health; usage?:AiUsageSnapshot|null; can_manage?:boolean; monthly?:AiMonthlySnapshot|null; budget?:AiBudgetSnapshot|null } | null>(null);
   const [healthLoading, setHealthLoading] = useState(false);
   
   const checkHealth = async (_mode: 'env' = 'env') => {
@@ -273,6 +274,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({ language, onLanguageChange 
 
         <AiUsagePanel usage={health?.usage} loading={healthLoading}/>
         <AiMonthlyUsagePanel monthly={health?.monthly} loading={healthLoading}/>
+        {!healthLoading&&<AiBudgetPanel key={String(health?.budget?.version??'unknown')} budget={health?.budget} canManage={health?.can_manage===true} refresh={()=>checkHealth('env')}/>}
         {!healthLoading&&health?.can_manage&&health.usage&&<AiAdminPolicyPanel key={String(health.usage.enabled)+':'+health.usage.daily_limit} usage={health.usage} refresh={()=>checkHealth('env')}/>}
         {!health && !healthLoading && <p className="text-xs text-slate-500 italic">Ingen helsedata. Klikk en av knappene over.</p>}
         {health && (
