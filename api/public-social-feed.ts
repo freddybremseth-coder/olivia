@@ -14,7 +14,7 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
   url.searchParams.set("site","donaanna");
   url.searchParams.set("page",String(page));
   if (source === "donaanna" || source === "pinosoecolife") url.searchParams.set("source",source);
-  url.searchParams.set("limit","12");
+  url.searchParams.set("limit","60");
   let cards = "", unavailable = false;
   try {
     if (articles) {
@@ -47,13 +47,22 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
     const {items} = result;
     hasMore=result.hasMore===true;
     if (!Array.isArray(items)) throw new Error("Invalid feed");
+    const links: string[] = [];
+    const seen = new Set<string>();
     cards = items.map(post=>{
       const images = (Array.isArray(post.images)?post.images:[]).map((v:unknown)=>safeUrl(v)).filter(Boolean);
       const link = safeUrl(post.permalink,true);
       const date = Number.isFinite(Date.parse(post.publishedAt)) ? new Date(post.publishedAt).toLocaleDateString("nb-NO") : "";
-      if (!post.text && !images.length) return link ? '<article><p class="brand">'+esc(date)+'</p><a rel="noopener noreferrer" target="_blank" href="'+esc(link)+'">Se innlegget på Facebook ↗</a></article>' : "";
+      if (!post.text && !images.length) {
+        if(link) links.push('<li><a rel="noopener noreferrer" target="_blank" href="'+esc(link)+'">Facebook · '+esc(date)+' ↗</a></li>');
+        return "";
+      }
+      const signature = JSON.stringify([post.brand,post.text,images]);
+      if (seen.has(signature)) return "";
+      seen.add(signature);
       const headline = post.title && !/^AI-bilde:/i.test(post.title) && !/\b(?:post|reel|article|innlegg)\s*\(/i.test(post.title) ? String(post.title) : String(post.text || "").split(/[.!?\n]/)[0].slice(0,100); const copy = String(post.text || ""); const body = copy.startsWith(headline+"\n") ? copy.slice(headline.length).trim() : copy; return '<article>'+images.slice(0,1).map((image:string)=>'<img loading="lazy" referrerpolicy="no-referrer" src="'+esc(image)+'" alt="'+esc(headline || "Bilde fra innlegget")+'">').join("")+'<p class="brand">'+esc(post.brand==="donaanna"?"Doña Anna":"PinosoEcoLife")+' · '+esc(date)+'</p><h2>'+esc(headline)+'</h2><p>'+esc(body.length>150?body.slice(0,150).trimEnd()+'…':body)+'</p><details class="post-details"><summary>Les hele innlegget</summary><p class="copy">'+esc(body)+'</p>'+images.slice(1).map((image:string)=>'<img loading="lazy" src="'+esc(image)+'" alt="'+esc(headline)+'">').join('')+(link?'<a rel="noopener noreferrer" target="_blank" href="'+esc(link)+'">Se originalinnlegget</a>':'')+ '</details></article>';
     }).join("");
+    if (links.length) cards += '<article><details class="post-details"><summary>Flere innlegg på Facebook ('+links.length+')</summary><ul>'+links.join("")+'</ul></details></article>';
     }
   } catch { unavailable = true; }
   res.writeHead(unavailable?503:200,{"Content-Type":"text/html; charset=utf-8","Cache-Control":unavailable?"no-store":"public, s-maxage=1800, stale-while-revalidate=3600"});
