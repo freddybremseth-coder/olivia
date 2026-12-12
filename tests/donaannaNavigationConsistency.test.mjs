@@ -8,6 +8,7 @@ const evergreen = read('api/public-evergreen.ts');
 const listing = read('api/public-listing.ts');
 const article = read('api/public-article.ts');
 
+const shared = read('data/publicEditorial.ts');
 const expected = [
   ['Gården', '/#estate'],
   ['Oljesmaking', '/#oljesmaking'],
@@ -15,20 +16,20 @@ const expected = [
   ['Historien', '/om-dona-anna'],
   ['Kunnskap', '/kunnskap-og-boker'],
   ['Magasin', '/magasin'],
+  ['Livet på landet', '/livet-pa-landet'],
 ];
 
-test('all public page templates use the same six primary navigation destinations', () => {
+test('all public page templates use the same seven primary navigation destinations', () => {
   for (const [label, href] of expected) {
     const homeHref = href.startsWith('/#') ? href.slice(1) : href;
     assert.ok(home.includes("['" + label + "', '" + homeHref + "']"), 'homepage: ' + label);
-    for (const [name, content] of [['evergreen', evergreen], ['listing', listing], ['article', article]]) {
-      assert.ok(content.includes('<a href="' + href + '">' + label + '</a>'), name + ': ' + label);
-    }
+    assert.ok(shared.includes(JSON.stringify([label, href])), 'editorial: ' + label);
   }
-  for (const content of [evergreen, listing, article]) {
-    assert.match(content, /class="mobile-nav"/);
-    assert.match(content, /class="topnav"/);
+  for (const content of [evergreen, listing, article, read('api/public-social-feed.ts')]) {
+    assert.match(content, /masthead\(/);
   }
+  assert.match(shared, /class="mobile-nav"/);
+  assert.match(shared, /class="da-destinations"/);
 });
 
 test('B2B is retained as a dedicated portal action, not a competing navigation item', () => {
@@ -62,8 +63,8 @@ test('farm CTAs remain distinct and avoid three cramped equal-width buttons', ()
 
 test('evergreen reading sidebar uses restrained editorial link styling and preserves destinations', () => {
   assert.match(evergreen, /aside-eyebrow/);
-  assert.match(evergreen, /aside nav a::after/);
-  assert.match(evergreen, /aside nav a:focus-visible/);
+  assert.match(read('public/donaanna-reading.css'), /aside nav a::after/);
+  assert.match(read('public/donaanna-reading.css'), /aside nav a:focus-visible/);
   assert.match(evergreen, /href="\/#oljesmaking" class="aside-feature"/);
   assert.match(evergreen, /href="\/#tasting" class="aside-feature"/);
   assert.match(evergreen, /aria-label="Relaterte sider"/);

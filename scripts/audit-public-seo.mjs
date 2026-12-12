@@ -227,7 +227,7 @@ for (const labelStatus of [
 ]) {
   if (!products.includes(labelStatus)) fail('Canonical product identity status missing: ' + labelStatus);
 }
-if (!evergreen.includes('Doña Anna bruker ikke gamle AI-flasker eller etiketter fra andre produkter som erstatning')) {
+if (!evergreen.includes('Vi viser bare bilder av det aktuelle produktet med godkjent etikett')) {
   fail('Product pages must retain the brand-safe image policy.');
 }
 if (!evergreen.includes("page.slug === 'produkter'") || !evergreen.includes('Doña Anna produktlinje')) {

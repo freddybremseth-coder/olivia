@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/fra-instagram",
+      "destination": "/api/public-social-feed?via=instagram"
+    },
+    {
       "source": "/livet-pa-landet",
       "destination": "/api/public-social-feed"
     },

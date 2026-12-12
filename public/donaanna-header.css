@@ -20,3 +20,20 @@
   .da-services .da-business{color:#121611;background:#fff}
   .da-services a:hover{color:#10130e;background:#dfbd5c;border-color:#dfbd5c}
 }
+
+.mast{position:sticky;z-index:5;top:0;padding:0 16px;background:#0d0e0d;color:white;border-bottom:1px solid #ffffff25}
+.mobile-nav{display:none}
+.mast summary{cursor:pointer;list-style:none}
+.mast summary::-webkit-details-marker{display:none}
+@media(max-width:79.999rem){
+  .mobile-nav{display:block}
+  .mobile-nav summary{display:flex;gap:11px;align-items:center;padding:13px 3px;text-transform:uppercase;letter-spacing:.09em}
+  .mobile-nav summary:after{content:"";width:19px;height:8px;border-block:1px solid #e5c16e}
+  .mobile-nav nav{display:grid;position:absolute;inset:100% 0 auto;padding:10px 24px 24px;background:#101511;max-height:calc(100dvh - 68px);overflow:auto;border-bottom:1px solid #ba9b57}
+  .mobile-nav nav a{padding:12px 0;font-size:15px;color:#fff;border-bottom:1px solid #ffffff26}
+  .mobile-nav nav a[aria-current],.mobile-nav nav .da-sample{color:#e5c16e}
+  .mast{padding-inline:6%}
+  #tema,#freddy{scroll-margin-top:69px}
+}
+
+.mast a:focus-visible,.mast summary:focus-visible{outline:2px solid #e8c66d;outline-offset:3px}

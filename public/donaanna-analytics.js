@@ -60,6 +60,54 @@
 
   if (!document || typeof document.addEventListener !== "function") return;
 
+  // Organic social. No cross-page identifier, cookies, persistent state or raw URL.
+  // "read" counts an onward link click, not a completed read or a unique person.
+  function organicEntry() {
+    var params = new URLSearchParams(current.search || "");
+    var channel = params.get("utm_source");
+    var medium = params.get("utm_medium");
+    var refHost = "";
+    try { refHost = new URL(raw).hostname.toLowerCase(); } catch (_) {}
+    if (/^(www\.)?donaanna\.com$/.test(refHost) || (medium && !/^(organic|social)$/.test(medium))) return;
+    if (!channel && /(^|\.)instagram\.com$/.test(refHost)) channel = "instagram";
+    if (!channel && /(^|\.)facebook\.com$/.test(refHost)) channel = "facebook";
+    if (channel !== "facebook" && channel !== "instagram") return;
+    if (typeof navigator !== "undefined" && (navigator.globalPrivacyControl || navigator.doNotTrack === "1")) return;
+    if (window.performance && window.performance.getEntriesByType) {
+      var nav = window.performance.getEntriesByType("navigation")[0];
+      if (nav && (nav.type === "reload" || nav.type === "back_forward")) return;
+    }
+    var marker = params.get("utm_content") || "";
+    // Only the public post code generated for this channel is eligible.
+    var post = channel === "facebook" && /^camp_mrun_autopilot_donaanna_facebook_[0-9]{8}_h[0-9]{1,2}_[0-9]+_facebook$/.test(marker) ? marker : "";
+    function count(kind, endpoint) {
+      if (!/^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)?)?$/.test(endpoint) || endpoint.length > 136) return;
+      void fetch("https://realtyflow.chatgenius.pro/api/public/donaanna-arrivals", {
+        method:"POST", headers:{"Content-Type":"application/json"}, keepalive:true,
+        credentials:"omit", referrerPolicy:"no-referrer",
+        body: JSON.stringify({channel:channel, kind:kind, path:endpoint, content:kind==="arrival" ? post : ""})
+      }).catch(function () {});
+    }
+    function visible() {
+      if (document.visibilityState && document.visibilityState !== "visible") return;
+      document.removeEventListener("visibilitychange", visible);
+      count("arrival", path.replace(/\/$/,"") || "/");
+      var chosen = false;
+      document.addEventListener("click",function (event) {
+        if (chosen || !event.isTrusted || event.defaultPrevented || !event.target || !event.target.closest) return;
+        var link = event.target.closest("main .follow, main .story a, .read-on a, .field-notes a, .card a, .related-journey a, .aside nav a");
+        if (!link || !link.href) return;
+        var dest = new URL(link.href);
+        if (dest.origin !== current.origin || dest.pathname === "/" || dest.pathname === path) return;
+        chosen = true;
+        count("read", dest.pathname);
+      },{passive:true});
+    }
+    document.addEventListener("visibilitychange", visible);
+    visible();
+  }
+  try { organicEntry(); } catch (_) {}
+
   function classify(node) {
     var testId = node.getAttribute && node.getAttribute("data-testid");
     if (testId && /^b2b-portal/.test(testId)) {

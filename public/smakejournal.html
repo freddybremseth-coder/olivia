@@ -7,8 +7,9 @@
   <meta name="description" content="Før din egen smakejournal for olivenolje eller vin. Sammenlign to prøver blindt, registrer sanseinntrykk og skriv ut eller eksporter – helt uten konto.">
   <link rel="canonical" href="https://www.donaanna.com/smakejournal">
   <title>Smakejournal for olivenolje og vin | Doña Anna Akademi</title>
+  <link rel="stylesheet" href="/donaanna-header.css">
   <style>
-    :root{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#27251f;background:#f5f0e7;accent-color:#735b22}
+    :root{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#27251f;background:#fff;accent-color:#735b22}
     *{box-sizing:border-box}body{margin:0}a{color:inherit}button,input,textarea,select{font:inherit}
     .top{background:#1d201b;color:#f8f4eb;padding:16px max(20px,calc((100vw - 1100px)/2));display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
     .brand{font-family:Georgia,serif;font-size:25px;letter-spacing:.02em;text-decoration:none}.top nav a{font-size:13px;margin-left:17px;color:#e3d7c3}
@@ -16,15 +17,15 @@
     h1,h2,h3{font-family:Georgia,serif;letter-spacing:-.02em;font-weight:500}h1{font-size:clamp(2.4rem,6vw,4.5rem);line-height:1.07;margin:16px 0}h2{font-size:2rem}
     p{line-height:1.7}.eyebrow{font-size:12px;font-weight:750;text-transform:uppercase;letter-spacing:.19em;color:#83672d}
     .intro{font-size:19px;color:#5e594d;max-width:760px}
-    .notice{background:#e9e1d1;border-left:3px solid #8b6a31;padding:15px 18px;font-size:14px;line-height:1.65;margin:28px 0}
+    .notice{background:#f0f5f0;border-left:3px solid #8b6a31;padding:15px 18px;font-size:14px;line-height:1.65;margin:28px 0}
     .switch{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0 14px}
     button{cursor:pointer;border:1px solid #c7bba5;border-radius:4px;background:#fff;color:#29271f;padding:11px 17px;font-weight:650;min-height:44px}
     button:hover{border-color:#775b25}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #b99d5b;outline-offset:2px}
-    .switch button[aria-pressed="true"]{background:#27271d;color:white;border-color:#27271d}
+    .switch button[aria-pressed="true"]{background:#163022;color:white;border-color:#163022}
     .columns{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:25px}
-    .panel{background:#fffdf9;border:1px solid #e2d9ca;padding:24px;border-radius:6px;min-width:0;box-shadow:0 3px 18px #352a1010}
+    .panel{background:#fff;border:1px solid #d8dfd8;padding:24px;border-radius:6px;min-width:0;box-shadow:0 3px 18px #352a1010}
     .panel header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-    .sample-badge{background:#eee5d3;color:#705423;font-size:12px;font-weight:750;letter-spacing:.14em;padding:8px 11px}
+    .sample-badge{background:#eaf1ea;color:#705423;font-size:12px;font-weight:750;letter-spacing:.14em;padding:8px 11px}
     .hint{font-size:13px;color:#665f53}
     label{font-size:14px;font-weight:680;display:block;margin-top:17px}input[type="text"],textarea{display:block;width:100%;border:1px solid #c6bbaa;background:#fff;padding:11px 12px;border-radius:3px;margin-top:7px;color:#25221a}
     textarea{min-height:80px;resize:vertical}
@@ -40,11 +41,19 @@
     .foot{margin-top:32px;font-size:13px;color:#605b50}
     [hidden]{display:none!important}
     @media(max-width:760px){.columns,#summary .result{grid-template-columns:1fr}.panel{padding:20px}.top nav a{margin-left:0;margin-right:14px}}
-    @media print{.top,.switch,.actions,.foot{display:none!important}main{padding:0}body{background:#fff}.panel,#summary{break-inside:avoid;box-shadow:none}h1{font-size:30px}.notice{padding:10px}}
+    @media print{.mast,.switch,.actions,.foot{display:none!important}main{padding:0}body{background:#fff}.panel,#summary{break-inside:avoid;box-shadow:none}h1{font-size:30px}.notice{padding:10px}}
+  .academy-nav{display:flex;flex-wrap:wrap;gap:12px 24px;max-width:1100px;margin:26px auto 0;padding-inline:20px;font-size:14px;color:#36593e}
+    @media print{.academy-nav{display:none}}
   </style>
 </head>
 <body>
-  <header class="top"><a class="brand" href="/">DOÑA ANNA</a><nav aria-label="Akademi"><a href="/kunnskap-og-boker">Kunnskap og bøker</a><a href="/laer-a-smake-olivenolje">Olivenoljesmaking</a><a href="/laer-a-smake-vin">Vinsmaking</a></nav></header>
+<header class="mast"><div class="da-bar">
+    <a href="/" class="da-signature" aria-label="Doña Anna – forsiden"><img src="/labels/dona-anna-figure.svg" alt="" width="26" height="43"><span>Doña Anna<small>Biar · Alicante</small></span></a>
+    <nav class="da-destinations" aria-label="Hovedmeny"><a href="/#estate">Gården</a><a href="/#oljesmaking">Oljesmaking</a><a href="/produkter">Produkter</a><a href="/om-dona-anna">Historien</a><a href="/kunnskap-og-boker" aria-current="location">Kunnskap</a><a href="/magasin">Magasin</a><a href="/livet-pa-landet">Livet på landet</a></nav>
+    <div class="da-services"><a class="da-sample" href="/#tasting">Be om smaksprøve</a><a href="/olivia" rel="nofollow">Olivia OS</a><a class="da-business" href="/b2b" rel="nofollow">Bedriftsportal</a></div>
+    <details class="mobile-nav"><summary>Meny</summary><nav aria-label="Mobilmeny"><a href="/#estate">Gården</a><a href="/#oljesmaking">Oljesmaking</a><a href="/produkter">Produkter</a><a href="/om-dona-anna">Historien</a><a href="/kunnskap-og-boker" aria-current="location">Kunnskap</a><a href="/magasin">Magasin</a><a href="/livet-pa-landet">Livet på landet</a><a class="da-sample" href="/#tasting">Be om smaksprøve</a><a href="/olivia" rel="nofollow">Olivia OS</a><a class="da-business" href="/b2b" rel="nofollow">Bedriftsportal</a></nav></details>
+  </div></header>
+  <nav class="academy-nav" aria-label="Akademi"><a href="/kunnskap-og-boker">Kunnskap og bøker</a><a href="/laer-a-smake-olivenolje">Oljesmaking</a><a href="/laer-a-smake-vin">Vinsmaking</a></nav>
   <main>
     <p class="eyebrow">Doña Anna Akademi · gratis øvelse</p>
     <h1>Din smakejournal</h1>

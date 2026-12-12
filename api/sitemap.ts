@@ -52,6 +52,8 @@ export default async function handler(_req: IncomingMessage, res: ServerResponse
     '/bordoliven-fra-biar',
     '/magasin',
     '/livet-pa-landet',
+    '/livet-pa-landet?type=artikler',
+    ...['gardsliv','olivenproduksjon','regenerativt-landbruk','selvforsyning','var-historie','pinosoecolife'].map(t => '/livet-pa-landet?type=artikler&tema=' + t),
     '/artikler',
     '/blogg',
     '/oppskrifter',
@@ -65,6 +67,7 @@ export default async function handler(_req: IncomingMessage, res: ServerResponse
       .select('destination_id,destination_path,slug,published_at,updated_at,created_at')
       .eq('brand_id', 'donaanna')
       .eq('status', 'published')
+      .lte('published_at', new Date().toISOString())
       .order('updated_at', { ascending: false })
       .limit(1000);
     if (!result.error && result.data) rows.push(...result.data);
