@@ -212,13 +212,11 @@ const PROXY_PLACEHOLDER_KEY  = 'proxied';
 // permission_denied, etc.) the next is tried. This protects against model
 // renames/deprecations breaking production silently.
 const CLAUDE_MODEL_CHAIN     = [
-  'claude-sonnet-4-5-20250929',
-  'claude-3-5-sonnet-20241022',
-  'claude-3-5-haiku-20241022',
+  'claude-sonnet-5-5',
 ];
 const DEFAULT_CLAUDE_MODEL   = CLAUDE_MODEL_CHAIN[0];
-const DEFAULT_OPENAI_MODEL   = 'gpt-4o-mini';
-const DEFAULT_OPENAI_VISION_MODEL = 'gpt-4o-mini';
+const DEFAULT_OPENAI_MODEL   = 'gpt-6-luna';
+const DEFAULT_OPENAI_VISION_MODEL = 'gpt-6-luna';
 
 async function aiProxyJsonHeaders(extra: Record<string, string> = {}): Promise<Record<string, string>> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json', ...extra };
@@ -614,7 +612,7 @@ export class GeminiService {
         throw new Error((err as { error?: { message?: string } }).error?.message || `Claude API feil: ${response.status}`);
       }
       const data = await response.json() as { content: Array<{ type: string; text: string }> };
-      return data.content[0]?.text || '';
+      return data.content.filter(part=>part.type==='text').map(part=>part.text||'').join('\n');
     };
 
     // If caller pinned a specific model, honour it. Otherwise walk the chain.
@@ -659,7 +657,7 @@ export class GeminiService {
         throw new Error((err as { error?: { message?: string } }).error?.message || `Claude vision: HTTP ${response.status}`);
       }
       const data = await response.json() as { content: Array<{ type: string; text: string }> };
-      return data.content[0]?.text || '';
+      return data.content.filter(part=>part.type==='text').map(part=>part.text||'').join('\n');
     };
 
     if (model) return tryModel(model);

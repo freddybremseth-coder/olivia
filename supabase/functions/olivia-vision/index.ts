@@ -56,7 +56,7 @@ function geminiParts(prompt:string,images:ReadyImage[]){
 async function gemini(ctx:Context,prompt:string,images:ReadyImage[]){
   const key=secret('FAMILYHUB_GEMINI_API_KEY','GEMINI_API_KEY','GOOGLE_API_KEY');
   if(!key)throw new Error('Gemini key mangler i Supabase Edge Function secrets');
-  const res=await meteredFetch(ctx,'gemini','https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+encodeURIComponent(key),{
+  const res=await meteredFetch(ctx,'gemini','https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key='+encodeURIComponent(key),{
     method:'POST',
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify({contents:[{role:'user',parts:geminiParts(prompt,images)}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:4096}}),
@@ -65,7 +65,7 @@ async function gemini(ctx:Context,prompt:string,images:ReadyImage[]){
   const raw=await res.text();
   if(!res.ok)throw new Error('Gemini '+res.status+': '+raw.slice(0,500));
   const data=JSON.parse(raw);
-  const text=data?.candidates?.[0]?.content?.parts?.[0]?.text||'';
+  const text=(data?.candidates?.[0]?.content?.parts||[]).filter((p:any)=>!p.thought).map((p:any)=>p.text||'').join('\n');
   if(!text)throw new Error('Gemini returnerte tomt svar');
   return text;
 }
@@ -78,19 +78,19 @@ async function claude(ctx:Context,prompt:string,images:ReadyImage[]){
     content.push({type:'image',source:{type:'base64',media_type:img.mimeType,data:img.data}});
   });
   content.push({type:'text',text:prompt+'\n\nReturner KUN gyldig JSON uten markdown.'});
-  const models=['claude-sonnet-4-5-20250929','claude-3-5-haiku-20241022'];
+  const models=['claude-sonnet-5-5'];
   let last='';
   for(const model of models){
     const res=await meteredFetch(ctx,'claude','https://api.anthropic.com/v1/messages',{
       method:'POST',
       headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01'},
-      body:JSON.stringify({model,max_tokens:4096,messages:[{role:'user',content}]}),
+      body:JSON.stringify({model,max_tokens:4096,thinking:{type:'between_tools'},output_config:{effort:'low'},messages:[{role:'user',content}]}),
       signal:AbortSignal.timeout(70000),
     });
     const raw=await res.text();
     if(res.ok){
       const data=JSON.parse(raw);
-      const text=data?.content?.[0]?.text||'';
+      const text=(Array.isArray(data?.content)?data.content.filter((p:any)=>p.type==='text').map((p:any)=>p.text||'').join('\n'):'');
       if(text)return text;
     }
     last='Claude '+res.status+': '+raw.slice(0,500);
@@ -110,7 +110,7 @@ async function openai(ctx:Context,prompt:string,images:ReadyImage[]){
   const res=await meteredFetch(ctx,'openai','https://api.openai.com/v1/chat/completions',{
     method:'POST',
     headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
-    body:JSON.stringify({model:'gpt-4o-mini',max_tokens:4096,messages:[{role:'user',content}]}),
+    body:JSON.stringify({model:'gpt-6-luna',max_completion_tokens:4096,reasoning_effort:'none',messages:[{role:'user',content}]}),
     signal:AbortSignal.timeout(70000),
   });
   const raw=await res.text();

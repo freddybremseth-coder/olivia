@@ -33,18 +33,18 @@ test('reservation gates every provider call and quota responses record retry del
  const original=globalThis.fetch;let events=[],decision={allowed:false,reason:'disabled'},status=200;
  globalThis.fetch=async(input,init)=>{
  const u=String(input);
- if(u.endsWith('/rpc/ai_gateway_reserve_model')){events.push('reserve');assert.equal(JSON.parse(init.body).p_provider,'openai');assert.equal(JSON.parse(init.body).p_model,'gpt-4o-mini');assert.equal(JSON.parse(init.body).p_source,'olivia-vision');return json(decision)}
- if(u===url){events.push('provider');return status===429?json({error:'private body'},429,{'retry-after':'1200'}):json({model:'gpt-4o-mini-2024-07-18',usage:{prompt_tokens:5,completion_tokens:2,prompt_tokens_details:{cached_tokens:1}}})}
- if(u.endsWith('/rpc/ai_gateway_complete_model')){events.push('complete');const p=JSON.parse(init.body);assert.equal(p.p_status,status);assert.equal(p.p_input_tokens,status===200?5:null);assert.equal(p.p_reported_model,status===200?'gpt-4o-mini-2024-07-18':null);assert.deepEqual(p.p_token_details,status===200?{cached_input_tokens:1}:null);assert.equal(p.p_retry_seconds,status===429?1200:null);return json(true)}
+ if(u.endsWith('/rpc/ai_gateway_reserve_model')){events.push('reserve');assert.equal(JSON.parse(init.body).p_provider,'openai');assert.equal(JSON.parse(init.body).p_model,'gpt-6-luna');assert.equal(JSON.parse(init.body).p_source,'olivia-vision');return json(decision)}
+ if(u===url){events.push('provider');return status===429?json({error:'private body'},429,{'retry-after':'1200'}):json({model:'gpt-6-luna',usage:{prompt_tokens:5,completion_tokens:2,prompt_tokens_details:{cached_tokens:1}}})}
+ if(u.endsWith('/rpc/ai_gateway_complete_model')){events.push('complete');const p=JSON.parse(init.body);assert.equal(p.p_status,status);assert.equal(p.p_input_tokens,status===200?5:null);assert.equal(p.p_reported_model,status===200?'gpt-6-luna':null);assert.deepEqual(p.p_token_details,status===200?{cached_input_tokens:1}:null);assert.equal(p.p_retry_seconds,status===429?1200:null);return json(true)}
  throw Error('Unexpected network');
  };
  try{
- await assert.rejects(()=>meteredFetch(ctx,'openai',url,{method:'POST',body:JSON.stringify({model:'gpt-4o-mini'})}),{status:503});assert.deepEqual(events,['reserve']);
+ await assert.rejects(()=>meteredFetch(ctx,'openai',url,{method:'POST',body:JSON.stringify({model:'gpt-6-luna'})}),{status:503});assert.deepEqual(events,['reserve']);
  events=[];decision={allowed:false,reason:'daily_limit'};
- await assert.rejects(()=>meteredFetch(ctx,'openai',url,{method:'POST',body:JSON.stringify({model:'gpt-4o-mini'})}),{status:429});assert.deepEqual(events,['reserve']);
+ await assert.rejects(()=>meteredFetch(ctx,'openai',url,{method:'POST',body:JSON.stringify({model:'gpt-6-luna'})}),{status:429});assert.deepEqual(events,['reserve']);
  events=[];decision={allowed:true,request_id:'req-test'};
- assert.equal((await meteredFetch(ctx,'openai',url,{method:'POST',body:JSON.stringify({model:'gpt-4o-mini'})})).status,200);assert.deepEqual(events,['reserve','provider','complete']);
- events=[];status=429;const response=await meteredFetch(ctx,'openai',url,{method:'POST',body:JSON.stringify({model:'gpt-4o-mini'})});assert.equal(response.status,429);assert.doesNotMatch(await response.text(),/private body/);assert.deepEqual(events,['reserve','provider','complete']);
+ assert.equal((await meteredFetch(ctx,'openai',url,{method:'POST',body:JSON.stringify({model:'gpt-6-luna'})})).status,200);assert.deepEqual(events,['reserve','provider','complete']);
+ events=[];status=429;const response=await meteredFetch(ctx,'openai',url,{method:'POST',body:JSON.stringify({model:'gpt-6-luna'})});assert.equal(response.status,429);assert.doesNotMatch(await response.text(),/private body/);assert.deepEqual(events,['reserve','provider','complete']);
  events=[];await assert.rejects(()=>meteredFetch(ctx,'openai','https://example.org',{method:'POST'}),{status:400});assert.deepEqual(events,[]);
  }finally{globalThis.fetch=original}
 });

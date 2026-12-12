@@ -101,7 +101,7 @@ async function callGemini(ctx:Context, fileB64: string | null, mimeType: string 
   parts.push({ text: schemaPrompt });
 
   const res = await meteredFetch(ctx,'gemini',
-    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(key),
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(key),
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -114,7 +114,7 @@ async function callGemini(ctx:Context, fileB64: string | null, mimeType: string 
   const body = await res.text();
   if (!res.ok) throw new Error("Gemini " + res.status + ": " + body.slice(0, 500));
   const data = JSON.parse(body);
-  const out = data?.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||"").join("\n") || "";
+  const out = data?.candidates?.[0]?.content?.parts?.filter((p:any)=>!p.thought).map((p:any)=>p.text||"").join("\n") || "";
   return extractJson(out);
 }
 
@@ -129,7 +129,7 @@ async function callClaude(ctx:Context, fileB64: string | null, mimeType: string 
   if (textInput) content.push({ type: "text", text: "KILDETEKST:\n" + textInput });
   content.push({ type: "text", text: schemaPrompt });
 
-  const models = ["claude-sonnet-4-5-20250929", "claude-3-5-haiku-20241022", "claude-3-haiku-20240307"];
+  const models = ['claude-sonnet-5-5'];
   let last = "";
   for (const model of models) {
     const res = await meteredFetch(ctx,'claude',"https://api.anthropic.com/v1/messages", {
@@ -139,12 +139,12 @@ async function callClaude(ctx:Context, fileB64: string | null, mimeType: string 
         "x-api-key": key,
         "anthropic-version": "2023-06-01",
       },
-      body: JSON.stringify({ model, max_tokens: 6000, temperature: 0, messages: [{ role: "user", content }] }),
+      body: JSON.stringify({ model, max_tokens: 6000, thinking:{type:'between_tools'},output_config:{effort:'low'}, messages: [{ role: "user", content }] }),
     });
     const body = await res.text();
     if (res.ok) {
       const data = JSON.parse(body);
-      const out = Array.isArray(data?.content) ? data.content.map((p:any)=>p.text||"").join("\n") : "";
+      const out = Array.isArray(data?.content) ? data.content.filter((p:any)=>p.type==="text").map((p:any)=>p.text||"").join("\n") : "";
       return extractJson(out);
     }
     last = "Claude " + model + " " + res.status + ": " + body.slice(0, 500);
@@ -160,7 +160,7 @@ async function callOpenAI(ctx:Context,fileB64:string|null,mimeType:string|null,t
  if(fileB64&&mimeType)content.push({type:'image_url',image_url:{url:'data:'+mimeType+';base64,'+fileB64}});
  if(textInput)content.push({type:'text',text:'KILDETEKST:\n'+textInput});
  content.push({type:'text',text:schemaPrompt});
- const res=await meteredFetch(ctx,'openai','https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model:'gpt-4o-mini',max_tokens:6000,temperature:0,response_format:{type:'json_object'},messages:[{role:'user',content}]})});
+ const res=await meteredFetch(ctx,'openai','https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model:'gpt-6-luna',max_completion_tokens:6000,reasoning_effort:'none',response_format:{type:'json_object'},messages:[{role:'user',content}]})});
  if(!res.ok)throw new GatewayError(res.status,'OpenAI utilgjengelig');
  const data=await res.json();return extractJson(data?.choices?.[0]?.message?.content||'');
 }
