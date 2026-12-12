@@ -416,29 +416,20 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onRegister }) => {
   return (
     <div className="min-h-screen bg-[#0d0d0d] pb-24 text-[#f7f1df] selection:bg-[#d4af37]/30 lg:pb-0">
       <nav className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-[#0d0d0d]/82 px-4 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between">
-          <a href="#top" className="flex items-center gap-3">
-            <img src="/labels/dona-anna-figure.svg" alt="Doña Anna" className="h-10 w-10 object-contain invert" />
-            <div>
-              <p className="font-serif text-sm font-semibold leading-none tracking-[0.38em]">DOÑA ANNA</p>
-              <p className="text-[11px] uppercase tracking-[0.22em] text-[#d4af37]">Biar · Alicante</p>
-            </div>
+        <div className="da-bar">
+          <a href="#top" className="da-signature" aria-label="Doña Anna – forsiden">
+            <img src="/labels/dona-anna-figure.svg" alt="" width="26" height="43" />
+            <span>Doña Anna<small>Biar · Alicante</small></span>
           </a>
-          <div className="hidden min-w-0 items-center gap-3 xl:gap-3 2xl:gap-5 xl:flex">
+          <div className="da-destinations">
             {navLinks.map(([label, href]) => (
-              <a key={href} href={href} className="whitespace-nowrap text-[11px] uppercase tracking-[0.13em] text-white/72 transition hover:text-[#d4af37] xl:text-xs">
-                {label}
-              </a>
+              <a key={href} href={href}>{label}</a>
             ))}
           </div>
-          <div className="hidden shrink-0 items-center gap-2 xl:flex">
-            <a href="#tasting" onClick={() => chooseInquiry('tasting')} className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap border border-[#d4af37]/55 px-3 text-[10px] font-bold uppercase tracking-[0.1em] text-[#f7f1df] transition hover:bg-[#d4af37] hover:text-black xl:px-4">
-              Be om smaksprøve
-            </a>
-            <a data-testid="olivia-os-nav" href="/olivia" className="inline-flex h-10 shrink-0 items-center whitespace-nowrap border border-white/20 px-3 text-xs font-bold text-white/85 hover:bg-white/10">Olivia OS</a>
-            <a data-testid="b2b-portal-nav" href="/b2b" className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap bg-white px-3 text-[10px] font-bold uppercase tracking-[0.1em] text-black transition hover:bg-[#d4af37] xl:px-4">
-              {copy.portal}
-            </a>
+          <div className="da-services">
+            <a className="da-sample" href="#tasting" onClick={() => chooseInquiry('tasting')}>Be om smaksprøve</a>
+            <a data-testid="olivia-os-nav" href="/olivia">Olivia OS</a>
+            <a data-testid="b2b-portal-nav" className="da-business" href="/b2b">{copy.portal}</a>
           </div>
           <button type="button" className="inline-flex h-11 w-11 items-center justify-center xl:hidden" onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? 'Lukk meny' : 'Åpne meny'} aria-expanded={menuOpen} aria-controls="donaanna-mobile-navigation">
             {menuOpen ? <X /> : <Menu />}

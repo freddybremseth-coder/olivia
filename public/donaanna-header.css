@@ -1,0 +1,22 @@
+/* One masthead for the React home page and the server-rendered journal.
+   The compact menu breakpoint matches Tailwind xl on the home page. */
+.da-bar{margin-inline:auto;max-width:1456px;height:68px;display:flex;align-items:center;justify-content:space-between;font:500 12px/1.3 Inter,Arial,sans-serif}
+.da-bar a{text-decoration:none;white-space:nowrap;transition:color .18s,background .18s}
+.da-signature{display:flex;align-items:center;gap:12px;color:#fff;text-transform:uppercase}
+.da-signature img{display:block;width:25px;height:42px}
+.da-signature span{display:block;font:600 16px/1.15 "Playfair Display",Georgia,serif;letter-spacing:.235em}
+.da-signature small{display:block;color:#dbb95e;font:500 10px/1 Inter,Arial,sans-serif;letter-spacing:.245em;margin-top:6px}
+.da-destinations,.da-services{display:none}
+@media(min-width:80rem){
+  .da-bar{display:grid;grid-template-columns:max-content minmax(max-content,1fr) max-content;column-gap:clamp(28px,2.4vw,44px);height:76px;padding-inline:12px}
+  .da-destinations,.da-services{display:flex;align-items:center}
+  .da-destinations{justify-content:center;gap:clamp(14px,1.35vw,22px)}
+  .da-destinations a{display:block;padding:14px 0;text-transform:uppercase;color:#dededa;letter-spacing:.09em;font-size:clamp(10.5px,.807vw,12px)}
+  .da-destinations a[aria-current],.da-destinations a:hover{color:#edcc72}
+  .da-services{gap:9px}
+  .da-services a{display:inline-flex;align-items:center;height:40px;padding-inline:clamp(10px,.95vw,16px);color:white;border:1px solid #ffffff44;font-size:11px;font-weight:650}
+  .da-services .da-sample,.da-services .da-business{text-transform:uppercase;letter-spacing:.09em;font-size:10px;font-weight:700}
+  .da-services .da-sample{color:#f8eaca;border-color:#bc994b}
+  .da-services .da-business{color:#121611;background:#fff}
+  .da-services a:hover{color:#10130e;background:#dfbd5c;border-color:#dfbd5c}
+}

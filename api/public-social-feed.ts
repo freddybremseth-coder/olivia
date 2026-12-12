@@ -50,105 +50,170 @@ const topics = [
   }
 ];
 
-function topicMenu(selected: typeof topics[number] | undefined) {
+// Only selected editorial stories. A commercial feed can never populate this tab.
+const reading = [
+  ["10000-m2-hva-gjor-du-med-plassen", "10 000 m² – hva gjør du egentlig med all den plassen?",
+    "En kjøkkenhage ved døren, et par frukttrær og et stykke jord som får ligge i fred. Hvor ville du begynt?", "farming-1", "Oliventrær og høner i et åpent landskap"],
+  ["et-annet-tempo-vanlig-tirsdag-innlandet", "Et annet tempo – slik kan en vanlig tirsdag i innlandet se ut",
+    "Kaffekoppen i morgensola er lett å se for seg. Hvordan går resten av dagen når du har en landsby og en hage å bli kjent med?", "2olive-trees", "Et dekket bord i skyggen av et oliventre"],
+  ["ferske-egg-frukttraer-mer-selvberget-liv", "Ferske egg, frukttrær og et mer selvberget liv",
+    "Hva om den første turen om morgenen går ut for å hente egg? Om gleden ved dyrehold og arbeidet som følger med, også når du skal på ferie.", "farming-4", "Høner under oliventrær ved et flyttbart hønsehus"],
+  ["fra-supermarked-til-egen-hage", "Fra supermarked til egen hage – hvor mye kan du egentlig dyrke?",
+    "Start med det du savner mest når du står ved kjøkkenbenken. En håndfull urter eller en solmoden tomat kan være grunn nok til å lage det første bedet.", "regenerative-farming", "Grønne vekster mellom radene i en olivenlund"],
+  ["fra-blank-tomt-til-eget-landskap", "Fra blank tomt til ditt eget lille landskap",
+    "Hvor faller skyggen i juli? Og hvor samler regnet seg? La den første sesongen få være med på å bestemme hvor du planter trærne.", "farming-3", "Vanning mellom radene av oliventrær"],
+  ["nar-familien-kommer-pa-besok", "Når familien kommer på besøk – hva stor tomt faktisk gir deg",
+    "Et langbord i skyggen og en krok der det er stille. Når tre generasjoner deler ferien, betyr avstanden mellom de to stedene mer enn man skulle tro.", "olive-trees", "En landeiendom omgitt av trær og lavendel"]
+];
+
+const menu = [
+  ["Gården","/#estate"],["Oljesmaking","/#oljesmaking"],["Produkter","/produkter"],
+  ["Historien","/om-dona-anna"],["Kunnskap","/kunnskap-og-boker"],["Magasin","/magasin"],["Livet på landet","/livet-pa-landet"]
+].map(([label,href])=>`<a href="${href}"${href==="/livet-pa-landet"?' aria-current="page"':''}>${label}</a>`).join("");
+const services = `<a class="da-sample" href="/#tasting">Be om smaksprøve</a><a href="/olivia" rel="nofollow">Olivia OS</a><a class="da-business" href="/b2b" rel="nofollow">Bedriftsportal</a>`;
+const header = `<header class="mast"><div class="da-bar">
+  <a href="/" class="da-signature" aria-label="Doña Anna – forsiden"><img src="/labels/dona-anna-figure.svg" alt="" width="26" height="43"><span>Doña Anna<small>Biar · Alicante</small></span></a>
+  <nav class="da-destinations" aria-label="Hovedmeny">${menu}</nav>
+  <div class="da-services">${services}</div>
+  <details class="mobile-nav"><summary>Meny</summary><nav aria-label="Mobilmeny">${menu}${services}</nav></details>
+</div></header>`;
+const profile = `<aside class="profile" id="freddy" aria-labelledby="byline">
+  <div class="wrap profile-inner">
+    <img src="https://www.zenecohomes.com/assets/freddy-bremseth.jpg" alt="Freddy Bremseth" loading="lazy" decoding="async" onerror="this.remove()">
+    <div><p class="kicker">Menneskene bak Doña Anna</p>
+    <h2 id="byline">Freddy Bremseth</h2>
+    <p>Anna og jeg eier olivengården i Biar. Da vi skulle velge hva vi ville dyrke, leste vi oss opp på alt fra sitroner til mandler. Vi endte med oliven fordi vi er glade i god olivenolje og liker å se på trærne året rundt.</p>
+    <p>På gården lærer vi hvor mye det betyr å kjenne et sted gjennom alle årstidene. Den erfaringen tar jeg med meg som rådgiver for <a href="https://soleada.no/">Soleada</a>. Jeg formidler også boliger og tomter i innlandet gjennom <a href="https://www.pinosoecolife.com/om-freddy">PinosoEcoLife</a> og hjelper dem som helst vil bo ved kysten gjennom <a href="https://www.zenecohomes.com/">ZenEcoHomes</a>.</p>
+    <p>Jeg skriver også om det vi dyrker og spiser. I <a href="https://books.freddybremseth.com/">bokkatalogen min</a> finner du blant annet <cite>Birøkt og oliven i hjertet av Alicante</cite> og <cite>Fra jord til bord</cite>.</p>
+    </div>
+  </div>
+</aside>`;
+const footer = `<footer class="da-footer" aria-label="Doña Anna – kontakt og lenker"><div class="da-footer-inner"><div class="da-footer-grid"><div><div class="da-footer-brand"><img class="da-footer-mark" src="/labels/dona-anna-figure.svg" alt="" loading="lazy"><div><span class="da-footer-wordmark">DOÑA ANNA</span><span class="da-footer-kicker">Fra olivenlunden i Biar · Alicante</span></div></div><p class="da-footer-story">Oliven, jord og ekte mennesker. Doña Anna vokser frem på gården vår i Biar. Bli bedre kjent med oljene, oppdag historien og besøk oss for en personlig smaksopplevelse.</p><a class="da-footer-feature" href="/#oljesmaking">Opplev oljesmaking på gården →</a><div class="da-footer-social"><span class="da-footer-social-label">Følg oss</span><a class="da-footer-social-link" href="https://www.facebook.com/groups/1837377830741494" target="_blank" rel="noopener noreferrer" aria-label="Doña Anna olivenfellesskap på Facebook"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 0-11.56 9.88v-6.98H7.9V12h2.54V9.8c0-2.5 1.49-3.88 3.77-3.88 1.1 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.9h-2.34v6.98A10 10 0 0 0 22 12Z"/></svg>Facebook · olivenfellesskapet</a><a class="da-footer-social-link" href="https://www.instagram.com/dona_anna_olives/" target="_blank" rel="noopener noreferrer" aria-label="Doña Anna på Instagram"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>Instagram · @dona_anna_olives</a></div></div><div><h2 class="da-footer-heading">Opplev og utforsk</h2><ul class="da-footer-links"><li><a href="/#oljesmaking">Oljesmaking og gårdsbesøk</a></li><li><a href="/#estate">Vår olivengård i Biar</a></li><li><a href="/produkter">Oljer og produkter</a></li><li><a href="/kunnskap-og-boker">Kunnskap og bøker</a></li><li><a href="/laer-a-smake-olivenolje">Lær å smake olivenolje</a></li><li><a href="/magasin">Magasin fra gården</a></li></ul></div><div><h2 class="da-footer-heading">For restauranter og faghandel</h2><ul class="da-footer-links"><li><a href="/#b2b">Samarbeid og B2B</a></li><li><a href="/olivenolje-for-restauranter">Olivenolje til restauranter</a></li><li><a href="/#tasting">Be om smaksprøve</a></li><li><a href="mailto:info@donaanna.com?subject=B2B%20Do%C3%B1a%20Anna">Kontakt bedriftsavdelingen</a></li></ul></div><div><h2 class="da-footer-heading">Kontakt og besøk</h2><div class="da-footer-contact"><div class="da-footer-contact-item"><span class="da-footer-contact-symbol" aria-hidden="true">✉</span><a href="mailto:info@donaanna.com">info@donaanna.com</a></div><div class="da-footer-contact-item"><span class="da-footer-contact-symbol" aria-hidden="true">⌖</span><div>Olivenlunden vår<br>Biar, Alicante, Spania<span class="da-footer-mapnote">Privat gård · besøk etter avtale</span></div></div><div class="da-footer-contact-item"><span class="da-footer-contact-symbol" aria-hidden="true">↗</span><div><a href="https://www.google.com/maps/search/?api=1&amp;query=Biar%2C%20Alicante%2C%20Spain" target="_blank" rel="noopener noreferrer">Se Biar på Google Maps</a><span class="da-footer-mapnote">Kartet viser området, ikke nøyaktig gårdsadresse</span></div></div><div class="da-footer-contact-item"><span class="da-footer-contact-symbol" aria-hidden="true">☎</span><span>Telefon oppgis ved avtale</span></div></div></div></div><div class="da-footer-rule"></div><div class="da-footer-bottom"><span>© 2026 Doña Anna · Anna &amp; Freddy · Biar, Alicante</span><nav class="da-footer-bottom-links" aria-label="Bunntekst og juridisk"><a href="/om-dona-anna">Historien vår</a><a href="/personvern">Personvern</a><a href="https://www.freddybremseth.com/" target="_blank" rel="noopener noreferrer">FreddyBremseth.com</a><a href="https://www.pinosoecolife.com/" target="_blank" rel="noopener noreferrer">Pinoso Eco Life</a></nav></div></div></footer>`;
+
+type Topic = typeof topics[number];
+type Row = { slug:string; title:string; summary:string; destination_id:string; published_at:string; image_url:string; tags?:string[] };
+type Post = { brand:string; title:string; text:string; images?:unknown[]; platforms?:string[]; publishedAt:string; permalink?:string };
+function articleUrl(key="") {
+  return "/livet-pa-landet?type=artikler"+(key?"&tema="+key:"");
+}
+function topicMenu(topic?: Topic, inland=false) {
+  const active = inland ? "pinosoecolife" : (topic?.key || "");
   const link = (key: string, label: string) =>
-    '<a href="?type=artikler'+(key?'&amp;tema='+key:'')+'#tema"'+
-    ((selected?.key || "")===key?' aria-current="page"':'')+'>'+esc(label)+'</a>';
-  return '<section id="tema"><nav aria-label="Velg tema">'+link("", "Alle artikler")+
-    topics.map(t=>link(t.key,t.name)).join("")+'</nav>'+
-    (selected ? '<div class="guide"><h2>'+esc(selected.title)+'</h2>'+
-      selected.paragraphs.map(p=>'<p>'+esc(p)+'</p>').join("")+
-      (selected.key==="var-historie"?'<a href="/om-dona-anna">Mer om Doña Anna →</a>':'')+
-      '</div>' : '')+'</section>';
+    `<a href="${esc(articleUrl(key))}#tema"${active===key?' aria-current="page"':''}>${esc(label)}</a>`;
+  return `<nav class="topics" aria-label="Velg tema">${link("", "Alle fra gården")}${topics.map(t=>link(t.key,t.name)).join("")}${link("pinosoecolife","PinosoEcoLife")}</nav>` +
+    (inland ? `<section class="guide"><p class="kicker">Utvalgt fra PinosoEcoLife</p><h2>Hva ville du gjort med en hektar?</h2>
+      <p>På gården vår i Biar står det oliventrær. På din jord kunne det kanskje vært en kjøkkenhage, et hønsehus eller plass til hele familien rundt ett bord. Her er seks fortellinger fra <a href="https://www.pinosoecolife.com/magasin">PinosoEcoLife</a> om å bo på landet i Spania.</p></section>`
+    : topic ? `<section class="guide"><h2>${esc(topic.title)}</h2>${topic.paragraphs.map(p=>'<p>'+esc(p)+'</p>').join("")}
+      ${topic.key==="var-historie"?'<a href="/om-dona-anna">Mer om Doña Anna →</a>':""}</section>` : "");
+}
+const dateLabel = (value:string) => Number.isFinite(Date.parse(value))
+  ? new Date(value).toLocaleDateString("nb-NO",{day:"numeric",month:"short",year:"numeric",timeZone:"Europe/Madrid"}) : "";
+const picture = (src:string,alt:string) => src ? `<img class="cover" loading="lazy" decoding="async" src="${esc(src)}" alt="${esc(alt)}" onerror="this.remove()">` : "";
+function story(href:string,title:string,intro:string,image:string,alt:string,category:string,date="") {
+  return `<article class="story"><a href="${esc(href)}">${picture(image,alt)}
+    <div class="meta"><span>${esc(category)}</span>${date?'<span>'+esc(date)+'</span>':""}</div>
+    <h2>${esc(title)}</h2><p class="intro">${esc(intro)}</p>
+    <span class="read">${date?"Les artikkelen <b>→</b>":"Les hos PinosoEcoLife <b>↗</b>"}</span></a></article>`;
+}
+function farmArticle(row:Row) {
+  if (!/^[a-z0-9][a-z0-9-]{0,89}$/.test(row.slug || "") ||
+    !["artikler","magasin","blogg"].includes(row.destination_id)) return "";
+  const photo = publishedEstatePhoto(row.image_url);
+  const category = topics.find(t=>Array.isArray(row.tags) && row.tags.includes("tema:"+t.key));
+  return story("/"+row.destination_id+"/"+row.slug,row.title,row.summary,photo?.src || safeUrl(row.image_url),
+    photo?.alt || "",category?.name || "Doña Anna",dateLabel(row.published_at));
+}
+function farmPost(post:Post) {
+  if (post.brand !== "donaanna") return "";
+  const images = (Array.isArray(post.images)?post.images:[]).map(v=>safeUrl(v)).filter(Boolean);
+  const link = safeUrl(post.permalink,true);
+  const copy = String(post.text || "").trim();
+  if (!copy && !images.length && !link) return "";
+  const title = post.title && !/^AI-bilde:/i.test(post.title) && !/\b(?:post|reel|article|innlegg)\s*\(/i.test(post.title)
+    ? String(post.title) : (copy.split(/[.!?\n]/)[0].slice(0,100) || "Glimt fra gården");
+  const body = copy.startsWith(title+"\n") ? copy.slice(title.length).trim() : copy;
+  const channel = ["Facebook","Instagram"].filter(c=>post.platforms?.includes(c)).join(" / ");
+  const original = link ? `<a class="original" rel="noopener noreferrer" target="_blank" href="${esc(link)}">Se på Facebook ↗</a>` : "";
+  const extra = images.slice(1).map(img=>picture(img,"")).join("");
+  return `<article class="post">${picture(images[0],title)}
+    <div class="meta"><span>${esc(channel || "Doña Anna")}</span><span>${esc(dateLabel(post.publishedAt))}</span></div>
+    <h2>${esc(title)}</h2>${body?'<p class="intro">'+esc(body.slice(0,320))+'</p>':""}
+    ${body || extra ? `<details class="post-details"><summary class="read"><span>Les hele innlegget</span><span>Vis mindre</span><b aria-hidden="true">+</b></summary>
+    <p class="copy">${esc(body)}</p>${extra}${original}</details>` : original}
+  </article>`;
+}
+
+async function fetchArticles(page:number,topic?:Topic) {
+  const key = process.env.VITE_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const origin = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  if (!key || !origin) throw new Error("Missing configuration");
+  const endpoint = new URL("/rest/v1/website_posts",origin);
+  endpoint.search = new URLSearchParams({
+    ...(topic ? { tags:"cs.{tema:"+topic.key+"}" } : {}),
+    select:"tags,slug,title,summary,image_url,destination_id,published_at",
+    brand_id:"eq.donaanna", destination_id:"in.(artikler,magasin,blogg)",
+    status:"eq.published", published_at:"lte."+new Date().toISOString(),
+    order:"published_at.desc,slug.asc", limit:"13", offset:String((page-1)*12)
+  }).toString();
+  const response = await fetch(endpoint,{headers:{apikey:key,Authorization:"Bearer "+key},signal:AbortSignal.timeout(6000)});
+  if (!response.ok) throw new Error("Articles unavailable");
+  const rows: Row[] = await response.json();
+  return {hasMore:rows.length>12,cards:rows.slice(0,12).map(farmArticle).join("")};
+}
+async function fetchFarm(page:number) {
+  const url = new URL("https://realtyflow.chatgenius.pro/api/public/social-feed");
+  url.search = new URLSearchParams({site:"donaanna",source:"donaanna",page:String(page),limit:"12"}).toString();
+  const response = await fetch(url,{signal:AbortSignal.timeout(6000)});
+  if (!response.ok) throw new Error("Feed unavailable");
+  const result = await response.json();
+  if (!Array.isArray(result.items)) throw new Error("Invalid feed");
+  return {hasMore:result.hasMore===true,cards:result.items.map(farmPost).join("")};
 }
 
 export default async function handler(req: IncomingMessage & {query?: Record<string,string|string[]>},res: ServerResponse) {
-  const source = req.query?.source;
-  const parsed=Number(req.query?.page||1);
-  const page=Number.isSafeInteger(parsed)&&parsed>=1&&parsed<=100?parsed:1;
-  const articles = req.query?.type === "artikler";
-  const topic = articles ? topics.find(t=>t.key===req.query?.tema) : undefined;
-  let hasMore=false;
-  function pageLink(n:number){const q=new URLSearchParams({page:String(n)});if(articles)q.set("type","artikler");else if(source==="donaanna"||source==="pinosoecolife")q.set("source",source);if(topic)q.set("tema",topic.key);return "/livet-pa-landet?"+q.toString();}
-  const url = new URL("https://realtyflow.chatgenius.pro/api/public/social-feed");
-  url.searchParams.set("site","donaanna");
-  url.searchParams.set("page",String(page));
-  if (source === "donaanna" || source === "pinosoecolife") url.searchParams.set("source",source);
-  url.searchParams.set("limit","18");
-  let cards = "", unavailable = false;
+  const articles = req.query?.type === "artikler" || req.query?.source === "pinosoecolife";
+  const inland = articles && (req.query?.tema === "pinosoecolife" || req.query?.source === "pinosoecolife");
+  const topic = articles && !inland ? topics.find(t=>t.key===req.query?.tema) : undefined;
+  const parsed = Number(req.query?.page || 1);
+  const page = !inland && Number.isSafeInteger(parsed) && parsed>=1 && parsed<=100 ? parsed : 1;
+  const path = articles ? articleUrl(inland?"pinosoecolife":topic?.key) : "/livet-pa-landet";
+  const pageLink = (n:number) => path+(n>1?(articles?"&":"?")+"page="+n:"");
+  const canonical = "https://www.donaanna.com"+pageLink(page);
+  const title = (articles?(inland?"PinosoEcoLife":topic?.name || "Artikler fra gården")+" | ":"")+"Livet på landet | Doña Anna";
+  const description = inland ? "Les om livet på stor tomt i Spania, fra kjøkkenhage til høner og frukttrær. Seks utvalgte artikler fra PinosoEcoLife." :
+    "Følg Anna og Freddy gjennom året i olivenlunden i Biar. Les om gårdsliv, olivenolje, jord og selvforsyning i Alicante.";
+  let cards="",hasMore=false,unavailable=false;
   try {
-    if (articles) {
-      const key = process.env.VITE_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-      const origin = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-      if (!key || !origin) throw new Error("Missing configuration");
-      const endpoint = new URL("/rest/v1/website_posts",origin);
-      endpoint.search = new URLSearchParams({
-        ...(topic ? { tags:"cs.{tema:"+topic.key+"}" } : {}),
-        select:"tags,slug,title,summary,image_url,destination_id,published_at",
-        brand_id:"eq.donaanna", destination_id:"in.(artikler,magasin,blogg)",
-        status:"eq.published", published_at:"lte."+new Date().toISOString(),
-        order:"published_at.desc,slug.asc", limit:"13", offset:String((page-1)*12)
-      }).toString();
-      const response = await fetch(endpoint,{headers:{apikey:key,Authorization:"Bearer "+key},signal:AbortSignal.timeout(6000)});
-      if (!response.ok) throw new Error("Articles unavailable");
-      const rows = await response.json();
-      hasMore = rows.length > 12;
-      cards = rows.slice(0,12).map((row:{slug:string;title:string;summary:string;destination_id:string;published_at:string;image_url:string;tags?:string[]})=>{
-        if (!/^[a-z0-9][a-z0-9-]{0,89}$/.test(row.slug || "") ||
-            !["artikler","magasin","blogg"].includes(row.destination_id)) return "";
-        const photo = publishedEstatePhoto(row.image_url);
-        const image = photo?.src || safeUrl(row.image_url);
-        const category = topics.find(t=>Array.isArray(row.tags) && row.tags.includes("tema:"+t.key));
-        return '<article>'+(image?'<img loading="lazy" src="'+esc(image)+'" alt="'+esc(photo?.alt || '')+'">':'')+
-          '<p class="brand">'+esc(category?.name || "Doña Anna")+' · '+new Date(row.published_at).toLocaleDateString("nb-NO")+
-          '</p><h2><a href="/'+row.destination_id+'/'+row.slug+'">'+esc(row.title)+'</a></h2><p>'+esc(row.summary)+'</p></article>';
-      }).join("");
-    } else {
-    const response = await fetch(url,{signal:AbortSignal.timeout(6000)});
-    if (!response.ok) throw new Error("Feed unavailable");
-    const result = await response.json();
-    const {items} = result;
-    hasMore=result.hasMore===true;
-    if (!Array.isArray(items)) throw new Error("Invalid feed");
-    const links: string[] = [];
-    const seen = new Set<string>();
-    cards = items.map(post=>{
-      const images = (Array.isArray(post.images)?post.images:[]).map((v:unknown)=>post.brand==="pinosoecolife" && typeof v==="string" && /^https:\/\/fotos15\.apinmo\.com\/7515\/\d+\/[\d-]+\.jpg$/.test(v) ? v : safeUrl(v)).filter(Boolean);
-      const link = safeUrl(post.permalink,true);
-      const date = Number.isFinite(Date.parse(post.publishedAt)) ? new Date(post.publishedAt).toLocaleDateString("nb-NO",{timeZone:"Europe/Madrid"}) : "";
-      if (!post.text && !images.length) {
-        if(link) links.push('<li><a rel="noopener noreferrer" target="_blank" href="'+esc(link)+'">Facebook · '+esc(date)+' ↗</a></li>');
-        return "";
-      }
-      const signature = JSON.stringify([post.brand,post.text,images]);
-      if (seen.has(signature)) return "";
-      seen.add(signature);
-      const headline = post.title && !/^AI-bilde:/i.test(post.title) && !/\b(?:post|reel|article|innlegg)\s*\(/i.test(post.title)
-        ? String(post.title) : String(post.text || "").split(/[.!?\n]/)[0].slice(0,100);
-      const copy = String(post.text || "");
-      const body = copy.startsWith(headline+"\n") ? copy.slice(headline.length).trim() : copy;
-      const pinoso = post.brand === "pinosoecolife";
-      const channel = ["Facebook","Instagram"].filter(c=>Array.isArray(post.platforms) && post.platforms.includes(c)).join(" / ");
-      const attribution = [pinoso ? "PinosoEcoLife" : "Doña Anna",channel,date].filter(Boolean).join(" · ");
-      const note = pinoso && /€|euro|pris/i.test(body)
-        ? '<p class="archive-note">Pris og tilgjengelighet kan ha endret seg siden innlegget ble publisert.</p>' : '';
-      const ref = pinoso ? body.match(/\bN[0-9]{4,6}\b/i)?.[0]?.toUpperCase() : undefined;
-      const fallback = '<div class="archive-label"><strong>PinosoEcoLife</strong><span>Boligarkiv'+(ref?' · '+esc(ref):'')+'</span></div>';
-      const imageTag = (image:string) => {
-        const tag = '<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+esc(image)+'" alt="'+esc(headline || "Bilde fra innlegget")+'" onerror="this.remove()">';
-        return pinoso ? '<div class="property-photo">'+tag+fallback+'</div>' : tag;
-      };
-      const original = link ? '<a rel="noopener noreferrer" target="_blank" href="'+esc(link)+'">Se originalinnlegget på Facebook</a>' : '';
-      const text = body.split(/(https:\/\/www\.pinosoecolife\.com\/eiendommer\/[A-Za-z0-9-]+)/g)
-        .map((part,i)=>i%2 ? '<a href="'+esc(part)+'" rel="noopener noreferrer" target="_blank">Se boligen hos PinosoEcoLife</a>' : esc(part)).join("");
-      return '<article>'+images.slice(0,1).map(imageTag).join("")+'<p class="brand">'+esc(attribution)+'</p><h2>'+esc(headline)+'</h2>'+
-        '<p>'+esc(body.length>150?body.slice(0,150).trimEnd()+'…':body)+'</p>'+note+
-        '<details class="post-details"><summary>Les hele innlegget</summary><p class="copy">'+text+'</p>'+
-        images.slice(1).map(imageTag).join("")+original+'</details></article>';
-    }).join("");
-    if (links.length) cards += '<article><details class="post-details"><summary>Flere innlegg på Facebook ('+links.length+')</summary><ul>'+links.join("")+'</ul></details></article>';
-    }
-  } catch { unavailable = true; }
+    if (inland) cards=reading.map(([slug,name,lead,photo,alt])=>
+      story("https://www.pinosoecolife.com/magasin/"+slug,name,lead,"/donaanna/"+photo+".jpg",alt,"PinosoEcoLife")).join("");
+    else ({cards,hasMore}=articles ? await fetchArticles(page,topic) : await fetchFarm(page));
+  } catch { unavailable=true; }
+  const pager = !unavailable && (page>1 || hasMore) ? `<nav class="pages" aria-label="Bla i innlegg">
+    ${page>1?'<a href="'+esc(pageLink(page-1))+'#tema">← Nyere innlegg</a>':""}
+    ${hasMore?'<a href="'+esc(pageLink(page+1))+'#tema">Vis flere innlegg →</a>':""}</nav>`:"";
   res.writeHead(unavailable?503:200,{"Content-Type":"text/html; charset=utf-8","Cache-Control":unavailable?"no-store":"public, s-maxage=300, stale-while-revalidate=300"});
-  res.end('<!doctype html><html lang="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+(articles?esc(topic?.name || "Artikler fra gården")+' | ':'')+'Livet på landet | Doña Anna</title><meta name="description" content="Følg livet på olivengården i Biar og det spanske innlandet med Doña Anna og PinosoEcoLife."><link rel="canonical" href="https://www.donaanna.com/livet-pa-landet'+(articles?'?type=artikler'+(topic?'&amp;tema='+topic.key:''):'')+'"><style>*{box-sizing:border-box}body{margin:0;background:#f4efe3;color:#191713;font:16px/1.65 Arial,sans-serif}header{background:#15120e;color:#fff;padding:22px max(24px,6vw)}header a{color:#d4af37}nav{display:flex;flex-wrap:wrap;gap:20px}main{max-width:1200px;margin:auto;padding:40px 24px}h1{font:600 clamp(2.6rem,6vw,4.8rem)/1.1 Georgia,serif}h2{font:600 1.5rem Georgia,serif}a{color:#765916}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px;margin-top:32px;align-items:start}article{background:white;border:1px solid #d5cbb7;padding:20px}article img{width:100%;max-height:300px;object-fit:cover}article .brand{color:#765916;font-weight:bold}article .post-details summary{cursor:pointer;font-weight:bold;color:#765916;padding:10px 0}article img{aspect-ratio:4/3}.copy{white-space:pre-wrap;overflow-wrap:anywhere}.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:16px clamp(20px,5vw,70px);border-bottom:1px solid rgba(255,255,255,.1);background:rgba(13,13,13,.95);color:#fff;backdrop-filter:blur(16px)}.brand{flex-shrink:0;font:600 14px Georgia,serif;letter-spacing:.2em;text-decoration:none;color:#fff}.topnav{display:flex;flex-wrap:nowrap;align-items:center;gap:clamp(12px,1.6vw,22px)}.topnav a{white-space:nowrap;color:#d8d0c1;text-decoration:none;font-size:12px;text-transform:uppercase;letter-spacing:.1em}.topnav a:hover{color:#d4af37}.mobile-nav{display:none}.mobile-nav summary{list-style:none;cursor:pointer;border:1px solid rgba(255,255,255,.3);padding:10px 13px;color:#fff;font-size:12px;text-transform:uppercase}.mobile-nav summary::-webkit-details-marker{display:none}.mobile-nav-links{position:absolute;left:0;right:0;top:100%;display:grid;padding:12px 20px 22px;background:#0d0d0d;border-bottom:1px solid rgba(212,175,55,.3);box-shadow:0 20px 30px rgba(0,0,0,.25)}.mobile-nav-links a{display:block;color:#fff;text-decoration:none;font-size:14px;padding:12px;border-bottom:1px solid rgba(255,255,255,.1)}@media(max-width:900px){.topnav{display:none}.mobile-nav{display:block}}main nav[aria-label="Velg innhold"]{display:flex;flex-wrap:wrap;gap:12px;margin:26px 0}main nav[aria-label="Velg innhold"] a{padding:10px 18px;border:1px solid #827143;border-radius:26px;text-decoration:none}main nav[aria-label="Velg innhold"] a[aria-current]{background:#424a2e;color:white}#tema{scroll-margin-top:110px;margin-top:24px}#tema nav{gap:10px}#tema nav a{padding:7px 12px;border-bottom:2px solid transparent;text-decoration:none}#tema nav a:hover,#tema nav a[aria-current]{border-color:#716237;color:#343e24;font-weight:bold}.guide{background:#fffaf0;border-left:4px solid #83895e;padding:clamp(18px,4vw,40px);margin-top:22px}.guide p{max-width:72ch;font:1.13rem/1.7 Georgia,serif}.guide h2{margin-top:0;font-size:clamp(1.6rem,4vw,2.25rem)}.grid:empty{display:none}article{min-width:0;overflow-wrap:anywhere}.archive-note{font-size:.875rem;color:#61594d}.grid article .brand{font-size:.88rem}nav[aria-label="Filtrer innlegg"] a[aria-current]{font-weight:bold;text-decoration-thickness:3px;text-underline-offset:5px}.property-photo img{display:block}.property-photo img+.archive-label{display:none}.archive-label{padding:22px;background:#344a39;color:#fff;display:flex;flex-direction:column;gap:6px;border-bottom:3px solid #cda757}.archive-label strong{font:1.55rem Georgia,serif}.archive-label span{color:#f3e7c7;font-size:.86rem;letter-spacing:.04em}</style></head><body><header class="topbar"><a class="brand" href="/" aria-label="Doña Anna – forsiden">DOÑA ANNA</a><nav class="topnav" aria-label="Hovedmeny"><a href="/#estate">Gården</a><a href="/#oljesmaking">Oljesmaking</a><a href="/produkter">Produkter</a><a href="/om-dona-anna">Historien</a><a href="/kunnskap-og-boker">Kunnskap</a><a href="/magasin">Magasin</a><a href="/livet-pa-landet">Livet på landet</a><a href="/olivia" rel="nofollow">Olivia OS</a><a href="/b2b" rel="nofollow">B2B Portal</a></nav><details class="mobile-nav"><summary>☰ Meny</summary><nav class="mobile-nav-links" aria-label="Mobilmeny"><a href="/#estate">Gården</a><a href="/#oljesmaking">Oljesmaking</a><a href="/produkter">Produkter</a><a href="/om-dona-anna">Historien</a><a href="/kunnskap-og-boker">Kunnskap</a><a href="/magasin">Magasin</a><a href="/livet-pa-landet">Livet på landet</a><a href="/olivia" rel="nofollow">Olivia OS</a><a href="/b2b" rel="nofollow">B2B Portal</a></nav></details></header><main><h1>Livet på landet</h1><p>Fra olivenlunden i Biar til en mer selvforsynt hverdag i det spanske innlandet. Følg Doña Anna og PinosoEcoLife.</p><nav aria-label="Velg innhold"><a href="/livet-pa-landet"'+(!articles?' aria-current="page"':'')+'>Sosiale medier</a><a href="?type=artikler"'+(articles?' aria-current="page"':'')+'>Artikler fra gården</a></nav>'+(articles?topicMenu(topic):'<nav aria-label="Filtrer innlegg"><a href="/livet-pa-landet"'+(!url.searchParams.has("source")?' aria-current="page"':'')+'>Alle innlegg</a><a href="?source=donaanna"'+(source==="donaanna"?' aria-current="page"':'')+'>Doña Anna</a><a href="?source=pinosoecolife"'+(source==="pinosoecolife"?' aria-current="page"':'')+'>PinosoEcoLife</a></nav>')+'<section class="grid">'+(cards||(topic&&!unavailable&&page===1?'':'<p>'+(unavailable?'Innleggene er midlertidig utilgjengelige.':'Ingen flere innlegg på denne siden.')+'</p>'))+'</section>'+(!unavailable?'<nav aria-label="Bla i innlegg" style="display:flex;gap:24px;justify-content:center;margin:32px 0">'+(page>1?'<a href="'+esc(pageLink(page-1))+'">← Nyere innlegg</a>':'')+(hasMore?'<a href="'+esc(pageLink(page+1))+'">Vis flere innlegg →</a>':'')+'</nav>':'')+'<p><a href="https://www.pinosoecolife.com/livet-pa-landet">Utforsk livet i innlandet hos PinosoEcoLife</a></p></main></body></html>');
+  res.end(`<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${esc(canonical)}">
+    <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(canonical)}">
+    <meta property="og:image" content="https://www.donaanna.com/donaanna/hero-image.jpg">
+    <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Playfair+Display:ital,wght@0,500;0,600;1,500&amp;display=swap">
+    <link rel="stylesheet" href="/donaanna-header.css"><link rel="stylesheet" href="/donaanna-journal.css"><link rel="stylesheet" href="/donaanna-footer.css">
+    </head><body>${header}<main>
+    <section class="hero"><img fetchpriority="high" src="/donaanna/hero-image.jpg" alt="">
+      <div class="wrap"><p class="kicker">Doña Anna <i></i> Biar, Alicante</p>
+      <h1>Livet på <em>landet</em></h1>
+      <p class="lead">Fra de første blomstene til den siste kassen med oliven. Følg oss gjennom året på gården i Biar.</p></div>
+    </section>
+    <div class="wrap journal" id="tema">
+      <nav class="tabs" aria-label="Velg innhold">
+        <a href="/livet-pa-landet#tema"${!articles?' aria-current="page"':''}>Sosiale medier</a>
+        <a href="?type=artikler#tema"${articles?' aria-current="page"':''}>Artikler</a>
+        <a href="#freddy">Om Freddy <span aria-hidden="true">↘</span></a>
+      </nav>
+      ${articles?topicMenu(topic,inland):""}
+      <section class="grid" aria-label="${articles?"Artikler":"Innlegg fra gården"}">${cards || '<p>'+(unavailable?'Innleggene er midlertidig utilgjengelige.':'Ingen flere innlegg på denne siden.')+'</p>'}</section>
+      ${pager}
+    </div>
+    ${profile}</main>${footer}</body></html>`);
 }

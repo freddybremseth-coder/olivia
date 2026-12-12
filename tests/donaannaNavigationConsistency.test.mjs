@@ -40,8 +40,12 @@ test('B2B is retained as a dedicated portal action, not a competing navigation i
 });
 
 test('tablet navigation uses the compact menu until there is room for desktop links', () => {
-  assert.match(home, /gap-4 xl:gap-6 xl:flex/);
-  assert.match(home, /shrink-0 items-center gap-2 xl:flex/);
+  const css = read('public/donaanna-header.css');
+  assert.match(home, /className="da-destinations"/);
+  assert.match(home, /className="da-services"/);
+  assert.match(css, /@media\s*\(min-width:80rem\)/);
+  assert.match(css, /grid-template-columns:max-content minmax\(max-content,1fr\) max-content/);
+  assert.match(css, /column-gap:clamp\(28px,/);
   assert.match(home, /xl:hidden" onClick=\{\(\) => setMenuOpen/);
   assert.match(home, /overscroll-contain border-t border-white\/10 py-4 xl:hidden/);
 });
