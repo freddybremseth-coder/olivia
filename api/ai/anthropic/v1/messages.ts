@@ -5,9 +5,9 @@ type Provider='openai'|'claude'|'gemini';
 const MAX_BYTES=4*1024*1024;
 const MAX_OUTPUT=4096;
 const configs={
- openai:{path:'/v1/chat/completions',url:'https://api.openai.com/v1/chat/completions',models:['gpt-4o-mini'],key:()=>process.env.OPENAI_API_KEY},
- claude:{path:'/v1/messages',url:'https://api.anthropic.com/v1/messages',models:['claude-sonnet-4-5-20250929','claude-3-5-sonnet-20241022','claude-3-5-haiku-20241022'],key:()=>process.env.ANTHROPIC_API_KEY||process.env.CLAUDE_API_KEY},
- gemini:{path:'/v1beta/models/gemini-2.5-flash:generateContent',url:'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',models:['gemini-2.5-flash'],key:()=>process.env.GEMINI_API_KEY||process.env.GOOGLE_API_KEY||process.env.API_KEY}
+ openai:{path:'/v1/chat/completions',url:'https://api.openai.com/v1/chat/completions',models:['gpt-4o-mini','gpt-6-luna'],key:()=>process.env.OPENAI_API_KEY},
+ claude:{path:'/v1/messages',url:'https://api.anthropic.com/v1/messages',models:['claude-sonnet-5-5','claude-sonnet-4-5-20250929','claude-3-5-sonnet-20241022','claude-3-5-haiku-20241022','claude-3-haiku-20240307'],key:()=>process.env.ANTHROPIC_API_KEY||process.env.CLAUDE_API_KEY},
+ gemini:{path:'/v1beta/models/gemini-2.5-flash:generateContent',url:'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',models:['gemini-3.5-flash-lite'],key:()=>process.env.GEMINI_API_KEY||process.env.GOOGLE_API_KEY||process.env.API_KEY}
 };
 function send(res:ServerResponse,status:number,body:unknown){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(body))}
 const fail=(res:ServerResponse,status:number,message:string)=>send(res,status,{error:{message}});
@@ -27,8 +27,8 @@ export function normalizeRequest(provider:Provider,body:any){
    return {contents:body.contents,generationConfig:{maxOutputTokens:bounded(body.generationConfig?.maxOutputTokens),...(body.generationConfig?.responseMimeType==='application/json'?{responseMimeType:'application/json'}:{})}};
  }
  if(!configs[provider].models.includes(body.model)||!Array.isArray(body.messages)||!body.messages.length||body.tools||body.functions)throw Error('Unsupported model or request');
- if(provider==='claude')return {model:body.model,messages:body.messages,max_tokens:bounded(body.max_tokens)};
- return {model:body.model,messages:body.messages,max_tokens:bounded(body.max_tokens),...(body.response_format?.type==='json_object'?{response_format:{type:'json_object'}}:{})};
+ if(provider==='claude')return {model:'claude-sonnet-5-5',messages:body.messages,max_tokens:bounded(body.max_tokens),thinking:{type:'between_tools'},output_config:{effort:'low'}};
+ return {model:'gpt-6-luna',messages:body.messages,max_completion_tokens:bounded(body.max_completion_tokens??body.max_tokens),reasoning_effort:'none',...(body.response_format?.type==='json_object'?{response_format:{type:'json_object'}}:{})};
 }
 export function tokenUsage(provider:Provider,data:any){
  const u=provider==='gemini'?data?.usageMetadata:data?.usage;
@@ -63,7 +63,8 @@ async function guardedAiProxy(provider:Provider,req:IncomingMessage & {url?:stri
  const config=configs[provider],prefix='/api/ai/'+(provider==='claude'?'anthropic':provider);
  const path=(req.url||'').split('?')[0];
  const alias=provider==='openai'?'/api/ai/openai-chat':provider==='claude'?'/api/ai/anthropic-messages':'/api/ai/gemini-vision';
- if(path!==prefix+config.path&&path!==alias)return fail(res,404,'Unsupported AI endpoint');
+ const modernGeminiPath=provider==='gemini'&&path===prefix+'/v1beta/models/gemini-3.5-flash-lite:generateContent';
+ if(path!==prefix+config.path&&path!==alias&&!modernGeminiPath)return fail(res,404,'Unsupported AI endpoint');
  const bearer=header(req.headers.authorization);
  if(!/^Bearer [^\s]+$/.test(bearer))return fail(res,401,'Login required');
  const url=process.env.SUPABASE_URL||process.env.VITE_SUPABASE_URL||process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -79,7 +80,7 @@ async function guardedAiProxy(provider:Provider,req:IncomingMessage & {url?:stri
  try{const a=await supabase.auth.getUser(bearer.slice(7));if(a.error||!a.data.user)return fail(res,401,'Invalid login');userId=a.data.user.id;}catch{return fail(res,503,'Login validation unavailable')}
  let requestId:string;
  try{
-   const q=await db.rpc('ai_gateway_reserve_model',{p_user_id:userId,p_provider:provider,p_model:provider==='gemini'?'gemini-2.5-flash':body.model,p_source:'vercel'});
+   const q=await db.rpc('ai_gateway_reserve_model',{p_user_id:userId,p_provider:provider,p_model:provider==='gemini'?'gemini-3.5-flash-lite':body.model,p_source:'vercel'});
    if(q.error||!q.data)return fail(res,503,'AI control unavailable');
    if(!q.data.allowed){const reason=q.data.reason;return fail(res,reason==='forbidden'?403:reason==='disabled'?503:429,reason==='forbidden'?'Farm access required':reason==='disabled'?'AI disabled':'AI request limit reached; try later')}
    requestId=q.data.request_id;
