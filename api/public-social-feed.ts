@@ -1,4 +1,4 @@
-import { publishedEstatePhoto } from '../data/estatePhotos.js';
+import { estatePhotos, publishedEstatePhoto } from '../data/estatePhotos.js';
 import type { IncomingMessage, ServerResponse } from "http";
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c] || c));
 function safeUrl(v: unknown, facebook = false) {
@@ -61,7 +61,7 @@ const reading = [
   ["fra-supermarked-til-egen-hage", "Fra supermarked til egen hage – hvor mye kan du egentlig dyrke?",
     "Start med det du savner mest når du står ved kjøkkenbenken. En håndfull urter eller en solmoden tomat kan være grunn nok til å lage det første bedet.", "regenerative-farming", "Grønne vekster mellom radene i en olivenlund"],
   ["fra-blank-tomt-til-eget-landskap", "Fra blank tomt til ditt eget lille landskap",
-    "Hvor faller skyggen i juli? Og hvor samler regnet seg? La den første sesongen få være med på å bestemme hvor du planter trærne.", "farming-3", "Vanning mellom radene av oliventrær"],
+    "Før du planter det første treet, kan det lønne seg å tilbringe en sommer på tomten. Kanskje er det et helt annet sted enn du trodde som trenger skygge.", "farming-3", "Vanning mellom radene av oliventrær"],
   ["nar-familien-kommer-pa-besok", "Når familien kommer på besøk – hva stor tomt faktisk gir deg",
     "Et langbord i skyggen og en krok der det er stille. Når tre generasjoner deler ferien, betyr avstanden mellom de to stedene mer enn man skulle tro.", "olive-trees", "En landeiendom omgitt av trær og lavendel"]
 ];
@@ -83,7 +83,7 @@ const profile = `<aside class="profile" id="freddy" aria-labelledby="byline">
     <div><p class="kicker">Menneskene bak Doña Anna</p>
     <h2 id="byline">Freddy Bremseth</h2>
     <p>Anna og jeg eier olivengården i Biar. Da vi skulle velge hva vi ville dyrke, leste vi oss opp på alt fra sitroner til mandler. Vi endte med oliven fordi vi er glade i god olivenolje og liker å se på trærne året rundt.</p>
-    <p>På gården lærer vi hvor mye det betyr å kjenne et sted gjennom alle årstidene. Den erfaringen tar jeg med meg som rådgiver for <a href="https://soleada.no/">Soleada</a>. Jeg formidler også boliger og tomter i innlandet gjennom <a href="https://www.pinosoecolife.com/om-freddy">PinosoEcoLife</a> og hjelper dem som helst vil bo ved kysten gjennom <a href="https://www.zenecohomes.com/">ZenEcoHomes</a>.</p>
+    <p>Hvor faller skyggen i juli, og hvor blir det av vannet når det regner? Det er spørsmål jeg tar med meg fra gården inn i arbeidet mitt som rådgiver for <a href="https://soleada.no/">Soleada</a>. Gjennom <a href="https://www.pinosoecolife.com/om-freddy">PinosoEcoLife</a> formidler jeg boliger og tomter i innlandet. For dem som helst vil bo ved kysten, jobber jeg også med <a href="https://www.zenecohomes.com/">ZenEcoHomes</a> på Costa Blanca.</p>
     <p>Jeg skriver også om det vi dyrker og spiser. I <a href="https://books.freddybremseth.com/">bokkatalogen min</a> finner du blant annet <cite>Birøkt og oliven i hjertet av Alicante</cite> og <cite>Fra jord til bord</cite>.</p>
     </div>
   </div>
@@ -108,12 +108,13 @@ function topicMenu(topic?: Topic, inland=false) {
 }
 const dateLabel = (value:string) => Number.isFinite(Date.parse(value))
   ? new Date(value).toLocaleDateString("nb-NO",{day:"numeric",month:"short",year:"numeric",timeZone:"Europe/Madrid"}) : "";
+const arrow = '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>';
 const picture = (src:string,alt:string) => src ? `<img class="cover" loading="lazy" decoding="async" src="${esc(src)}" alt="${esc(alt)}" onerror="this.remove()">` : "";
 function story(href:string,title:string,intro:string,image:string,alt:string,category:string,date="") {
   return `<article class="story"><a href="${esc(href)}">${picture(image,alt)}
     <div class="meta"><span>${esc(category)}</span>${date?'<span>'+esc(date)+'</span>':""}</div>
     <h2>${esc(title)}</h2><p class="intro">${esc(intro)}</p>
-    <span class="read">${date?"Les artikkelen <b>→</b>":"Les hos PinosoEcoLife <b>↗</b>"}</span></a></article>`;
+    <span class="read">${date?"Les artikkelen":"Les hos PinosoEcoLife"} ${arrow}</span></a></article>`;
 }
 function farmArticle(row:Row) {
   if (!/^[a-z0-9][a-z0-9-]{0,89}$/.test(row.slug || "") ||
@@ -123,7 +124,9 @@ function farmArticle(row:Row) {
   return story("/"+row.destination_id+"/"+row.slug,row.title,row.summary,photo?.src || safeUrl(row.image_url),
     photo?.alt || "",category?.name || "Doña Anna",dateLabel(row.published_at));
 }
-function farmPost(post:Post) {
+// Use local estate photography as a teaser for repeated covers. Keep the
+// actual social image, including its original frame, inside the open post.
+function farmPost(post:Post, recent:string[]) {
   if (post.brand !== "donaanna") return "";
   const images = (Array.isArray(post.images)?post.images:[]).map(v=>safeUrl(v)).filter(Boolean);
   const link = safeUrl(post.permalink,true);
@@ -133,9 +136,17 @@ function farmPost(post:Post) {
     ? String(post.title) : (copy.split(/[.!?\n]/)[0].slice(0,100) || "Glimt fra gården");
   const body = copy.startsWith(title+"\n") ? copy.slice(title.length).trim() : copy;
   const channel = ["Facebook","Instagram"].filter(c=>post.platforms?.includes(c)).join(" / ");
-  const original = link ? `<a class="original" rel="noopener noreferrer" target="_blank" href="${esc(link)}">Se på Facebook ↗</a>` : "";
-  const extra = images.slice(1).map(img=>picture(img,"")).join("");
-  return `<article class="post">${picture(images[0],title)}
+  const original = link ? `<a class="original" rel="noopener noreferrer" target="_blank" href="${esc(link)}">Se på Facebook ${arrow}</a>` : "";
+  const garden = images[0]?.match(/\/growth\/donaanna\/garden-2026\/(biar-[a-z-]+)-1080x1350[.]jpg$/)?.[1];
+  const photo = garden ? Object.values(estatePhotos).find(pic=>pic.src.endsWith("/"+garden+".webp")) : undefined;
+  const alternatives = [estatePhotos.color,estatePhotos.green,estatePhotos.heritageTree,estatePhotos.branches,estatePhotos.dark];
+  const preview = photo && recent.includes(photo.src)
+    ? alternatives.find(pic=>!recent.includes(pic.src)) || photo : photo;
+  recent.push(preview?.src || images[0] || "");
+  if (recent.length>4) recent.shift();
+  const extra = (preview && preview === photo ? '<a class="original" target="_blank" rel="noopener noreferrer" href="'+esc(images[0])+'">Se originalbildet '+arrow+'</a>' : "") +
+    images.slice(preview && preview!==photo ? 0 : 1).map(img=>picture(img,title)).join("");
+  return `<article class="post">${picture(preview?.src || images[0],preview?.alt || title)}
     <div class="meta"><span>${esc(channel || "Doña Anna")}</span><span>${esc(dateLabel(post.publishedAt))}</span></div>
     <h2>${esc(title)}</h2>${body?'<p class="intro">'+esc(body.slice(0,320))+'</p>':""}
     ${body || extra ? `<details class="post-details"><summary class="read"><span>Les hele innlegget</span><span>Vis mindre</span><b aria-hidden="true">+</b></summary>
@@ -167,7 +178,8 @@ async function fetchFarm(page:number) {
   if (!response.ok) throw new Error("Feed unavailable");
   const result = await response.json();
   if (!Array.isArray(result.items)) throw new Error("Invalid feed");
-  return {hasMore:result.hasMore===true,cards:result.items.map(farmPost).join("")};
+  const recent:string[] = [];
+  return {hasMore:result.hasMore===true,cards:result.items.map((post:Post)=>farmPost(post,recent)).join("")};
 }
 
 export default async function handler(req: IncomingMessage & {query?: Record<string,string|string[]>},res: ServerResponse) {
@@ -185,7 +197,7 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
   let cards="",hasMore=false,unavailable=false;
   try {
     if (inland) cards=reading.map(([slug,name,lead,photo,alt])=>
-      story("https://www.pinosoecolife.com/magasin/"+slug,name,lead,"/donaanna/"+photo+".jpg",alt,"PinosoEcoLife")).join("");
+      story("https://www.pinosoecolife.com/magasin/"+slug,name,lead,"/donaanna/journal/"+photo+".webp",alt,"PinosoEcoLife")).join("");
     else ({cards,hasMore}=articles ? await fetchArticles(page,topic) : await fetchFarm(page));
   } catch { unavailable=true; }
   const pager = !unavailable && (page>1 || hasMore) ? `<nav class="pages" aria-label="Bla i innlegg">
@@ -209,7 +221,7 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
       <nav class="tabs" aria-label="Velg innhold">
         <a href="/livet-pa-landet#tema"${!articles?' aria-current="page"':''}>Sosiale medier</a>
         <a href="?type=artikler#tema"${articles?' aria-current="page"':''}>Artikler</a>
-        <a href="#freddy">Om Freddy <span aria-hidden="true">↘</span></a>
+        <a href="#freddy">Om Freddy <span aria-hidden="true">${arrow}</span></a>
       </nav>
       ${articles?topicMenu(topic,inland):""}
       <section class="grid" aria-label="${articles?"Artikler":"Innlegg fra gården"}">${cards || '<p>'+(unavailable?'Innleggene er midlertidig utilgjengelige.':'Ingen flere innlegg på denne siden.')+'</p>'}</section>
