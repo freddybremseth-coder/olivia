@@ -1,3 +1,4 @@
+import {authorize,providers,readJson,validateDocument,referenceImage,validImageMime,meteredFetch,GatewayError,errorStatus,errorMessage,type Context} from '../_shared/oliviaAiControl.ts';
 
 const corsHeaders={
   'Access-Control-Allow-Origin':'*',
@@ -28,25 +29,19 @@ function bytesToBase64(bytes:Uint8Array){
 }
 async function materializeImage(img:ImageInput):Promise<ReadyImage>{
   if(img.data){
-    return{data:stripDataUrl(String(img.data)),mimeType:img.mimeType||'image/jpeg',label:img.label};
+    const data=stripDataUrl(String(img.data)),mime=img.mimeType||'image/jpeg';
+    if(!validImageMime(mime)||data.length>4_000_000||! /^[A-Za-z0-9+/]+={0,2}$/.test(data))throw new GatewayError(400,'Invalid image');
+    return{data,mimeType:mime,label:img.label};
   }
   if(!img.url)throw new Error('Bilde mangler data/url');
-  const res=await fetch(img.url,{signal:AbortSignal.timeout(15000)});
-  if(!res.ok)throw new Error('Kunne ikke hente referansebilde: HTTP '+res.status);
-  const buffer=await res.arrayBuffer();
-  if(buffer.byteLength>3_000_000)throw new Error('Referansebilde er for stort (>3 MB)');
-  return{
-    data:bytesToBase64(new Uint8Array(buffer)),
-    mimeType:img.mimeType||res.headers.get('content-type')||'image/jpeg',
-    label:img.label,
-  };
+  const image=await referenceImage(img.url);
+  return{data:bytesToBase64(image.bytes),mimeType:image.mime,label:img.label};
 }
 async function prepareImages(images:ImageInput[]){
-  const results=await Promise.allSettled(images.slice(0,10).map(materializeImage));
+  if(images.length>10)throw new GatewayError(413,'Too many images');
   const ready:ReadyImage[]=[];
-  for(const item of results){
-    if(item.status==='fulfilled')ready.push(item.value);
-  }
+  let total=0;
+  for(const image of images){const item=await materializeImage(image);total+=item.data.length;if(total>16_000_000)throw new GatewayError(413,'Images too large');ready.push(item)}
   return ready;
 }
 function geminiParts(prompt:string,images:ReadyImage[]){
@@ -58,13 +53,13 @@ function geminiParts(prompt:string,images:ReadyImage[]){
   parts.push({text:prompt});
   return parts;
 }
-async function gemini(prompt:string,images:ReadyImage[]){
+async function gemini(ctx:Context,prompt:string,images:ReadyImage[]){
   const key=secret('FAMILYHUB_GEMINI_API_KEY','GEMINI_API_KEY','GOOGLE_API_KEY');
   if(!key)throw new Error('Gemini key mangler i Supabase Edge Function secrets');
-  const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+encodeURIComponent(key),{
+  const res=await meteredFetch(ctx,'gemini','https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+encodeURIComponent(key),{
     method:'POST',
     headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({contents:[{role:'user',parts:geminiParts(prompt,images)}],generationConfig:{responseMimeType:'application/json'}}),
+    body:JSON.stringify({contents:[{role:'user',parts:geminiParts(prompt,images)}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:4096}}),
     signal:AbortSignal.timeout(70000),
   });
   const raw=await res.text();
@@ -74,7 +69,7 @@ async function gemini(prompt:string,images:ReadyImage[]){
   if(!text)throw new Error('Gemini returnerte tomt svar');
   return text;
 }
-async function claude(prompt:string,images:ReadyImage[]){
+async function claude(ctx:Context,prompt:string,images:ReadyImage[]){
   const key=secret('FAMILYHUB_CLAUDE_API_KEY','ANTHROPIC_API_KEY','CLAUDE_API_KEY');
   if(!key)throw new Error('Claude key mangler i Supabase Edge Function secrets');
   const content:any[]=[];
@@ -86,7 +81,7 @@ async function claude(prompt:string,images:ReadyImage[]){
   const models=['claude-sonnet-4-5-20250929','claude-3-5-haiku-20241022'];
   let last='';
   for(const model of models){
-    const res=await fetch('https://api.anthropic.com/v1/messages',{
+    const res=await meteredFetch(ctx,'claude','https://api.anthropic.com/v1/messages',{
       method:'POST',
       headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01'},
       body:JSON.stringify({model,max_tokens:4096,messages:[{role:'user',content}]}),
@@ -103,7 +98,7 @@ async function claude(prompt:string,images:ReadyImage[]){
   }
   throw new Error(last||'Claude feilet');
 }
-async function openai(prompt:string,images:ReadyImage[]){
+async function openai(ctx:Context,prompt:string,images:ReadyImage[]){
   const key=secret('FAMILYHUB_OPENAI_API_KEY','OPENAI_API_KEY');
   if(!key)throw new Error('OpenAI key mangler i Supabase Edge Function secrets');
   const content:any[]=[];
@@ -112,7 +107,7 @@ async function openai(prompt:string,images:ReadyImage[]){
     content.push({type:'image_url',image_url:{url:'data:'+img.mimeType+';base64,'+img.data}});
   });
   content.push({type:'text',text:prompt+'\n\nReturner KUN gyldig JSON uten markdown.'});
-  const res=await fetch('https://api.openai.com/v1/chat/completions',{
+  const res=await meteredFetch(ctx,'openai','https://api.openai.com/v1/chat/completions',{
     method:'POST',
     headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
     body:JSON.stringify({model:'gpt-4o-mini',max_tokens:4096,messages:[{role:'user',content}]}),
@@ -130,25 +125,29 @@ Deno.serve(async(req)=>{
   if(req.method==='OPTIONS')return new Response('ok',{headers:corsHeaders});
   if(req.method!=='POST')return json({error:'POST only'},405);
   try{
-    const body=await req.json();
+    const ctx=await authorize(req);
+    const body=await readJson(req);
+    const order=providers(body.aiMode,['openai','claude','gemini']);
     const prompt=String(body?.prompt||'').trim();
     const rawImages=(Array.isArray(body?.images)?body.images:[]) as ImageInput[];
+    if(prompt.length>60000)return json({error:'Prompt too large'},400);
     if(!prompt)return json({error:'prompt is required'},400);
     if(!rawImages.length)return json({error:'at least one image is required'},400);
     const images=await prepareImages(rawImages);
     if(!images.length)return json({error:'no readable images'},400);
 
     const errors:string[]=[];
-    for(const [provider,fn] of [['gemini',gemini],['claude',claude],['openai',openai]] as const){
+    const calls={gemini,claude,openai};
+    for(const provider of order){
       try{
-        const text=await fn(prompt,images);
+        const text=await calls[provider](ctx,prompt,images);
         return json({text,provider,imageCount:images.length});
       }catch(e:any){
-        errors.push(provider+': '+(e?.message||String(e)));
+        errors.push(provider+': '+errorMessage(e));
       }
     }
     return json({error:'Alle Supabase AI-providerne feilet',details:errors},502);
   }catch(e:any){
-    return json({error:e?.message||'Unknown error'},500);
+    return json({error:errorMessage(e)},errorStatus(e));
   }
 });
