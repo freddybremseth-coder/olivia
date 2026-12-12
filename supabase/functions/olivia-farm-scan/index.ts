@@ -1,3 +1,4 @@
+import {authorize,providers,readJson,validateDocument,referenceImage,validImageMime,meteredFetch,GatewayError,errorStatus,errorMessage,type Context} from '../_shared/oliviaAiControl.ts';
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const corsHeaders = {
@@ -92,21 +93,21 @@ const schemaPrompt = [
 "- confidence er 0-1."
 ].join("\n");
 
-async function callGemini(fileB64: string | null, mimeType: string | null, textInput: string | null) {
+async function callGemini(ctx:Context, fileB64: string | null, mimeType: string | null, textInput: string | null) {
   const key = requiredEnv("FAMILYHUB_GEMINI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY");
   const parts: any[] = [];
   if (fileB64 && mimeType) parts.push({ inlineData: { mimeType, data: fileB64 } });
   if (textInput) parts.push({ text: "KILDETEKST:\n" + textInput });
   parts.push({ text: schemaPrompt });
 
-  const res = await fetch(
+  const res = await meteredFetch(ctx,'gemini',
     "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(key),
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         contents: [{ role: "user", parts }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0 },
+        generationConfig: { responseMimeType: "application/json", temperature: 0, maxOutputTokens: 6000 },
       }),
     },
   );
@@ -117,7 +118,7 @@ async function callGemini(fileB64: string | null, mimeType: string | null, textI
   return extractJson(out);
 }
 
-async function callClaude(fileB64: string | null, mimeType: string | null, textInput: string | null) {
+async function callClaude(ctx:Context, fileB64: string | null, mimeType: string | null, textInput: string | null) {
   const key = requiredEnv("FAMILYHUB_CLAUDE_API_KEY", "ANTHROPIC_API_KEY", "CLAUDE_API_KEY");
   const content: any[] = [];
   if (fileB64 && mimeType === "application/pdf") {
@@ -131,7 +132,7 @@ async function callClaude(fileB64: string | null, mimeType: string | null, textI
   const models = ["claude-sonnet-4-5-20250929", "claude-3-5-haiku-20241022", "claude-3-haiku-20240307"];
   let last = "";
   for (const model of models) {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
+    const res = await meteredFetch(ctx,'claude',"https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -152,6 +153,18 @@ async function callClaude(fileB64: string | null, mimeType: string | null, textI
   throw new Error(last || "Claude failed");
 }
 
+async function callOpenAI(ctx:Context,fileB64:string|null,mimeType:string|null,textInput:string|null){
+ const key=requiredEnv('FAMILYHUB_OPENAI_API_KEY','OPENAI_API_KEY');
+ if(fileB64&&mimeType==='application/pdf')throw new GatewayError(422,'PDF krever Claude eller eksplisitt Gemini i denne skanneren');
+ const content:any[]=[];
+ if(fileB64&&mimeType)content.push({type:'image_url',image_url:{url:'data:'+mimeType+';base64,'+fileB64}});
+ if(textInput)content.push({type:'text',text:'KILDETEKST:\n'+textInput});
+ content.push({type:'text',text:schemaPrompt});
+ const res=await meteredFetch(ctx,'openai','https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model:'gpt-4o-mini',max_tokens:6000,temperature:0,response_format:{type:'json_object'},messages:[{role:'user',content}]})});
+ if(!res.ok)throw new GatewayError(res.status,'OpenAI utilgjengelig');
+ const data=await res.json();return extractJson(data?.choices?.[0]?.message?.content||'');
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") {
@@ -162,7 +175,8 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const body = await req.json();
+    const ctx=await authorize(req);
+    const body = await readJson(req);
     const fileB64 = body?.file ? String(body.file) : null;
     const mimeType = body?.mimeType ? String(body.mimeType) : null;
     const textInput = body?.text ? String(body.text).slice(0, 60000) : null;
@@ -174,32 +188,19 @@ Deno.serve(async (req) => {
       }), { status: 422, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
-    const errors: string[] = [];
-    try {
-      const result = await callGemini(fileB64, mimeType, textInput);
-      return new Response(JSON.stringify({ provider: "gemini", result }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    } catch (e) {
-      errors.push(e instanceof Error ? e.message : String(e));
+    validateDocument(fileB64,mimeType);
+    const order=providers(body.aiMode,mimeType==='application/pdf'?['claude','gemini']:['openai','claude','gemini'],mimeType==='application/pdf');
+    const errors:string[]=[];
+    for(const provider of order){
+      try{
+        const result=provider==='openai'?await callOpenAI(ctx,fileB64,mimeType,textInput):provider==='claude'?await callClaude(ctx,fileB64,mimeType,textInput):await callGemini(ctx,fileB64,mimeType,textInput);
+        return new Response(JSON.stringify({provider,result}),{headers:{...corsHeaders,'Content-Type':'application/json'}});
+      }catch(e){errors.push(provider+': '+errorMessage(e))}
     }
-
-    try {
-      const result = await callClaude(fileB64, mimeType, textInput);
-      return new Response(JSON.stringify({ provider: "claude", result }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    } catch (e) {
-      errors.push(e instanceof Error ? e.message : String(e));
-    }
-
-    return new Response(JSON.stringify({ error: "AI scan failed", details: errors }), {
-      status: 502,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return new Response(JSON.stringify({error:'AI scan failed',details:errors}),{status:502,headers:{...corsHeaders,'Content-Type':'application/json'}});
   } catch (e) {
-    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : String(e) }), {
-      status: 500,
+    return new Response(JSON.stringify({ error: errorMessage(e) }), {
+      status: errorStatus(e),
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
