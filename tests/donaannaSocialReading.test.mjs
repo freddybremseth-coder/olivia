@@ -39,3 +39,8 @@ test('ignore internal, paid, unknown, private and reload traffic',()=>{
     assert.equal(simulate(...args).events.length,0);
   }
 });
+test('a social shortcut on the home page can lead to reading without a second arrival',()=>{
+  const {events,click}=simulate('/fra-instagram?fra=forside#tema','https://www.donaanna.com/');
+  click('https://www.donaanna.com/laer-a-smake-olivenolje');
+  assert.deepEqual(events,[{channel:'instagram',kind:'read',path:'/laer-a-smake-olivenolje',content:''}]);
+});

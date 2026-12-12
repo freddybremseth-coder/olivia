@@ -403,6 +403,19 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onRegister }) => {
 
   // One public navigation on the homepage and editorial pages.
   // Corporate product information remains in the B2B section; access is via Bedriftsportal.
+  // A profile may still point to the home page. Offer a shortcut without redirecting.
+  const socialEntry = (() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    if (!['','organic','social'].includes(params.get('utm_medium') || '')) return null;
+    const source = params.get('utm_source');
+    let host = '';
+    try { host = new URL(document.referrer).hostname; } catch {}
+    if (source === 'instagram' || (!source && /(^|\.)instagram\.com$/i.test(host))) return 'Instagram';
+    if (source === 'facebook' || (!source && /(^|\.)facebook\.com$/i.test(host))) return 'Facebook';
+    return null;
+  })();
+
   const navLinks = [
     ['Gården', '#estate'],
     ['Oljesmaking', '#oljesmaking'],
@@ -460,6 +473,11 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onRegister }) => {
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(13,13,13,.60),rgba(13,13,13,.88)_65%,rgba(13,13,13,.98))] md:bg-[radial-gradient(circle_at_72%_42%,rgba(212,175,55,.16),transparent_34%),linear-gradient(90deg,rgba(13,13,13,.98),rgba(13,13,13,.78),rgba(13,13,13,.42))]" />
         <div className="relative mx-auto flex min-h-[100svh] max-w-7xl flex-col justify-end px-5 pb-8 pt-24 md:px-8 md:pb-12 md:pt-28">
           <div className="max-w-4xl animate-in fade-in duration-700">
+            {socialEntry && (
+              <a className="social-entry mb-6 inline-flex min-h-11 items-center gap-3 border-b border-[#d4af37] text-base font-semibold text-white" href={socialEntry === 'Instagram' ? '/fra-instagram?fra=forside#tema' : '/livet-pa-landet?fra=forside#tema'}>
+                Finn historien fra {socialEntry} <ArrowRight size={17} />
+              </a>
+            )}
             <p className="mb-5 text-xs font-bold uppercase tracking-[0.32em] text-[#d4af37]">{copy.eyebrow}</p>
             <h1 className="font-serif text-4xl leading-[1.04] tracking-normal sm:text-5xl md:text-7xl md:leading-[0.95]">{copy.headline}</h1>
             <p className="mt-5 max-w-2xl text-base leading-7 text-white/72 md:mt-7 md:text-xl md:leading-8">{copy.subhead}</p>

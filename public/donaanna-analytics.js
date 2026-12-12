@@ -1,5 +1,5 @@
 /* Doña Anna privacy-minimal discovery + CTA measurement.
- * Sends only coarse source, path and CTA category to RealtyFlow.
+ * Sends only coarse source, path, CTA category and verified-format public post codes to RealtyFlow.
  * No user IDs, email values, query strings or raw referrer URLs are sent.
  */
 (function () {
@@ -68,7 +68,11 @@
     var medium = params.get("utm_medium");
     var refHost = "";
     try { refHost = new URL(raw).hostname.toLowerCase(); } catch (_) {}
-    if (/^(www\.)?donaanna\.com$/.test(refHost) || (medium && !/^(organic|social)$/.test(medium))) return;
+    var internal = /^(www\.)?donaanna\.com$/.test(refHost);
+    var shortcut = internal && params.get("fra") === "forside" && new URL(raw).pathname === "/" &&
+      (path === "/fra-instagram" || path === "/livet-pa-landet");
+    if ((internal && !shortcut) || (medium && !/^(organic|social)$/.test(medium))) return;
+    if (shortcut) channel = path === "/fra-instagram" ? "instagram" : "facebook";
     if (!channel && /(^|\.)instagram\.com$/.test(refHost)) channel = "instagram";
     if (!channel && /(^|\.)facebook\.com$/.test(refHost)) channel = "facebook";
     if (channel !== "facebook" && channel !== "instagram") return;
@@ -91,11 +95,11 @@
     function visible() {
       if (document.visibilityState && document.visibilityState !== "visible") return;
       document.removeEventListener("visibilitychange", visible);
-      count("arrival", path.replace(/\/$/,"") || "/");
+      if (!shortcut) count("arrival", path.replace(/\/$/,"") || "/");
       var chosen = false;
       document.addEventListener("click",function (event) {
         if (chosen || !event.isTrusted || event.defaultPrevented || !event.target || !event.target.closest) return;
-        var link = event.target.closest("main .follow, main .story a, .read-on a, .field-notes a, .card a, .related-journey a, .aside nav a");
+        var link = event.target.closest("main .follow, main .reading-cover, main .story a, .read-on a, .field-notes a, .card a, .related-journey a, .aside nav a");
         if (!link || !link.href) return;
         var dest = new URL(link.href);
         if (dest.origin !== current.origin || dest.pathname === "/" || dest.pathname === path) return;

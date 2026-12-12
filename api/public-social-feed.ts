@@ -150,7 +150,7 @@ function fieldNotes() {
     ["Fra jord til bord","Et fedd på varmt brød","Gni en ristet brødskive med et halvt hvitløksfedd. Drypp over olivenolje. Tenk om du kunne dyrke hvitløken selv?","/blogg/dyrke-hvitlok-i-spania"]
   ].map(([label,title,lead,url])=>`<a href="${url}"><span>${label}</span><h2>${title}</h2><p>${lead}</p><strong>Les videre ${arrow}</strong></a>`).join("")+'</section>';
 }
-function farmPost(post:Post, recent:string[]) {
+function farmPost(post:Post, recent:string[], instagram=false) {
   if (post.brand !== "donaanna") return "";
   const images = (Array.isArray(post.images)?post.images:[]).map(v=>safeUrl(v)).filter(Boolean);
   const link = safeUrl(post.permalink,true);
@@ -167,13 +167,17 @@ function farmPost(post:Post, recent:string[]) {
   const garden = images[0]?.match(/\/growth\/donaanna\/garden-2026\/(biar-[a-z-]+)-1080x1350[.]jpg$/)?.[1];
   const photo = garden ? Object.values(estatePhotos).find(pic=>pic.src.endsWith("/"+garden+".webp")) : undefined;
   const alternatives = [estatePhotos.color,estatePhotos.green,estatePhotos.heritageTree,estatePhotos.branches,estatePhotos.dark];
-  const preview = !images.length || (photo && recent.includes(photo.src))
+  const preview = !images.length || (!instagram && photo && recent.includes(photo.src))
     ? alternatives.find(pic=>!recent.includes(pic.src)) || photo : photo;
   recent.push(preview?.src || images[0] || "");
   if (recent.length>4) recent.shift();
   const extra = (preview && preview === photo ? '<a class="original" target="_blank" rel="noopener noreferrer" href="'+esc(images[0])+'">Se originalbildet '+arrow+'</a>' : "") +
     images.slice(preview && preview!==photo ? 0 : 1).map(img=>picture(img,title)).join("");
-  return `<article class="post">${picture(preview?.src || images[0],preview?.alt || title)}
+  const cover = picture(preview?.src || images[0],preview?.alt || title);
+  const linkedCover = nextPath && cover
+    ? `<a class="reading-cover" aria-label="${esc(continuation[nextPath])}" href="${esc(nextPath)}">${cover}</a>`
+    : cover;
+  return `<article class="post">${linkedCover}
     ${!images.length?'<small class="illustration">Illustrasjonsfoto fra gården i Biar</small>':""}
     <div class="meta"><span>${esc(channel || "Doña Anna")}</span><span>${esc(dateLabel(post.publishedAt))}</span></div>
     <h2>${esc(title)}</h2>${body?'<p class="intro">'+esc(body.slice(0,320))+'</p>':""}
@@ -208,7 +212,7 @@ async function fetchFarm(page:number,instagram=false) {
   if (!Array.isArray(result.items)) throw new Error("Invalid feed");
   const recent:string[] = [];
   const feed = instagram ? result.items.filter((p:Post)=>p.brand==="donaanna" && p.platforms?.includes("Instagram")).slice(0,12) : result.items;
-  return {hasMore:!instagram && result.hasMore===true,cards:feed.map((post:Post)=>farmPost(post,recent)).join("")};
+  return {hasMore:!instagram && result.hasMore===true,cards:feed.map((post:Post)=>farmPost(post,recent,instagram)).join("")};
 }
 
 export default async function handler(req: IncomingMessage & {query?: Record<string,string|string[]>},res: ServerResponse) {

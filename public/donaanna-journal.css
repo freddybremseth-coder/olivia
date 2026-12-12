@@ -117,3 +117,6 @@ h1 em{color:#f4d997;font-weight:500}
  .tabs a:last-child{font-size:14px}
  .tabs a[aria-current]::after{bottom:4px;height:2px}
 }
+
+.reading-cover{display:block}
+.reading-cover:hover img{filter:brightness(.93)}
