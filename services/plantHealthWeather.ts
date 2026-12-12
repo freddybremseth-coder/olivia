@@ -28,12 +28,11 @@ export function selectForecastHours(h:any,now:number):WeatherHour[]{
  if(screenPlantHealth(result).fly.status==='insufficient')throw Error('Ugyldige værverdier');
  return result;
 }
-export async function fetchPlantHealthWeather(lat:number,lon:number,signal?:AbortSignal):Promise<WeatherHour[]>{
- if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw Error('Ugyldige parsellkoordinater');
+export async function fetchPlantHealthWeather(parcelId:string,token:string,signal?:AbortSignal):Promise<WeatherHour[]>{
+ if(!parcelId||!token)throw Error('Logg inn for å hente værvarsel');
  const now=Date.now();
- const url=new URL('https://api.open-meteo.com/v1/forecast');
- url.search=new URLSearchParams({latitude:String(lat),longitude:String(lon),hourly:'temperature_2m,relative_humidity_2m,precipitation',forecast_days:'4',timezone:'GMT',timeformat:'unixtime'}).toString();
- const res=await fetch(url,{signal});if(!res.ok)throw Error('Værdata utilgjengelige');
- const data=await res.json(),h=data?.hourly;
- return selectForecastHours(h,now);
+ const res=await fetch('/api/plant-health-weather?'+new URLSearchParams({parcel_id:parcelId}),{headers:{Authorization:'Bearer '+token},signal});
+ const data=await res.json().catch(()=>null);
+ if(!res.ok)throw Error(typeof data?.error==='string'?data.error:'Værdata utilgjengelige');
+ return selectForecastHours(data?.hourly,now);
 }
