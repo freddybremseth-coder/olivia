@@ -1,3 +1,4 @@
+import {getAiMode} from './aiPolicy';
 import { supabase } from './supabaseClient';
 import { fileToBase64 } from './expenseCapture';
 import { createFarmQuestion } from './farmIntelligence';
@@ -279,7 +280,9 @@ function normalizeScan(raw:any):FarmScanResult{
 
 export async function analyzeFarmSource(input:{file?:File|null;text?:string}):Promise<FarmScanResult>{
   const file=input.file||null;
-  const body:any={};
+  const mode=getAiMode();
+  if(mode==='off'&&!file?.type.startsWith('video/'))throw Error('Valgfri AI er deaktivert i Innstillinger.');
+  const body:any={aiMode:mode};
   if(file){
     if(file.type.startsWith('video/')){
       return{
