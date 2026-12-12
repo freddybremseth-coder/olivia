@@ -34,6 +34,26 @@ export function tokenUsage(provider:Provider,data:any){
  const safe=(n:unknown)=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0?n:null;
  return {input:safe(provider==='gemini'?u?.promptTokenCount:provider==='openai'?u?.prompt_tokens:u?.input_tokens),output:safe(provider==='gemini'?u?.candidatesTokenCount:provider==='openai'?u?.completion_tokens:u?.output_tokens)};
 }
+function billingMetadata(provider:Provider,data:any){
+ const u=provider==='gemini'?data?.usageMetadata:data?.usage;
+ const safe=(n:unknown)=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0?n:null;
+ const model=provider==='gemini'?data?.modelVersion:data?.model;
+ const fields:Record<string,unknown>=provider==='openai'?{
+ cached_input_tokens:u?.prompt_tokens_details?.cached_tokens,
+ reasoning_tokens:u?.completion_tokens_details?.reasoning_tokens,
+ audio_input_tokens:u?.prompt_tokens_details?.audio_tokens,
+ audio_output_tokens:u?.completion_tokens_details?.audio_tokens,
+ accepted_prediction_tokens:u?.completion_tokens_details?.accepted_prediction_tokens,
+ rejected_prediction_tokens:u?.completion_tokens_details?.rejected_prediction_tokens,total_tokens:u?.total_tokens
+ }:provider==='claude'?{
+ cache_creation_input_tokens:u?.cache_creation_input_tokens,cache_read_input_tokens:u?.cache_read_input_tokens,
+ cache_creation_5m_tokens:u?.cache_creation?.ephemeral_5m_input_tokens,cache_creation_1h_tokens:u?.cache_creation?.ephemeral_1h_input_tokens
+ }:{
+ cached_input_tokens:u?.cachedContentTokenCount,thoughts_tokens:u?.thoughtsTokenCount,tool_use_prompt_tokens:u?.toolUsePromptTokenCount,total_tokens:u?.totalTokenCount
+ };
+ const details=Object.fromEntries(Object.entries(fields).filter(([,n])=>safe(n)!==null));
+ return {reported_model:typeof model==='string'&&model.length<=128&&/^[A-Za-z0-9._:/-]+$/.test(model)?model:null,token_details:Object.keys(details).length?details:null};
+}
 export default async function guardedAiProxy(provider:Provider,req:IncomingMessage & {url?:string;body?:unknown},res:ServerResponse){
  const origin=header(req.headers.origin),host=header(req.headers.host);
  if(origin){try{if(new URL(origin).host.toLowerCase()!==host.toLowerCase())return fail(res,403,'Origin not allowed')}catch{return fail(res,403,'Origin not allowed')}}
@@ -58,7 +78,7 @@ export default async function guardedAiProxy(provider:Provider,req:IncomingMessa
  try{const a=await supabase.auth.getUser(bearer.slice(7));if(a.error||!a.data.user)return fail(res,401,'Invalid login');userId=a.data.user.id;}catch{return fail(res,503,'Login validation unavailable')}
  let requestId:string;
  try{
-   const q=await db.rpc('ai_gateway_reserve',{p_user_id:userId,p_provider:provider});
+   const q=await db.rpc('ai_gateway_reserve_model',{p_user_id:userId,p_provider:provider,p_model:provider==='gemini'?'gemini-2.5-flash':body.model,p_source:'vercel'});
    if(q.error||!q.data)return fail(res,503,'AI control unavailable');
    if(!q.data.allowed){const reason=q.data.reason;return fail(res,reason==='forbidden'?403:reason==='disabled'?503:429,reason==='forbidden'?'Farm access required':reason==='disabled'?'AI disabled':'AI request limit reached; try later')}
    requestId=q.data.request_id;
@@ -72,12 +92,13 @@ export default async function guardedAiProxy(provider:Provider,req:IncomingMessa
    else headers['x-goog-api-key']=key;
    const upstream=await fetch(config.url,{method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(45000),redirect:'error'});
    status=upstream.status;const retryHeader=upstream.headers.get('retry-after');
-   if(retryHeader){const seconds=Number(retryHeader);retry=Number.isFinite(seconds)?Math.max(0,Math.ceil(seconds)):Math.max(0,Math.ceil((Date.parse(retryHeader)-Date.now())/1000));if(!Number.isFinite(retry))retry=null}
+   if(retryHeader){const seconds=Number(retryHeader);retry=Number.isFinite(seconds)?Math.max(0,Math.ceil(seconds)):Math.max(0,Math.ceil((Date.parse(retryHeader)-Date.now())/1000));if(!Number.isFinite(retry))retry=null;else retry=Math.min(86400,retry)}
    data=await upstream.json().catch(()=>null);
    if(upstream.ok&&!data)status=502;
  }catch{status=502}
  const usage=tokenUsage(provider,data);
- try{const done=await db.rpc('ai_gateway_complete',{p_request_id:requestId,p_status:status,p_input_tokens:usage.input,p_output_tokens:usage.output,p_retry_seconds:retry});if(done.error||done.data!==true)console.error('[ai-gateway] outcome accounting failed',provider)}catch{console.error('[ai-gateway] outcome accounting unavailable',provider)}
+ const billing=billingMetadata(provider,data);
+ try{const done=await db.rpc('ai_gateway_complete_model',{p_request_id:requestId,p_status:status,p_input_tokens:usage.input,p_output_tokens:usage.output,p_retry_seconds:retry,p_reported_model:billing.reported_model,p_token_details:billing.token_details});if(done.error||done.data!==true)console.error('[ai-gateway] outcome accounting failed',provider)}catch{console.error('[ai-gateway] outcome accounting unavailable',provider)}
  if(status>=200&&status<300&&data)return send(res,status,data);
  return fail(res,status>=400&&status<=599?status:502,status===429||status===402?'AI provider quota reached':status===404?'AI model not available':'AI provider unavailable');
 }

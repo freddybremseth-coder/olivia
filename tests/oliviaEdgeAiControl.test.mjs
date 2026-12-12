@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {authorize,providers,meteredFetch,referenceImage,validateDocument,readJson} from '../supabase/functions/_shared/oliviaAiControl.ts';
 const root='https://ereapsfcsqtdmzosgnnn.supabase.co';
 const url='https://api.openai.com/v1/chat/completions';
-const ctx={userId:'11111111-1111-4111-8111-111111111111',adminHeaders:{Authorization:'Bearer mock'},origin:root};
+const ctx={source:'olivia-vision',userId:'11111111-1111-4111-8111-111111111111',adminHeaders:{Authorization:'Bearer mock'},origin:root};
 const req=new Request(root+'/functions/v1/olivia-vision',{method:'POST',headers:{Authorization:'Bearer mock-user'}});
 const json=(value,status=200,headers={})=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json',...headers}});
 test('automatic provider order never uses Gemini and explicit choices are not substituted',()=>{
@@ -23,28 +23,28 @@ test('authorization verifies user and internal role before any provider call',as
  throw Error('Unexpected network');
  };
  try{
- await assert.rejects(()=>authorize(req),{status:403});
+ await assert.rejects(()=>authorize(req,'olivia-vision'),{status:403});
  assert.equal(calls.length,2);
- role='farmer';assert.equal((await authorize(req)).userId,ctx.userId);
- await assert.rejects(()=>authorize(new Request(root)),{status:401});
+ role='farmer';assert.equal((await authorize(req,'olivia-vision')).userId,ctx.userId);
+ await assert.rejects(()=>authorize(new Request(root),'olivia-vision'),{status:401});
  }finally{globalThis.fetch=originalFetch;globalThis.Deno=originalDeno}
 });
 test('reservation gates every provider call and quota responses record retry delay',async()=>{
  const original=globalThis.fetch;let events=[],decision={allowed:false,reason:'disabled'},status=200;
  globalThis.fetch=async(input,init)=>{
  const u=String(input);
- if(u.endsWith('/rpc/ai_gateway_reserve')){events.push('reserve');assert.equal(JSON.parse(init.body).p_provider,'openai');return json(decision)}
- if(u===url){events.push('provider');return status===429?json({error:'private body'},429,{'retry-after':'1200'}):json({usage:{prompt_tokens:5,completion_tokens:2}})}
- if(u.endsWith('/rpc/ai_gateway_complete')){events.push('complete');const p=JSON.parse(init.body);assert.equal(p.p_status,status);assert.equal(p.p_input_tokens,status===200?5:null);assert.equal(p.p_retry_seconds,status===429?1200:null);return json(true)}
+ if(u.endsWith('/rpc/ai_gateway_reserve_model')){events.push('reserve');assert.equal(JSON.parse(init.body).p_provider,'openai');assert.equal(JSON.parse(init.body).p_model,'gpt-4o-mini');assert.equal(JSON.parse(init.body).p_source,'olivia-vision');return json(decision)}
+ if(u===url){events.push('provider');return status===429?json({error:'private body'},429,{'retry-after':'1200'}):json({model:'gpt-4o-mini-2024-07-18',usage:{prompt_tokens:5,completion_tokens:2,prompt_tokens_details:{cached_tokens:1}}})}
+ if(u.endsWith('/rpc/ai_gateway_complete_model')){events.push('complete');const p=JSON.parse(init.body);assert.equal(p.p_status,status);assert.equal(p.p_input_tokens,status===200?5:null);assert.equal(p.p_reported_model,status===200?'gpt-4o-mini-2024-07-18':null);assert.deepEqual(p.p_token_details,status===200?{cached_input_tokens:1}:null);assert.equal(p.p_retry_seconds,status===429?1200:null);return json(true)}
  throw Error('Unexpected network');
  };
  try{
- await assert.rejects(()=>meteredFetch(ctx,'openai',url,{method:'POST'}),{status:503});assert.deepEqual(events,['reserve']);
+ await assert.rejects(()=>meteredFetch(ctx,'openai',url,{method:'POST',body:JSON.stringify({model:'gpt-4o-mini'})}),{status:503});assert.deepEqual(events,['reserve']);
  events=[];decision={allowed:false,reason:'daily_limit'};
- await assert.rejects(()=>meteredFetch(ctx,'openai',url,{method:'POST'}),{status:429});assert.deepEqual(events,['reserve']);
+ await assert.rejects(()=>meteredFetch(ctx,'openai',url,{method:'POST',body:JSON.stringify({model:'gpt-4o-mini'})}),{status:429});assert.deepEqual(events,['reserve']);
  events=[];decision={allowed:true,request_id:'req-test'};
- assert.equal((await meteredFetch(ctx,'openai',url,{method:'POST'})).status,200);assert.deepEqual(events,['reserve','provider','complete']);
- events=[];status=429;const response=await meteredFetch(ctx,'openai',url,{method:'POST'});assert.equal(response.status,429);assert.doesNotMatch(await response.text(),/private body/);assert.deepEqual(events,['reserve','provider','complete']);
+ assert.equal((await meteredFetch(ctx,'openai',url,{method:'POST',body:JSON.stringify({model:'gpt-4o-mini'})})).status,200);assert.deepEqual(events,['reserve','provider','complete']);
+ events=[];status=429;const response=await meteredFetch(ctx,'openai',url,{method:'POST',body:JSON.stringify({model:'gpt-4o-mini'})});assert.equal(response.status,429);assert.doesNotMatch(await response.text(),/private body/);assert.deepEqual(events,['reserve','provider','complete']);
  events=[];await assert.rejects(()=>meteredFetch(ctx,'openai','https://example.org',{method:'POST'}),{status:400});assert.deepEqual(events,[]);
  }finally{globalThis.fetch=original}
 });

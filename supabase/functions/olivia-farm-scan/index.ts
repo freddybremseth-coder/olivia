@@ -175,7 +175,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const ctx=await authorize(req);
+    const ctx=await authorize(req,'olivia-farm-scan');
     const body = await readJson(req);
     const fileB64 = body?.file ? String(body.file) : null;
     const mimeType = body?.mimeType ? String(body.mimeType) : null;
