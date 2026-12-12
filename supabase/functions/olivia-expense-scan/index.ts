@@ -135,7 +135,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response(JSON.stringify({ error: "POST only" }), { status: 405, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
   try {
-    const ctx=await authorize(req);
+    const ctx=await authorize(req,'olivia-expense-scan');
     const body = await readJson(req);
     const fileB64 = String(body?.file || "");
     const mimeType = String(body?.mimeType || "application/octet-stream");
