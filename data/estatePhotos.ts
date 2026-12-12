@@ -74,3 +74,11 @@ export const estatePhotos = {
     original: 'IMG_8331.jpeg',
   },
 } as const;
+
+/** Only identify the exact, approved farm assets. Never apply this to social post URLs. */
+export function publishedEstatePhoto(value: unknown) {
+  if (!estatePhotosPublished || typeof value !== 'string') return undefined;
+  return Object.values(estatePhotos).find(photo =>
+    value === photo.src || value === 'https://www.donaanna.com' + photo.src
+  );
+}

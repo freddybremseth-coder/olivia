@@ -1,3 +1,4 @@
+import { publishedEstatePhoto } from '../data/estatePhotos.js';
 import type { IncomingMessage, ServerResponse } from "http";
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c] || c));
 function safeUrl(v: unknown, facebook = false) {
@@ -95,9 +96,10 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
       cards = rows.slice(0,12).map((row:{slug:string;title:string;summary:string;destination_id:string;published_at:string;image_url:string;tags?:string[]})=>{
         if (!/^[a-z0-9][a-z0-9-]{0,89}$/.test(row.slug || "") ||
             !["artikler","magasin","blogg"].includes(row.destination_id)) return "";
-        const image = safeUrl(row.image_url);
+        const photo = publishedEstatePhoto(row.image_url);
+        const image = photo?.src || safeUrl(row.image_url);
         const category = topics.find(t=>Array.isArray(row.tags) && row.tags.includes("tema:"+t.key));
-        return '<article>'+(image?'<img loading="lazy" src="'+esc(image)+'" alt="">':'')+
+        return '<article>'+(image?'<img loading="lazy" src="'+esc(image)+'" alt="'+esc(photo?.alt || '')+'">':'')+
           '<p class="brand">'+esc(category?.name || "Doña Anna")+' · '+new Date(row.published_at).toLocaleDateString("nb-NO")+
           '</p><h2><a href="/'+row.destination_id+'/'+row.slug+'">'+esc(row.title)+'</a></h2><p>'+esc(row.summary)+'</p></article>';
       }).join("");

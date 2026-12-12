@@ -1,3 +1,4 @@
+import { publishedEstatePhoto } from '../data/estatePhotos.js';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { createClient } from '@supabase/supabase-js';
 
@@ -161,6 +162,10 @@ export default async function handler(
     }
   } catch {}
 
+  const photo = publishedEstatePhoto(image);
+  const imageAlt = escapeHtml(photo?.alt || title);
+  const portraitStyle = photo ? ' style="display:block;width:auto;max-width:100%;height:auto;max-height:68vh;margin:24px auto;object-fit:contain"' : '';
+
   const schema = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -233,7 +238,7 @@ export default async function handler(
     '<meta property="og:url" content="' + escapeHtml(canonical) + '">' +
     '<meta property="og:title" content="' + escapeHtml(title) + '">' +
     '<meta property="og:description" content="' + escapeHtml(summary) + '"><meta name="author" content="Doña Anna">' +
-    (image ? '<meta property="og:image" content="' + escapeHtml(image) + '"><meta property="og:image:alt" content="' + escapeHtml(title) + '">' : '') +
+    (image ? '<meta property="og:image" content="' + escapeHtml(image) + '"><meta property="og:image:alt" content="' + imageAlt + '">' : '') +
     '<meta name="twitter:card" content="' + (image ? 'summary_large_image' : 'summary') + '">' +
     '<meta name="twitter:title" content="' + escapeHtml(title) + '">' +
     '<meta name="twitter:description" content="' + escapeHtml(metaDescription) + '">' +
@@ -244,7 +249,7 @@ export default async function handler(
     '<main><p class="crumbs"><a href="/">Doña Anna</a> · <a href="/' + destination + '">' + escapeHtml(destination) + '</a></p><article><h1>' + escapeHtml(title) + '</h1><p class="summary">' + escapeHtml(summary) + '</p>' +
     '<p class="byline">Doña Anna redaksjon · <a href="/om-dona-anna">Anna og Freddy Bremseth</a>' +
     (data.updated_at || data.published_at ? ' · Oppdatert ' + escapeHtml(new Intl.DateTimeFormat('nb-NO',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Oslo'}).format(new Date(data.updated_at || data.published_at))) : '') + '</p>' +
-    (image ? '<img class="hero-image" src="' + escapeHtml(image) + '" alt="' + escapeHtml(title) + '">' : '') +
+    (image ? '<img class="hero-image" src="' + escapeHtml(image) + '" alt="' + imageAlt + '"' + portraitStyle + '>' : '') +
     articleMarkup(String(data.markdown || '')) +
     '<aside class="author-card"><strong>Om Doña Anna</strong><p>Anna og Freddy Bremseth driver Doña Anna sammen i Biar, Alicante. <a href="/om-dona-anna">Les om gården, prosjektet og menneskene bak</a>.</p></aside>' +
     '<section class="next"><h2>Hva vil du gjøre videre?</h2><p>Gå fra artikkelen til produkt, opprinnelse eller en konkret forespørsel. Doña Anna viser bare tilgjengelighet, pris og batchdata som faktisk er publisert.</p><div class="next-links"><a href="/#portfolio">Se produktene</a><a href="/olivenolje-fra-biar">Olivenolje fra Biar</a><a href="/tidlig-hostet-olivenolje">Tidlig høstet olivenolje</a><a href="/olivenolje-for-restauranter">For restauranter</a><a href="/#tasting">Be om smaksprøve</a></div></section>' +

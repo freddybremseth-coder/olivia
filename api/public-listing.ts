@@ -1,3 +1,4 @@
+import { publishedEstatePhoto } from '../data/estatePhotos.js';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { createClient } from '@supabase/supabase-js';
 
@@ -93,8 +94,9 @@ export default async function handler(
       const parsed = new URL(String(post.image_url || ''), SITE);
       if (parsed.protocol === 'https:') image = parsed.href;
     } catch {}
+    const imageAlt = escapeHtml(publishedEstatePhoto(image)?.alt || post.title);
     return '<article class="card">' +
-      (image ? '<a href="' + href + '"><img src="' + escapeHtml(image) + '" alt="' + title + '" loading="lazy"></a>' : '') +
+      (image ? '<a href="' + href + '"><img src="' + escapeHtml(image) + '" alt="' + imageAlt + '" loading="lazy"></a>' : '') +
       '<div class="card-body">' +
       (date ? '<p class="date">' + escapeHtml(date) + '</p>' : '') +
       '<h2><a href="' + href + '">' + title + '</a></h2>' +
