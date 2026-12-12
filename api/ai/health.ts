@@ -41,7 +41,8 @@ export default async function handler(req:IncomingMessage & {body?:unknown},res:
   const usage=summary.error||!summary.data?null:summary.data;
   const monthlyResult=await sb.schema('olivia').rpc('ai_gateway_monthly_summary');
   const modelResult=await sb.schema('olivia').rpc('ai_gateway_model_summary');
-  const monthly=monthlyResult.error||!monthlyResult.data?null:{...monthlyResult.data,models:modelResult.error||!modelResult.data?null:modelResult.data.models};
+  const costResult=await sb.schema('olivia').rpc('ai_gateway_cost_summary');
+  const monthly=monthlyResult.error||!monthlyResult.data?null:{...monthlyResult.data,models:modelResult.error||!modelResult.data?null:modelResult.data.models,cost:costResult.error||!costResult.data?null:costResult.data};
   const configured=(v:unknown)=>({configured:!!v,ok:false});
   return send(res,200,{usage,usage_available:!!usage,monthly,can_manage,gemini:configured(process.env.GEMINI_API_KEY||process.env.GOOGLE_API_KEY||process.env.API_KEY),anthropic:configured(process.env.ANTHROPIC_API_KEY||process.env.CLAUDE_API_KEY),openai:configured(process.env.OPENAI_API_KEY)});
  }catch{return send(res,503,{error:'AI control unavailable'})}
