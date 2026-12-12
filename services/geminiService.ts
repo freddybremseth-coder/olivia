@@ -698,9 +698,11 @@ export class GeminiService {
   }
 
   private async callSupabaseVision(imagesBase64:string[],prompt:string):Promise<string>{
+    if(getAiMode()==='off')throw Error('Valgfri AI er deaktivert i Innstillinger.');
     if(!isSupabaseConfigured)throw new Error('Supabase er ikke konfigurert.');
     const {data,error}=await supabase.functions.invoke('olivia-vision',{
       body:{
+        aiMode:getAiMode(),
         prompt,
         images:imagesBase64.map(data=>({data,mimeType:'image/jpeg'})),
       },
@@ -1151,7 +1153,7 @@ Returner KUN JSON:
       ...references.map(ref=>({url:ref.url,mimeType:'image/jpeg',label:ref.label})),
     ];
     const {data,error}=await supabase.functions.invoke('olivia-vision',{
-      body:{prompt,images:payloadImages},
+      body:{aiMode:getAiMode(),prompt,images:payloadImages},
     });
     if(error)throw new Error(error.message||'Referansesammenligning feilet.');
     if(data?.error)throw new Error(Array.isArray(data.details)?data.details.join(' | '):String(data.error));
