@@ -31,6 +31,8 @@ jobs:
         run: |
           npx esbuild tests/plantHealthWeather.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-plant-health.test.mjs
           node --test /tmp/olivia-plant-health.test.mjs
+          npx esbuild tests/plantHealthWeatherEndpoint.test.mjs --bundle --platform=node --format=cjs --outfile=/tmp/olivia-plant-weather-api.test.cjs
+          node --test /tmp/olivia-plant-weather-api.test.cjs
       - name: Verify AI serverless function entrypoints
         run: |
           node --test tests/aiFunctionEntrypoints.test.mjs
