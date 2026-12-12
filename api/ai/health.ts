@@ -31,6 +31,18 @@ export default async function handler(req:IncomingMessage & {body?:unknown},res:
     if(Buffer.byteLength(raw)>2048)return send(res,413,{error:'Request too large'});
     body=JSON.parse(raw);
    }catch{return send(res,400,{error:'Invalid JSON'})}
+   if(body&&typeof body==='object'&&!Array.isArray(body)&&body.action==='budget'){
+    if(Object.keys(body).some(k=>!['action','enabled','limit_eur','reserve_eur','usd_to_eur','fx_date','expected_version'].includes(k))||
+       typeof body.enabled!=='boolean'||typeof body.limit_eur!=='number'||!Number.isFinite(body.limit_eur)||body.limit_eur<0||body.limit_eur>100000||
+       typeof body.reserve_eur!=='number'||!Number.isFinite(body.reserve_eur)||body.reserve_eur<=0||body.reserve_eur>100000||
+       typeof body.usd_to_eur!=='number'||!Number.isFinite(body.usd_to_eur)||body.usd_to_eur<=0||body.usd_to_eur>10||
+       typeof body.fx_date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(body.fx_date)||!Number.isSafeInteger(body.expected_version)||body.expected_version<0)
+     return send(res,400,{error:'Invalid budget policy'});
+    const result=await sb.schema('olivia').rpc('ai_gateway_update_budget',{p_actor:user.data.user.id,p_enabled:body.enabled,p_limit:body.limit_eur,p_reserve:body.reserve_eur,p_fx:body.usd_to_eur,p_fx_date:body.fx_date,p_expected_version:body.expected_version});
+    if(result.error||!result.data)return send(res,503,{error:'Budget policy unavailable'});
+    if(!result.data.ok)return send(res,result.data.reason==='conflict'||result.data.reason==='unreserved_history'?409:result.data.reason==='forbidden'?403:result.data.reason==='invalid'?400:503,{error:result.data.reason});
+    return send(res,200,{ok:true});
+   }
    if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['enabled','daily_limit','expected_enabled','expected_limit'].includes(k))||typeof body.enabled!=='boolean'||typeof body.expected_enabled!=='boolean'||!Number.isInteger(body.daily_limit)||body.daily_limit<0||body.daily_limit>10000||!Number.isInteger(body.expected_limit)||body.expected_limit<0||body.expected_limit>10000)return send(res,400,{error:'Invalid policy'});
    const result=await sb.schema('olivia').rpc('ai_gateway_update_policy',{p_actor:user.data.user.id,p_enabled:body.enabled,p_daily_limit:body.daily_limit,p_expected_enabled:body.expected_enabled,p_expected_limit:body.expected_limit});
    if(result.error||!result.data)return send(res,503,{error:'Policy unavailable'});
@@ -43,7 +55,9 @@ export default async function handler(req:IncomingMessage & {body?:unknown},res:
   const modelResult=await sb.schema('olivia').rpc('ai_gateway_model_summary');
   const costResult=await sb.schema('olivia').rpc('ai_gateway_cost_summary');
   const monthly=monthlyResult.error||!monthlyResult.data?null:{...monthlyResult.data,models:modelResult.error||!modelResult.data?null:modelResult.data.models,cost:costResult.error||!costResult.data?null:costResult.data};
+  const budgetResult=await sb.schema('olivia').rpc('ai_gateway_budget_summary');
+  const budget=budgetResult.error||!budgetResult.data?null:budgetResult.data;
   const configured=(v:unknown)=>({configured:!!v,ok:false});
-  return send(res,200,{usage,usage_available:!!usage,monthly,can_manage,gemini:configured(process.env.GEMINI_API_KEY||process.env.GOOGLE_API_KEY||process.env.API_KEY),anthropic:configured(process.env.ANTHROPIC_API_KEY||process.env.CLAUDE_API_KEY),openai:configured(process.env.OPENAI_API_KEY)});
+  return send(res,200,{usage,usage_available:!!usage,monthly,budget,can_manage,gemini:configured(process.env.GEMINI_API_KEY||process.env.GOOGLE_API_KEY||process.env.API_KEY),anthropic:configured(process.env.ANTHROPIC_API_KEY||process.env.CLAUDE_API_KEY),openai:configured(process.env.OPENAI_API_KEY)});
  }catch{return send(res,503,{error:'AI control unavailable'})}
 }
