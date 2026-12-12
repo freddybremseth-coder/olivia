@@ -1,10 +1,10 @@
 import {createClient} from '@supabase/supabase-js';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 function send(res:ServerResponse,status:number,data:unknown){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))}
-export default async function handler(req:IncomingMessage,res:ServerResponse){
+export default async function handler(req:IncomingMessage & {body?:unknown},res:ServerResponse){
  const origin=req.headers.origin,host=req.headers.host;
  if(origin){try{if(new URL(origin).host.toLowerCase()!==host?.toLowerCase())return send(res,403,{error:'Origin not allowed'})}catch{return send(res,403,{error:'Origin not allowed'})}}
- if(req.method!=='GET')return send(res,405,{error:'Method not allowed'});
+ if(req.method!=='GET'&&req.method!=='POST')return send(res,405,{error:'Method not allowed'});
  const auth=req.headers.authorization;
  if(!auth||!/^Bearer [^\s]+$/.test(auth))return send(res,401,{error:'Login required'});
  const url=process.env.SUPABASE_URL||process.env.VITE_SUPABASE_URL||process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -18,9 +18,28 @@ export default async function handler(req:IncomingMessage,res:ServerResponse){
   const profile=await sb.schema('olivia').from('user_profiles').select('role').eq('id',user.data.user.id).maybeSingle();
   if(profile.error)return send(res,503,{error:'AI control unavailable'});
   if(!['farmer','super_admin'].includes(profile.data?.role))return send(res,403,{error:'Farm access required'});
+  const can_manage=profile.data?.role==='super_admin';
+  if(req.method==='POST'){
+   if(!can_manage)return send(res,403,{error:'Administrator required'});
+   if(!/^application\/json(?:;|$)/i.test(String(req.headers['content-type']||'')))return send(res,415,{error:'JSON required'});
+   let body:any;
+   try{
+    if(Number(req.headers['content-length']||0)>2048)return send(res,413,{error:'Request too large'});
+    let raw:string;
+    if(req.body!==undefined)raw=typeof req.body==='string'?req.body:Buffer.isBuffer(req.body)?req.body.toString('utf8'):JSON.stringify(req.body);
+    else{const chunks:Buffer[]=[];let size=0;for await(const chunk of req){const part=Buffer.from(chunk);size+=part.length;if(size>2048)return send(res,413,{error:'Request too large'});chunks.push(part)}raw=Buffer.concat(chunks).toString('utf8')}
+    if(Buffer.byteLength(raw)>2048)return send(res,413,{error:'Request too large'});
+    body=JSON.parse(raw);
+   }catch{return send(res,400,{error:'Invalid JSON'})}
+   if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['enabled','daily_limit','expected_enabled','expected_limit'].includes(k))||typeof body.enabled!=='boolean'||typeof body.expected_enabled!=='boolean'||!Number.isInteger(body.daily_limit)||body.daily_limit<0||body.daily_limit>10000||!Number.isInteger(body.expected_limit)||body.expected_limit<0||body.expected_limit>10000)return send(res,400,{error:'Invalid policy'});
+   const result=await sb.schema('olivia').rpc('ai_gateway_update_policy',{p_actor:user.data.user.id,p_enabled:body.enabled,p_daily_limit:body.daily_limit,p_expected_enabled:body.expected_enabled,p_expected_limit:body.expected_limit});
+   if(result.error||!result.data)return send(res,503,{error:'Policy unavailable'});
+   if(!result.data.ok)return send(res,result.data.reason==='conflict'?409:result.data.reason==='forbidden'?403:result.data.reason==='invalid'?400:503,{error:result.data.reason});
+   return send(res,200,{ok:true});
+  }
   const summary=await sb.schema('olivia').rpc('ai_gateway_summary');
   const usage=summary.error||!summary.data?null:summary.data;
   const configured=(v:unknown)=>({configured:!!v,ok:false});
-  return send(res,200,{usage,usage_available:!!usage,gemini:configured(process.env.GEMINI_API_KEY||process.env.GOOGLE_API_KEY||process.env.API_KEY),anthropic:configured(process.env.ANTHROPIC_API_KEY||process.env.CLAUDE_API_KEY),openai:configured(process.env.OPENAI_API_KEY)});
+  return send(res,200,{usage,usage_available:!!usage,can_manage,gemini:configured(process.env.GEMINI_API_KEY||process.env.GOOGLE_API_KEY||process.env.API_KEY),anthropic:configured(process.env.ANTHROPIC_API_KEY||process.env.CLAUDE_API_KEY),openai:configured(process.env.OPENAI_API_KEY)});
  }catch{return send(res,503,{error:'AI control unavailable'})}
 }
