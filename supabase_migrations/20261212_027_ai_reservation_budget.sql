@@ -12,12 +12,14 @@ alter table olivia_private.ai_gateway_usage
  add column if not exists reservation_fx_date date;
 
 create or replace function olivia_private.ai_budget_month(p_at timestamptz)
-returns table(attempts bigint,unreserved bigint,charged_eur numeric,reserved_eur numeric,pending bigint)
+returns table(attempts bigint,unreserved bigint,charged_eur numeric,reserved_eur numeric,pending bigint,estimated_eur numeric,converted bigint)
 language sql stable security invoker set search_path='' as $$
  select count(*), count(*) filter(where u.reserved_eur is null),
  coalesce(sum(case when u.reserved_eur is not null then greatest(u.reserved_eur,coalesce(u.estimated_cost_usd*u.reservation_usd_to_eur,0)) end),0),
  coalesce(sum(u.reserved_eur),0),
- count(*) filter(where completed_at is null)
+ count(*) filter(where completed_at is null),
+ sum(u.estimated_cost_usd*u.reservation_usd_to_eur),
+ count(*) filter(where u.estimated_cost_usd is not null and u.reservation_usd_to_eur is not null)
  from olivia_private.ai_gateway_usage u
  where requested_at >= date_trunc('month',p_at at time zone 'UTC') at time zone 'UTC'
  and requested_at < (date_trunc('month',p_at at time zone 'UTC')+interval '1 month') at time zone 'UTC';
@@ -91,8 +93,8 @@ grant select,insert on olivia_private.ai_budget_audit to service_role;
 create or replace function olivia.ai_gateway_budget_summary()
 returns jsonb language sql stable security invoker set search_path='' as $$
  select jsonb_build_object('enabled',p.budget_enabled,'limit_eur',p.monthly_budget_eur,'reserve_eur',p.reserve_per_call_eur,'usd_to_eur',p.usd_to_eur,'fx_date',p.fx_date,'version',p.budget_version,
- 'attempts',m.attempts,'unreserved',m.unreserved,'charged_eur',m.charged_eur,'reserved_eur',m.reserved_eur,'pending',m.pending,'as_of',now(),
- 'remaining_eur',case when p.monthly_budget_eur is not null then greatest(0,p.monthly_budget_eur-m.charged_eur) end)
+ 'attempts',m.attempts,'unreserved',m.unreserved,'charged_eur',m.charged_eur,'reserved_eur',m.reserved_eur,'pending',m.pending,'estimated_eur',m.estimated_eur,'converted',m.converted,'as_of',now(),
+ 'remaining_eur',case when p.monthly_budget_eur is not null and m.unreserved=0 then greatest(0,p.monthly_budget_eur-m.charged_eur) end)
  from olivia_private.ai_gateway_policy p cross join lateral olivia_private.ai_budget_month(now()) m where singleton;
 $$;
 revoke all on function olivia.ai_gateway_budget_summary() from public,anon,authenticated;
