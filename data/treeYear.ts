@@ -77,9 +77,21 @@ export function yearFeature(stories: string) {
         <h2 id="year-guide">Fire bilder fra samme sted</h2>
         <p>Ta ett bilde i januar, april, juli og oktober. Velg en årstid for å se månedens lille oppgave. Du kan også begynne den måneden det passer deg.</p>
         <div class="year-paper">Mitt tre ______________________ &nbsp; Mitt fotosted ________________________</div>
-        <button type="button" class="year-print" hidden>Skriv ut trekortet</button>
+        <div class="year-tools">
+          <a class="year-download" href="/donaanna/trekort-2027.pdf" download="Dona-Anna-trekort-2027.pdf">Last ned trekortet <span>PDF · A4</span></a>
+          <button type="button" class="year-print" hidden>Skriv ut oppgavene</button>
+          <p>Fyll ut kortet på skjermen og lagre din egen kopi, eller skriv det ut og ta det med på tur. Notatene dine blir hos deg.</p>
+        </div>
         ${guides}
         <small>Bildene viser detaljer fra ulike trær i lunden vår i Biar. De er hentet fra gårdsarkivet.</small>
+      </section>
+      <section id="navn" class="year-name" aria-labelledby="year-name-title">
+        <span class="year-label">En invitasjon fra Anna og Freddy</span>
+        <h2 id="year-name-title">Hva skal vi kalle treet?</h2>
+        <p>Vi leter etter et tre vi kjenner igjen på lang avstand. Kanskje det har en grein som bøyer seg helt ned mot bakken, eller en stamme som deler seg i to.</p>
+        <p>Har du et navn i tankene? Fortell oss gjerne med én setning hvorfor du valgte akkurat det. Vi tar forslagene med oss når vi skal velge treet i Biar.</p>
+        <a href="mailto:info@donaanna.com?subject=Navn%20til%20oliventreet%20i%20Biar&amp;body=Jeg%20foresl%C3%A5r%20navnet%20%E2%80%A6%0A%0AJeg%20valgte%20det%20fordi%20%E2%80%A6">Foreslå et navn på e-post →</a>
+        <small>info@donaanna.com</small>
       </section>
       <section class="year-library" id="historier" aria-labelledby="year-stories">
         <span class="year-label">Fra gården</span><h2 id="year-stories">Historier fra olivenlunden</h2>

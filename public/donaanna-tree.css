@@ -16,7 +16,16 @@ body{margin:0;color:#142d20;font:16px/1.65 Inter,Arial,sans-serif}
 .year-letter{max-width:680px;margin-inline:auto;font-size:clamp(17px,1.3vw,20px)}
 .year-sign{font:italic 24px Georgia,serif;color:#456543}
 #trekort>p{max-width:640px}
-.year-print{margin:0 0 24px;background:#fff;color:#143924;font:600 15px Inter,Arial,sans-serif;border:1px solid #79917f;padding:13px 20px;cursor:pointer}
+.year-tools{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:stretch;margin:24px 0}
+.tree-year .year-download{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 12px;color:#fff;background:#143924;padding:13px 20px;font:600 15px/1.45 Inter,Arial,sans-serif;text-decoration:none}
+.year-download span{font-size:12px;color:#f4d893}
+.year-tools p{width:100%;margin:0;max-width:620px;font-size:14px}
+.year-name{border-block:1px solid #afc0b3;padding:clamp(28px,5vw,56px);background:#f1f5f0}
+.year-name p{max-width:620px;font-size:17px}
+.year-name a{font-weight:600;display:inline-block;padding-block:10px}
+.year-name small{display:block}
+.year-name,.year-library,.year-tools,.year-season summary{overflow-wrap:anywhere}
+.year-print{margin:0;background:#fff;color:#143924;font:600 15px Inter,Arial,sans-serif;border:1px solid #79917f;padding:13px 20px;cursor:pointer}
 .year-season{border-top:1px solid #b2c2b5}
 .year-season:last-of-type{border-bottom:1px solid #b2c2b5;margin-bottom:12px}
 .year-season summary{display:grid;grid-template-columns:18% 1fr 30px;gap:12px;align-items:center;cursor:pointer;list-style:none;padding:22px 0;font:500 clamp(21px,2.4vw,32px)/1.24 "Playfair Display",Georgia,serif}
@@ -30,11 +39,16 @@ body{margin:0;color:#142d20;font:16px/1.65 Inter,Arial,sans-serif}
 .year-spread dt{font-weight:700}
 .year-spread dl div+div{margin-top:20px}
 .year-library a{display:flex;justify-content:space-between;align-items:center;gap:18px;border-top:1px solid #b2c2b5;padding:20px 0;font-size:18px;text-decoration:none}
-.year-library a:hover,.year-print:hover,.year-season summary:hover{text-decoration:underline}
+.year-download:hover,.year-library a:hover,.year-print:hover,.year-season summary:hover{text-decoration:underline}
 .year-library a span{flex:none;color:#785b26;font-size:15px}
 .year-paper{display:none}
 @media(max-width:740px){
 .year-open,.year-spread{grid-template-columns:100%}
+.year-tools>*{width:100%}
+.year-library a{flex-wrap:wrap;gap:6px}
+.year-name{padding:24px 18px}
+.tree-year h1,.tree-year h2,.year-news{overflow-wrap:anywhere}
+.year-open>div{padding-inline:6vw}
 .year-open img{height:clamp(250px,72vw,420px)}
 .year-spread img{max-height:210px}
 .year-season summary{grid-template-columns:1fr 30px;gap:6px}
@@ -42,7 +56,7 @@ body{margin:0;color:#142d20;font:16px/1.65 Inter,Arial,sans-serif}
 .year-library a{font-size:16px}}
 @media print{
 @page{size:A4;margin:14mm}
-.mast,header,footer,.year-news,.year-letter,.year-open,.year-library,.year-print,.year-spread img,#trekort small,.year-season summary:after{display:none!important}
+.mast,header,footer,.year-news,.year-letter,.year-open,.year-library,.year-tools,.year-name,.year-spread img,#trekort small,.year-season summary:after{display:none!important}
 .year-content,.year-spread,.year-paper{display:block;width:100%}
 #trekort,#trekort .year-season,#trekort dl div{margin:0}
 #trekort h2{font:22pt/1.2 Georgia;margin:5pt 0}
