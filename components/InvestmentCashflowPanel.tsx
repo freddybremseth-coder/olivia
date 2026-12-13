@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import type {SavedInvestment} from '../services/investmentPortfolio';
 import InvestmentSensitivityPanel from './InvestmentSensitivityPanel';
 import {blankInvestmentYear,calculateInvestment,investmentNumber,type AnnualInvestmentInput} from '../services/investmentCashflow';
 const field='w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm text-white';
@@ -7,6 +8,7 @@ const fields:Array<[keyof AnnualInvestmentInput,string]>=[['revenue','Ekstra inn
 export default function InvestmentCashflowPanel({establishmentTotal}:{establishmentTotal:number|undefined}){
  const [open,setOpen]=useState(false),[mode,setMode]=useState<'establishment'|'manual'>('establishment'),[manualCost,setManualCost]=useState(''),[name,setName]=useState(''),[rate,setRate]=useState(''),[terminal,setTerminal]=useState('');
  const [years,setYears]=useState<AnnualInvestmentInput[]>(()=>Array.from({length:5},blankInvestmentYear));
+ const loadSaved=(row:SavedInvestment)=>{setMode('manual');setManualCost(String(row.input.initialCost));setName(row.name);setRate(row.input.discountRate);setTerminal(row.input.terminalValue);setYears(row.input.years.map(y=>({...y})));};
  const initial=mode==='establishment'?establishmentTotal:investmentNumber(manualCost);
  const result=calculateInvestment({initialCost:initial,discountRate:rate,terminalValue:terminal,years});
  const fieldFor=(i:number,key:keyof AnnualInvestmentInput,value:string)=>setYears(old=>old.map((row,j)=>i===j?{...row,[key]:value}:row));
@@ -31,8 +33,8 @@ export default function InvestmentCashflowPanel({establishmentTotal}:{establishm
  {result.afterPaybackNegative&&<p className="text-sm text-amber-300">Akkumulert kontantstrøm blir negativ igjen etter første tilbakebetaling.</p>}
  <div className="overflow-auto"><table className="w-full text-xs text-left text-slate-300"><thead><tr>{['År','Netto drift og reinvestering','Restverdi','Akkumulert uten restverdi','Nåverdi av årets strøm'].map(x=><th key={x} className="p-2">{x}</th>)}</tr></thead><tbody><tr className="border-t border-white/10"><td className="p-2">0</td><td className="p-2">{fmt(-result.initialCost)}</td><td className="p-2">—</td><td className="p-2">{fmt(-result.initialCost)}</td><td className="p-2">{fmt(-result.initialCost)}</td></tr>{result.rows.map(row=><tr key={row.year} className="border-t border-white/10">{[row.year,fmt(row.net),fmt(row.residual),fmt(row.cumulative),fmt(row.discounted)].map((value,i)=><td key={i} className="p-2 whitespace-nowrap">{value}</td>)}</tr>)}</tbody></table></div>
  </div>}
- <InvestmentSensitivityPanel base={{initialCost:initial,discountRate:rate,terminalValue:terminal,years}}/>
- <p className="text-xs text-slate-500">Scenario, ikke verifisert lønnsomhet eller investeringsråd. Alle fremtidige strømmer antas ved årsslutt. Restverdi inngår bare i total og nåverdi, ikke tilbakebetaling eller kapitalbehov. Ingen bokføring, lagring, finansiering eller bestilling utføres. Beløpene forsvinner ved ny sideinnlasting.</p>
+ <InvestmentSensitivityPanel base={{initialCost:initial,discountRate:rate,terminalValue:terminal,years}} onLoad={loadSaved}/>
+ <p className="text-xs text-slate-500">Scenario, ikke verifisert lønnsomhet eller investeringsråd. Alle fremtidige strømmer antas ved årsslutt. Restverdi inngår bare i total og nåverdi, ikke tilbakebetaling eller kapitalbehov. Ingen bokføring, finansiering eller bestilling utføres. Arbeidsutkastet forsvinner ved ny sideinnlasting med mindre du lagrer et scenario i porteføljen.</p>
  </div>}
  </section>
 }
