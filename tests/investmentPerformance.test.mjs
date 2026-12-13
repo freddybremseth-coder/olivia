@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {blankActual,compareInvestmentPerformance,madridCalendarYear} from '../services/investmentPerformance.ts';
+const entry={project:'Water',start:2027,priority:'high',requires:'',scenario:{id:'a',name:'Water',basis:'same',created_at:'2026-12-13',model_version:1,input:{initialCost:1000,discountRate:'5',terminalValue:'5000',years:[{revenue:'400',savings:'100',operatingCost:'100',reinvestment:'200'},{revenue:'600',savings:'0',operatingCost:'100',reinvestment:'0'}]}}};
+const actual={initial:'1100',revenue:'450',savings:'-10',operatingCost:'150',reinvestment:'50',source:'Invoice references and reviewed ledger'};
+test('compares each line and net against the exact saved year, excluding residual',()=>{const r=compareInvestmentPerformance(entry,2027,actual,true,2028);assert.equal(r.expectedNet,-800);assert.equal(r.actualNet,-860);assert.equal(r.netDelta,-60);assert.equal(r.rows[0].delta,100);assert.equal(r.rows[2].delta,-110);});
+test('later initial payment is a cost deviation and not silently reclassified',()=>{const r=compareInvestmentPerformance(entry,2028,actual,true,2029);assert.equal(r.rows[0].expected,0);assert.equal(r.rows[0].actual,1100);assert.equal(r.expectedNet,500);});
+test('rejects future or incomplete years, missing evidence, invalid amounts and missing confirmation',()=>{for(const [year,a,ok,current] of [[2027,actual,true,2027],[2028,actual,true,2027],[2026,actual,true,2028],[2029,actual,true,2030],[2027,blankActual(),true,2028],[2027,{...actual,source:' '},true,2028],[2027,{...actual,operatingCost:'-10'},true,2028],[2027,actual,false,2028]])assert.equal(compareInvestmentPerformance(entry,year,a,ok,current),null);});
+test('uses Madrid calendar boundary',()=>{assert.equal(madridCalendarYear(new Date('2027-12-31T23:00:00Z')),2028);assert.equal(madridCalendarYear(new Date('2027-12-31T22:59:59Z')),2027);});
