@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import InvestmentPlannerPanel from './InvestmentPlannerPanel';
 import {calculateInvestment,type InvestmentInput} from '../services/investmentCashflow';
 import {buildInvestmentSnapshot,portfolioComparison,type SavedInvestment,type InvestmentSnapshot} from '../services/investmentPortfolio';
 import {fetchInvestmentScenarios,saveInvestmentScenario} from '../services/investmentPortfolioData';
@@ -44,7 +45,8 @@ export default function InvestmentPortfolioPanel({base,adjusted,onLoad}:{base:In
  {picked.length>=2&&<><label className="flex gap-2 items-start text-xs text-slate-300"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> Jeg har kontrollert samme starttid, pris- og avgiftsgrunnlag og referansealternativ.</label>
  {comparison?<div className="space-y-2"><p className="text-xs text-slate-400">Differanser mot {comparison[0].name}:</p>{comparison.slice(1).map(x=><p key={x.id} className="text-sm text-slate-300">{x.name}: nåverdi {fmt(x.npvDelta)} · kapitalbehov {fmt(x.fundingDelta)}</p>)}</div>:<p className="text-xs text-amber-300">Direkte differanser krever lik rente, periode og bekreftet sammenligningsgrunnlag.</p>}</>}
  </>}
- <p className="text-xs text-slate-500">Kun scenarioer. Beløpene summeres ikke som samlet kapitalbehov, fordi prosjekter kan overlappe eller ha ulike starttidspunkt. Ingen automatiske investeringer, bokføring eller anbefalinger.</p>
+ <InvestmentPlannerPanel scenarios={history?.rows??[]}/>
+ <p className="text-xs text-slate-500">Historikken alene summeres ikke; bruk en eksplisitt investeringsplan med kontrollerte forutsetninger. Ingen automatiske investeringer, bokføring eller anbefalinger.</p>
  </div>}
  </section>
 }
