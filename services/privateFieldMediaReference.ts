@@ -17,3 +17,8 @@ export function parseFieldMediaReference(value:string):{kind:'private';path:stri
 export function isPrivateFieldImage(blob:Blob){
  return blob.size>0&&blob.size<=10485760&&['image/jpeg','image/png','image/webp','image/heic','image/heif'].includes(blob.type);
 }
+
+/** Legacy vision payloads remain supported. Private references must never be treated as external URLs. */
+export function canAutomaticallyReviewFieldImages(values:string[]){
+ return values.every(value=>typeof value==='string'&&(value.startsWith('data:image/')||parseFieldMediaReference(value).kind==='legacy'));
+}

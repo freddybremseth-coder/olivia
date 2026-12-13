@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient';
+import {canAutomaticallyReviewFieldImages} from './privateFieldMediaReference';
 import { FIELD_OBSERVATION_IMAGE_BUCKET } from './fieldObservationStorage';
 import { upsertPruningItem } from './db';
 import type {
@@ -135,6 +136,9 @@ Returner KUN JSON:
   "nextObservations":["konkret neste bilde/kontroll"]
 }`;
 
+  // Do not turn a private reference into a provider-facing URL. Human outcome remains independent of AI.
+  const selected=[...(item.images||[]),...afterUrls];
+  if(!canAutomaticallyReviewFieldImages(selected))throw Error('Privat eller ugyldig bilde: automatisk AI-etterkontroll er ikke tilgjengelig for dette grunnlaget.');
   const images=[
     ...(item.images||[]).slice(0,3).map((value,index)=>visionImage(value,'FØR · bilde '+(index+1))),
     ...afterUrls.slice(0,3).map((value,index)=>visionImage(value,'ETTER · bilde '+(index+1))),
@@ -257,7 +261,10 @@ export async function savePruningOutcome(
 
   const allAfterUrls=[...(item.afterImages||[]),...afterUrls].slice(-6);
   let outcomeAiReview=item.outcomeAiReview;
-  if(input.executionStatus!=='cancelled'&&allAfterUrls.length){
+  if(!canAutomaticallyReviewFieldImages([...(item.images||[]),...allAfterUrls])){
+    // Do not display a prior AI result as a new review of a private image set.
+    outcomeAiReview=undefined;
+  }else if(input.executionStatus!=='cancelled'&&allAfterUrls.length){
     try{
       outcomeAiReview=await analyzePruningBeforeAfter(item,allAfterUrls);
     }catch(error){
