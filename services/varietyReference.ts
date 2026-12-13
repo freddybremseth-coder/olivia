@@ -131,8 +131,14 @@ export async function saveConfirmedVarietyReference(input:{
 }):Promise<OliveVarietyReference>{
   const varietyName=input.varietyName.trim();
   if(!varietyName)throw new Error('Velg eller skriv inn bekreftet olivensort.');
+  if(!isSupabaseConfigured)throw Error('Supabase er ikke konfigurert.');
+  const {data:sessionUser,error:sessionError}=await supabase.auth.getUser();
+  const ownerId=sessionUser.user?.id;
+  if(sessionError||!ownerId)throw Error('Innlogging må bekreftes før lagring.');
   const id=makeId('variety-ref');
-  const imageUrls=await uploadPrivateFarmImages({images:input.images,sourceModule:'variety_reference',sourceRef:id});
+  const imageUrls=await uploadPrivateFarmImages({images:input.images,sourceModule:'variety_reference',sourceRef:id,ownerId});
+  const assertOwner=async()=>{const {data,error}=await supabase.auth.getUser();if(error||data.user?.id!==ownerId)throw Error('Innloggingen er endret.');};
+  await assertOwner();
   const row={
     id,
     parcel_id:input.parcelId||null,
@@ -150,6 +156,7 @@ export async function saveConfirmedVarietyReference(input:{
   };
   const {data,error}=await supabase.from('olive_variety_references').insert(row).select('*').single();
   if(error)throw new Error(error.message);
+  await assertOwner();
   await registerFarmMediaEvidence({
     urls:imageUrls,
     sourceModule:'variety_reference',
