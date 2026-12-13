@@ -27,3 +27,21 @@ test('journal and measurement editor guard navigation and preserve the retry ide
  const app=readFileSync('App.tsx','utf8');
  assert.match(app,/onTabChange=\{target=>\{if\(guardInvestmentNavigation\(\)\)activateTab\(target\)\}\}/);
 });
+
+test('learning, scheduling and completion protect unfinished entries and retry identity',()=>{
+ for(const path of ['components/ProjectLearningPanel.tsx','components/LearningFollowupPanel.tsx','components/FollowupResultPanel.tsx']){
+  const s=readFileSync(path,'utf8');
+  assert.match(s,/useInvestmentDraftGuard\(/);
+  assert.match(s,/assertInvestmentOnline\(\)/);
+  assert.match(s,/pending\.current=null/);
+ }
+ const archive=readFileSync('components/ProjectLearningPanel.tsx','utf8');
+ assert.match(archive,/if\(!guardInvestmentNavigation\(\)\)return;setSelected/);
+ const compare=readFileSync('components/InvestmentMetricDashboard.tsx','utf8');
+ assert.match(compare,/if\(!guardInvestmentNavigation\(\)\)return;s\.change/);
+ assert.match(compare,/<ProjectLearningPanel key=\{JSON\.stringify\(\[a,b\]\)\}/);
+ const followup=readFileSync('components/LearningFollowupPanel.tsx','utf8');
+ assert.match(followup,/useInvestmentDraftGuard\(!existing&&dirty,busy,!!pending\.current\)/);
+ const result=readFileSync('components/FollowupResultPanel.tsx','utf8');
+ assert.match(result,/useInvestmentDraftGuard\(!existing&&!!\(selected\|\|note\.trim\(\)\),busy,!!pending\.current\)/);
+});
