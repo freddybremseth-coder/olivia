@@ -1,3 +1,5 @@
+import CostReconciliationPanel from './CostReconciliationPanel';
+import type {Parcel} from '../types';
 import OliveProfitScenarioPanel from './OliveProfitScenarioPanel';
 import { batchUnitEconomics } from '../services/batchUnitEconomics';
 import { harvestSeasonForDate } from '../services/harvestSeason';
@@ -12,7 +14,7 @@ import{
 const field='w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-sm text-white outline-none focus:border-green-500/50';
 const eur=(n:number)=>new Intl.NumberFormat('nb-NO',{style:'currency',currency:'EUR'}).format(n||0);
 
-const ProductionCostAllocationPanel:React.FC<{season:string}>=({season})=>{
+const ProductionCostAllocationPanel:React.FC<{season:string;parcels?:Parcel[]}>=({season,parcels=[]})=>{
  const[expenses,setExpenses]=useState<CostExpense[]>([]),[batches,setBatches]=useState<CostBatch[]>([]),[batchAllocations,setBatchAllocations]=useState<BatchCostAllocation[]>([]),[lots,setLots]=useState<CostLot[]>([]),[lotCosts,setLotCosts]=useState<LotDirectCost[]>([]),[lotSummaries,setLotSummaries]=useState<LotCostSummary[]>([]);
  const[loaded,setLoaded]=useState(false);
  const[loading,setLoading]=useState(true),[busy,setBusy]=useState(''),[error,setError]=useState('');
@@ -45,6 +47,7 @@ const ProductionCostAllocationPanel:React.FC<{season:string}>=({season})=>{
 
   {error&&<div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-100">{error}</div>}
 
+  {loaded&&!loading&&<CostReconciliationPanel expenses={expenses} batches={batches} allocations={batchAllocations} lots={lots} lotCosts={lotCosts} season={season} parcels={parcels}/>}
   {loaded&&!loading&&<OliveProfitScenarioPanel batches={seasonBatches} allocations={batchAllocations} lots={lotSummaries} lotCosts={lotCosts} season={season}/>}
   {loaded&&!loading&&<section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 space-y-4">
     <h4 className="text-xl font-black text-white">Produksjonsøkonomi · {season}</h4>
