@@ -786,6 +786,13 @@ const PAGES: Record<string, EvergreenPage> = {
         ]
       },
       {
+        heading: 'Hvordan kan jeg følge fellestreet?',
+        body: [
+          'Du kan følge oliventreet uten å registrere deg. Hvis du svarer på et spørsmål om fotoprosjektet, teller vi svar per alternativ og dag. Vi bruker også en kortvarig teller per minutt for å begrense misbruk. Vi kobler ikke disse svarene til navneforslag eller nyhetsbrev.',
+          'Bildene du velger for å sammenligne årstidene, vises lokalt i nettleseren. De lastes ikke opp til Doña Anna. Du velger selv om du vil importere fotodagene i kalenderen din.'
+        ]
+      },
+      {
         heading: 'Hva skjer med et navneforslag til oliventreet?',
         body: [
           'Navnefeltet på seriesiden sender bare forslaget til RealtyFlow PRO. Skriv kun et navn til treet, uten personopplysninger. Vi lagrer navneforslaget og tidspunktet det kom inn, slik at vi kan samle forslag og velge tre finalister. Like navn registreres én gang. Forslag publiseres først etter redaksjonell vurdering.',

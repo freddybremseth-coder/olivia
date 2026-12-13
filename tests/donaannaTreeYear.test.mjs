@@ -97,7 +97,7 @@ test('Doña Anna tree project fits small phones, tablets and desktop in Chrome',
     const result=Array.from(document.querySelectorAll('iframe'),frame=>{
       const doc=frame.contentDocument;
       doc.querySelectorAll('main details').forEach(section=>section.open=true);
-      doc.querySelectorAll('form,button.year-print').forEach(el=>el.hidden=false);
+      doc.querySelectorAll('form,button.year-print,.pilot-poll,.tree-compare').forEach(el=>el.hidden=false);
       const root=doc.documentElement;
       const btn=doc.querySelector('.year-download').getBoundingClientRect();
       return [Number(frame.width),root.scrollWidth<=root.clientWidth,btn.height>=44,doc.querySelectorAll('dt').length];
@@ -132,4 +132,62 @@ test('suggestion form posts just one name and only confirms on 204',async()=>{
   code=429;await click();assert.equal(form.hidden,false);assert.equal(button.disabled,false);
   code=204;await click();assert.equal(form.hidden,true);assert.match(status.textContent,/Takk! «La Nieve»/);
   await click();assert.equal(calls.length,3);
+});
+
+test('interest changes at Madrid midnight in October and ends after the pilot',async()=>{
+  const {treePilot}=await import(tree);
+  const a=treePilot(new Date('2027-09-30T21:59:59Z')),b=treePilot(new Date('2027-09-30T22:00:00Z'));
+  assert.match(a,/tree_home/);assert.doesNotMatch(a,/tree_shared/);
+  assert.match(b,/tree_individual/);assert.doesNotMatch(b,/tree_biar/);
+  assert.doesNotMatch(treePilot(new Date('2027-12-31T23:00:00Z')),/data-choice|\.ics/);
+});
+
+test('photo calendar includes four local all-day Sundays with separate UIDs and no invitation',async()=>{
+  let content,headers;
+  await handler({query:{via:'fotodager'}},{writeHead(n,h){assert.equal(n,200);headers=h;},end(s){content=s;}});
+  assert.match(headers['Content-Type'],/^text\/calendar/);
+  assert.match(headers['Content-Disposition'],/attachment/);
+  assert.doesNotMatch(content,/ATTENDEE|ORGANIZER|METHOD:REQUEST/);
+  assert.equal(new Set(content.match(/^UID:.*$/gm)).size,4);
+  assert(!content.replaceAll('\r\n','').includes('\n'));
+  assert(content.split('\r\n').every(l=>Buffer.byteLength(l)<=75));
+  const events=content.split('BEGIN:VEVENT\r\n').slice(1);
+  assert.equal(events.length,4);
+  events.forEach((s,i)=>{
+    const date=new Date(Date.UTC(2027,i*3,[3,4,4,3][i]));
+    assert.equal(date.getUTCDay(),0);
+    const ymd=()=>date.toISOString().slice(0,10).replaceAll('-','');
+    assert(s.includes('DTSTART;VALUE=DATE:'+ymd()));
+    date.setUTCDate(date.getUTCDate()+1);
+    assert(s.includes('DTEND;VALUE=DATE:'+ymd()));
+    assert(s.includes('URL:https://www.donaanna.com/oliventreet#trekort'));
+  });
+});
+
+const pilotJS=readFileSync('public/donaanna-pilot.js','utf8');
+test('interest submits only the chosen option, allows retry and blocks repeat success',async()=>{
+  let status=503,send;
+  const calls=[],button={addEventListener:(k,cb)=>send=cb,dataset:{choice:'tree_home'},textContent:'Også ta bilder'},result={focus(){}},group={hidden:false};
+  const poll={querySelectorAll:()=>[button],querySelector:q=>q.includes('group')?group:result};
+  const fetch=async(url,args)=>{calls.push(args);return {status};};
+  vm.runInNewContext(pilotJS,{document:{querySelector:q=>q==='.pilot-poll'?poll:null},window:{fetch,AbortController},AbortController,fetch,setTimeout,clearTimeout});
+  await Promise.all([send(),send()]);
+  assert.equal(calls.length,1);assert.equal(group.hidden,false);
+  assert.equal(calls[0].credentials,'omit');assert.equal(calls[0].referrerPolicy,'no-referrer');
+  assert.deepEqual(JSON.parse(calls[0].body),{topic:'tree_home'});
+  status=204;await send();await send();assert.equal(calls.length,2);
+  assert.equal(group.hidden,true);assert.match(result.textContent,/registrert/);
+});
+
+test('photo comparison stays local, rejects non-images and releases replaced and cleared files',()=>{
+  let change,clear,leave;const revoked=[],slot={appendChild(img){this.image=img;}},msg={};
+  const input={parentElement:{querySelector:s=>s==='small'?msg:slot},addEventListener:(k,f)=>change=f};
+  const box={querySelectorAll:()=>[input],querySelector:()=>({addEventListener:(k,f)=>clear=f})};
+  const URL={createObjectURL:f=>'blob:'+f.name,revokeObjectURL:u=>revoked.push(u)};
+  vm.runInNewContext(pilotJS,{document:{querySelector:q=>q==='.tree-compare'?box:null},window:{URL,addEventListener:(k,f)=>leave=f},URL,Image:class {}});
+  const select=(name,type='image/jpeg')=>{input.files=[{type,name,size:250}];change();};
+  select('x','image/svg+xml');assert(!slot.image);
+  select('first');assert.equal(slot.image.src,'blob:first');
+  select('second');clear();select('third');leave();
+  assert.deepEqual(revoked,['blob:first','blob:second','blob:third']);
 });
