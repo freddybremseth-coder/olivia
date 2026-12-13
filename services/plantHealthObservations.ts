@@ -53,3 +53,15 @@ export async function fetchPlantActionContext(parcelId:string,year:number){
  if(events.error||operations.error||!events.data||!operations.data||events.count===null||operations.count===null)throw Error('Kunne ikke bekrefte tiltak fra driftsjournalen.');
  return {events:events.data,operations:operations.data,truncated:events.count>events.data.length||operations.count>operations.data.length};
 }
+
+export async function fetchPlantWaterContext(parcelId:string,year:number){
+ if(!parcelId||!Number.isInteger(year)||year<2000||year>2100)throw Error('Ugyldig historikkvalg.');
+ const from=year+'-01-01',to=(year+1)+'-01-01',start=from+'T00:00:00+01:00',end=to+'T00:00:00+01:00';
+ const [rain,soil,irrigation]=await Promise.all([
+  supabase.from('rain_measurements').select('id,parcel_id,measured_on,mm,source',{count:'exact'}).eq('parcel_id',parcelId).gte('measured_on',from).lt('measured_on',to).order('measured_on',{ascending:false}).order('id',{ascending:false}).limit(500),
+  supabase.from('sensor_readings').select('id,parcel_id,sensor_id,zone_id,tree_group_id,measured_at,depth_cm,type,source,unit,value,quality_score',{count:'exact'}).eq('parcel_id',parcelId).eq('type','soil_moisture').gte('measured_at',start).lt('measured_at',end).order('measured_at',{ascending:false}).order('id',{ascending:false}).limit(500),
+  supabase.from('irrigation_events').select('id,parcel_id,started_at,ended_at,measured_liters,estimated_liters',{count:'exact'}).eq('parcel_id',parcelId).gte('started_at',start).lt('started_at',end).order('started_at',{ascending:false}).order('id',{ascending:false}).limit(500)
+ ]);
+ const result=(r:typeof rain|typeof soil|typeof irrigation)=>r.error||!r.data||r.count===null?null:{rows:r.data,total:r.count,truncated:r.count>r.data.length};
+ return {rain:result(rain),soil:result(soil),irrigation:result(irrigation)};
+}
