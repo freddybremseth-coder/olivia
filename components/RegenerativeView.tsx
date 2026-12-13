@@ -3,6 +3,7 @@ import {REGEN_TITLE,validRegen,regenSeries,percent,type RegenObservation} from '
 import {fetchRegen,saveRegen} from '../services/regenerativeObservations';
 import BiodiversityPanel from './BiodiversityPanel';
 import CircularFarmPanel from './CircularFarmPanel';
+import SoilLabPanel from './SoilLabPanel';
 import type {Parcel} from '../types';
 const cls='w-full rounded-xl border border-white/10 bg-[#181818] p-3 text-white';
 const fmt=(n:number|null)=>n===null?'Ikke undersøkt':n.toLocaleString('no-NO',{maximumFractionDigits:1})+' %';
@@ -75,5 +76,6 @@ export default function RegenerativeView({parcels}:{parcels:Parcel[]}){
  </section>
  <BiodiversityPanel parcelId={parcel} year={year}/>
  <CircularFarmPanel parcelId={parcel} year={year}/>
+ <SoilLabPanel parcelId={parcel} year={year}/>
  </section>
 }
