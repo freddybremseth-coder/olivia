@@ -5,6 +5,8 @@ import type { FarmObservation } from '../types/farmIoT';
 import type { FarmGeoContext } from '../types/farmGeo';
 import { insertFarmObservation } from './farmIoT';
 import { registerFarmMediaEvidence } from './farmMediaEvidence';
+import {offlineMediaRoute,privateOfflinePath,privateOfflineReference,type OfflineMediaVersion} from './privateOfflineUpload';
+import {PRIVATE_FIELD_MEDIA_BUCKET,parseFieldMediaReference} from './privateFieldMediaReference';
 import {uploadOfflineImages} from './fieldOfflineMedia';
 import {FIELD_OBSERVATION_IMAGE_BUCKET} from './fieldObservationStorage';
 import {
@@ -27,7 +29,7 @@ export type QueuedFieldObservation={
   observation:Omit<FarmObservation,'id'|'image_urls'>;
   imageDataUrls:string[];
   uploadedUrls?:string[];
-  mediaUploadVersion?:1;
+  mediaUploadVersion?:OfflineMediaVersion;
   geo?:FarmGeoContext|null;
   issueDraft?:FarmIssueDraft;
   existingIssueId?:string;
@@ -80,6 +82,8 @@ async function assertOwner(ownerId?:string,online=false){
 export async function queueFieldObservation(item:QueuedFieldObservation){
   await assertOwner(item.ownerId);
   item.updatedAt=new Date().toISOString();
+  // New observations never start a public upload protocol.
+  if(item.mediaUploadVersion===undefined&&!item.uploadedUrls?.length)item.mediaUploadVersion=2;
   await withStore<void>('readwrite',(store,resolve,reject)=>{
     const req=store.add(item);
     req.onsuccess=()=>resolve();
@@ -153,30 +157,38 @@ async function syncStoredObservation(item:QueuedFieldObservation,ownerId:string)
   let uploadedUrls=item.uploadedUrls||[];
   try{
     await assertOwner(ownerId,true);
-    if(item.imageDataUrls.length>8)throw Error('Maksimalt åtte bilder per feltobservasjon.');
-    const bucket=supabase.storage.from(FIELD_OBSERVATION_IMAGE_BUCKET);
-    if(item.mediaUploadVersion===1||!uploadedUrls.length){
-      // Persist the protocol before any remote write. A retry always uses the same content-addressed paths.
-      if(item.mediaUploadVersion!==1)await updateQueueItem(item.id,ownerId,{mediaUploadVersion:1,uploadedUrls:[]});
+    const route=offlineMediaRoute(item.mediaUploadVersion,uploadedUrls,item.imageDataUrls.length);
+    if(route!=='legacy-complete'){
+      const privateUpload=route==='private-v2';
+      const version:OfflineMediaVersion=privateUpload?2:1;
+      const bucket=supabase.storage.from(privateUpload?PRIVATE_FIELD_MEDIA_BUCKET:FIELD_OBSERVATION_IMAGE_BUCKET);
+      // Persist the selected protocol before any remote write. Never switch an existing v1 upload.
+      if(item.mediaUploadVersion!==version)await updateQueueItem(item.id,ownerId,{mediaUploadVersion:version,uploadedUrls:[]});
       uploadedUrls=await uploadOfflineImages({ownerId,observationId:item.id,images:item.imageDataUrls,previous:uploadedUrls},{
         assertOwner:()=>assertOwner(ownerId,true),
-        publicUrl:path=>bucket.getPublicUrl(path).data.publicUrl,
+        publicUrl:path=>privateUpload?privateOfflineReference(path):bucket.getPublicUrl(path).data.publicUrl,
         upload:async image=>{
-          const {error}=await bucket.upload(image.path,image.blob,{contentType:image.blob.type,cacheControl:'86400',upsert:false});
+          const path=privateUpload?privateOfflinePath(image.path):image.path;
+          const {error}=await bucket.upload(path,image.blob,{contentType:image.blob.type,cacheControl:privateUpload?'0':'86400',upsert:false});
           if(error)throw Error('Bildeopplasting ikke bekreftet: '+error.message);
         },
-        read:async url=>{
-          const response=await fetch(url,{cache:'no-store',credentials:'omit'});
+        read:async ref=>{
+          if(privateUpload){
+            const parsed=parseFieldMediaReference(ref);
+            if(parsed.kind!=='private')throw Error('Ugyldig privat bildereferanse.');
+            const {data,error}=await bucket.download(parsed.path);
+            if(error||!data)throw Error('Privat bilde ikke tilgjengelig.');
+            return data;
+          }
+          const response=await fetch(ref,{cache:'no-store',credentials:'omit'});
           if(!response.ok)throw Error('Opplastet bilde ikke tilgjengelig.');
           return response.blob();
         },
         checkpoint:async urls=>{
-          await updateQueueItem(item.id,ownerId,{mediaUploadVersion:1,uploadedUrls:urls});
+          await updateQueueItem(item.id,ownerId,{mediaUploadVersion:version,uploadedUrls:urls});
           uploadedUrls=urls;
         },
       });
-    }else if(uploadedUrls.length!==item.imageDataUrls.length){
-      throw Error('Eldre bildehistorikk er ufullstendig. Kontroller registreringen før synkronisering.');
     }
 
     await assertOwner(ownerId,true);
