@@ -73,6 +73,10 @@ jobs:
         run: |
           npx esbuild tests/qualityIntelligence.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-quality-intelligence.test.mjs
           TZ=Europe/Madrid node --test /tmp/olivia-quality-intelligence.test.mjs
+      - name: Test production cost reconciliation
+        run: |
+          npx esbuild tests/costReconciliation.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-cost-reconciliation.test.mjs
+          TZ=Europe/Madrid node --test /tmp/olivia-cost-reconciliation.test.mjs
       - name: Verify AI serverless function entrypoints
         run: |
           node --test tests/aiFunctionEntrypoints.test.mjs
