@@ -43,6 +43,7 @@ import {
   type FarmDecisionAdvice,
 } from '../services/farmIoT';
 import FarmQuickActions from './FarmQuickActions';
+import DecisionCoveragePanel from './DecisionCoveragePanel';
 import {fetchPlantHealthDailyBasis} from '../services/plantHealthObservations';
 import {buildPlantAttention,buildPlantPriorities,type PlantPriority} from '../services/plantHealthAttention';
 import DonaAnnaBrandMark from './DonaAnnaBrandMark';
@@ -953,6 +954,7 @@ const DonaAnnaDailyDashboard: React.FC<{ onNavigate?: (tab: string) => void; onS
         {isLoading?<p role="status" className="text-sm text-slate-400">Oppdaterer plantehelsegrunnlag…</p>:!plantBasis?<p role="alert" className="text-sm text-amber-300">Plantehelsedata kunne ikke bekreftes. Ingen plantehelseprioritering beregnet.</p>:plantRows.length===0?<p className="text-sm text-slate-400">Ingen parseller i den tilgjengelige parselloversikten.</p>:<div className="grid gap-3 md:grid-cols-2">{plantRows.map(row=><article key={row.parcelId} className="rounded-xl border border-white/10 bg-black/20 p-3 space-y-1"><h4 className="font-bold text-white">{row.parcelName}</h4><p className={row.state==='follow_up'?'text-sm text-amber-300':'text-sm text-slate-300'}>{row.state==='follow_up'?'Registrert funn – kontroller i felt':row.state==='recent'?'Nyere feltregistrering – status ikke avklart':row.state==='older'?'Oppdater feltgrunnlaget':'Ingen observasjon i tilgjengelig historikk'}</p><p className="text-xs text-slate-400">{row.latestAt?'Siste: '+new Date(row.latestAt).toLocaleString('no-NO',{timeZone:'Europe/Madrid'}):'Siste: ukjent'} · {row.recentCount} registrering(er) siste 7 døgn</p>{row.positives.slice(0,3).map(p=><p key={p.id} className="text-xs text-amber-200">{p.label}: {p.count} · {new Date(p.observedAt).toLocaleDateString('no-NO',{timeZone:'Europe/Madrid'})}</p>)}</article>)}</div>}
         <p className="text-xs text-slate-500">Manglende eller eldre observasjoner betyr ikke at risikoen er lav. Tidligere funn regnes ikke som avklart av en senere nullregistrering fra en annen prøve eller felle.</p>
       </section>}
+      <DecisionCoveragePanel parcels={plantBasis?.parcels??null} onNavigate={onNavigate}/>
       <FarmQuickActions onNavigate={onNavigate} />
       {onNavigate && <button onClick={()=>onNavigate('farm_overview')} className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-bold text-slate-200">Se gårdens nøkkeltall →</button>}
       {loadState !== 'loading' && (<div className="glass rounded-[2rem] p-6 border border-[#d9b657]/20 bg-[#d9b657]/[0.035]">
