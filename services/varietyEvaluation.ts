@@ -95,6 +95,9 @@ export async function runBlindVarietyEvaluation(reference:OliveVarietyReference,
   const testUrls=Array.isArray(reference.image_urls)?reference.image_urls.filter(Boolean).slice(0,3):[];
   if(!testUrls.length)throw new Error('Referansen mangler bilder.');
 
+  const {data:sessionUser,error:sessionError}=await supabase.auth.getUser();
+  const ownerId=sessionUser.user?.id;
+  if(sessionError||!ownerId)throw Error('Innlogging må bekreftes før blindtest.');
   const training=await trainingReferences(reference.id,reference.parcel_id||undefined);
   const prompt=`Du er en blind evaluator for olivensorter. FASITEN til testtreet er med vilje skjult.
 
@@ -123,7 +126,7 @@ Returner KUN JSON:
   const prepared=await prepareFarmReferenceVision([
     ...testUrls.map((url,index)=>({value:String(url),label:'UKJENT TESTTRE · bilde '+(index+1)})),
     ...training.map(item=>({value:item.url,label:item.label})),
-  ],consented);
+  ],consented,0,ownerId);
   const images=prepared.images;
   await prepared.assertOwner();
 
