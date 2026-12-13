@@ -93,6 +93,10 @@ jobs:
         run: |
           npx esbuild tests/investmentCashflow.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-investment-cashflow.test.mjs
           node --test /tmp/olivia-investment-cashflow.test.mjs
+      - name: Test investment sensitivity scenarios
+        run: |
+          npx esbuild tests/investmentSensitivity.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-investment-sensitivity.test.mjs
+          node --test /tmp/olivia-investment-sensitivity.test.mjs
       - name: Verify AI serverless function entrypoints
         run: |
           node --test tests/aiFunctionEntrypoints.test.mjs
