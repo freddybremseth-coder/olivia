@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {fetchPlantHealthSeries} from '../services/plantHealthObservations';
 import {plantSeries} from '../services/plantHealthSeries';
+import PlantActionContextPanel from './PlantActionContextPanel';
 import type {Parcel} from '../types';
 const fmt=(n:number)=>n.toLocaleString('no-NO',{maximumFractionDigits:2});
 const cert={unverified:'Ikke verifisert',visual:'Visuelt vurdert',confirmed:'Faglig bekreftet'};
@@ -30,6 +31,7 @@ export default function PlantHealthTrendPanel({parcels,revision}:{parcels:Parcel
  {g.points.map(p=><div key={p.id} className="border-t border-white/10 pt-2"><div className="flex flex-wrap justify-between gap-2 text-sm"><span>{new Date(p.at).toLocaleString('no-NO',{timeZone:'Europe/Madrid'})}</span><strong>{fmt(p.value)} {fly?'per felledøgn':'%'}</strong></div><div className="h-2 bg-white/10 rounded-full" aria-hidden="true"><div className="h-2 bg-green-400 rounded-full" style={{width:(100*p.value/max)+'%'}}/></div><p className="text-xs text-slate-400">{fmt(p.count)} / {fmt(p.denominator)} {fly?'døgn':'undersøkte'} · {cert[p.certainty]}</p></div>)}
  </article>
  })}
+ <PlantActionContextPanel parcelId={parcel} year={year} rows={result.rows} truncated={result.truncated} checked={data!.checked} revision={revision}/>
  </div>:null}
  <p className="text-xs text-slate-500">Ingen interpolasjon mellom målinger. Eldre tekstbaserte registreringer vises i journalen, men inngår ikke i beregnede serier. Prøvestørrelse, prøvemetode, fruktstadium og identifikasjon påvirker sammenlignbarhet. Ingen automatisk diagnose eller behandling.</p>
  </section>
