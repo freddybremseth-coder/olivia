@@ -1,3 +1,4 @@
+import {prepareFarmReferenceVision} from './farmReferenceVision';
 import {getAiMode,providerOrder,assertAiProvider,type AiProvider} from './aiPolicy';
 
 import { GoogleGenAI, Type } from "@google/genai";
@@ -1140,8 +1141,9 @@ Returner KUN JSON:
     imagesBase64:string[],
     inspection:OliveInspectionResult,
     parcelId?:string,
+    useReferenceImages=false,
   ){
-    if(!isSupabaseConfigured)return null;
+    if(!isSupabaseConfigured||!useReferenceImages)return null;
     if(inspection.varietyAssessment.status==='LIKELY'&&inspection.varietyAssessment.confidence>=85)return null;
     const references=await this.fetchFarmVarietyReferenceImages(parcelId);
     if(!references.length)return null;
@@ -1171,10 +1173,10 @@ Returner KUN JSON:
   "nextPhotos":["konkret bilde som best vil skille kandidatene"]
 }`;
 
-    const payloadImages=[
-      ...imagesBase64.slice(0,3).map((data,index)=>({data,mimeType:'image/jpeg',label:'NYTT TRE · bilde '+(index+1)})),
-      ...references.map(ref=>({url:ref.url,mimeType:'image/jpeg',label:ref.label})),
-    ];
+    const currentImages=imagesBase64.slice(0,3).map((data,index)=>({data,mimeType:'image/jpeg',label:'NYTT TRE · bilde '+(index+1)}));
+    const prepared=await prepareFarmReferenceVision(references.map(ref=>({value:ref.url,label:ref.label})),useReferenceImages,currentImages.reduce((sum,img)=>sum+img.data.length,0));
+    const payloadImages=[...currentImages,...prepared.images];
+    await prepared.assertOwner();
     const {data,error}=await supabase.functions.invoke('olivia-vision',{
       body:{aiMode:getAiMode(),prompt,images:payloadImages},
     });
@@ -1246,7 +1248,7 @@ Returner KUN JSON:
     };
   }
 
-  private async inspectOliveImages(imagesBase64:string[],lang:string,farmContext='',parcelId?:string):Promise<OliveInspectionResult>{
+  private async inspectOliveImages(imagesBase64:string[],lang:string,farmContext='',parcelId?:string,useReferenceImages=false):Promise<OliveInspectionResult>{
     const languageInstruction=lang==='no'?'Svar på norsk.':lang==='es'?'Responde en español.':'Answer in English.';
     const prompt=`Du er VISUELL OLIVENINSPEKTØR. Du skal observere og klassifisere, IKKE gi behandlings- eller beskjæringsråd.
 ${languageInstruction}
@@ -1292,7 +1294,7 @@ Returner KUN JSON:
     const raw=await this.callVisionJson<OliveInspectionResult>(imagesBase64,prompt,{} as OliveInspectionResult);
     let inspection=normalizeInspection(raw);
     try{
-      const comparison=await this.compareWithFarmVarietyReferences(imagesBase64,inspection,parcelId);
+      const comparison=await this.compareWithFarmVarietyReferences(imagesBase64,inspection,parcelId,useReferenceImages);
       if(comparison)inspection=this.mergeReferenceComparison(inspection,comparison);
     }catch(error){
       console.warn('[geminiService] direct farm variety reference comparison unavailable',error);
@@ -1300,9 +1302,9 @@ Returner KUN JSON:
     return inspection;
   }
 
-  async analyzeComprehensive(imagesBase64: string[], lang: string, farmContext = '', parcelId?:string): Promise<ComprehensiveAnalysisResult> {
+  async analyzeComprehensive(imagesBase64: string[], lang: string, farmContext = '', parcelId?:string,useReferenceImages=false): Promise<ComprehensiveAnalysisResult> {
     const languageInstruction = lang === 'no' ? 'Svar på norsk.' : lang === 'es' ? 'Responde en español.' : 'Answer in English.';
-    const inspection=await this.inspectOliveImages(imagesBase64,lang,farmContext,parcelId);
+    const inspection=await this.inspectOliveImages(imagesBase64,lang,farmContext,parcelId,useReferenceImages);
     const prompt=`Du er SENIOR OLIVENAGRONOM. En separat visuell inspektør har allerede beskrevet bildene. Nå skal du tolke funnene og gi beslutningsstøtte.
 ${languageInstruction}
 Sted: Biar, Alicante. Dato: ${new Date().toISOString().slice(0,10)}.
@@ -1420,10 +1422,10 @@ Svar i JSON med feltene: canopyDensity (string), ndviSimulated (number 0–1), w
     );
   }
 
-  async analyzePruning(image: string | string[], lang: string, farmContext = '', parcelId?:string): Promise<PruningPlan> {
+  async analyzePruning(image: string | string[], lang: string, farmContext = '', parcelId?:string,useReferenceImages=false): Promise<PruningPlan> {
     const images=Array.isArray(image)?image:[image];
     const languageInstruction=lang==='no'?'Svar på norsk.':lang==='es'?'Responde en español.':'Answer in English.';
-    const inspection=await this.inspectOliveImages(images,lang,farmContext,parcelId);
+    const inspection=await this.inspectOliveImages(images,lang,farmContext,parcelId,useReferenceImages);
     const prompt=`Du er BESKJÆRINGSMESTER FOR OLIVEN i Alicante. Du får en separat visuell inspeksjon og skal nå ta konkrete beslutninger.
 ${languageInstruction}
 Dato: ${new Date().toISOString().slice(0,10)}.
