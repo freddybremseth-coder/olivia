@@ -376,6 +376,7 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
       <nav class="tabs" aria-label="Velg innhold">
         <a href="/livet-pa-landet#tema"${!instagram && !articles?' aria-current="page"':''}>Sosiale medier</a>
         <a href="/livet-pa-landet?type=artikler#tema"${articles?' aria-current="page"':''}>Artikler</a>
+        <a href="/livet-pa-landet#film">Film fra lunden</a>
         <a href="/livet-pa-landet#gardsdagbok">Gårdsdagbok</a>
         <a href="#freddy">Om Freddy <span aria-hidden="true">${arrow}</span></a>
       </nav>
@@ -384,6 +385,14 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
       ${pager}
       ${articles && !inland && page===1 ? storyChoice() : ""}
       ${instagram?'<a class="read" href="/livet-pa-landet#tema">Alle innlegg fra gården →</a>':""}
+      ${page===1 && !inland && !topic ? `<section class="biar-film" id="film" aria-labelledby="biar-title">
+        <video playsinline controls preload="none" width="432" height="768" poster="/donaanna/biar/8373.webp" aria-label="Fra oliventreet til nærbilder av grønne og lilla oliven i Biar. Tekstet film uten lyd."><source src="/donaanna/biar/lunden.mp4" type="video/mp4"></video>
+        <div><small>DOÑA ANNA · BIAR &nbsp; / &nbsp; FILM · 18 SEK</small>
+        <h2 id="biar-title">Én lilla oliven blant alle de grønne</h2>
+        <p>På avstand ser vi rad på rad med sølvgrønne trær. Kommer du tett på, får du øye på den ene olivenen som har skiftet farge før naboene.</p>
+        <div class="biar-photos"><img loading="lazy" src="/donaanna/biar/8319.webp" alt="Grønne oliven i sollys"><img loading="lazy" src="/donaanna/biar/8373.webp" alt="Én lilla oliven blant de grønne på samme grein"><img loading="lazy" src="/donaanna/biar/8310.webp" alt="Mørklilla oliven mellom smale blader"></div>
+        <p><strong>Må alle bli mørke før vi høster?</strong> Nei. Selv på samme grein kan oliven modne i ulikt tempo. Fargen gir oss en ledetråd. Hvilken smak vi ønsker i oljen, er også med på å avgjøre når vi plukker.</p>
+        <a href="/blogg/olivenaret-i-biar">Følg olivenåret i Biar →</a></div></section>` : ""}
       ${page===1 && !inland && !topic ? fieldNotes() : ""}
     </div>
     ${profile}</main>${footer}</body></html>`);

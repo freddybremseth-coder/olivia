@@ -125,3 +125,11 @@ h1 em{color:#f4d997;font-weight:500}
 .archive-note{font-size:.875rem;line-height:1.55;border-left:2px solid #b5984e;padding:4px 0 4px 14px;color:#556454}
 .grid .da-choice{margin-block:4px}
 .journal>.da-choice{margin-top:42px}
+.biar-film{scroll-margin-top:96px;margin-top:55px;display:grid;grid-template-columns: minmax(0,340px) minmax(0,1fr);align-items:center;gap:clamp(22px,5vw,70px);background:#10241c;color:white;padding:clamp(20px,4vw,60px)}
+.biar-film video{width:100%;height:auto;object-fit:cover;aspect-ratio:9/16}
+.biar-film small,.biar-film a{color:#f4d881;letter-spacing:.06em}
+.biar-film h2{color:white;font:500 clamp(30px,3vw,48px)/1.1 var(--serif);margin:18px 0}
+.biar-film p{color:#f5f6ef;line-height:1.55}
+.biar-photos{display:flex;gap:2%}
+.biar-photos img{width:32%;aspect-ratio:1;object-fit:cover}
+@media(max-width:800px){.biar-film{grid-template-columns:1fr}.biar-film video{max-width:300px;justify-self:center}}
