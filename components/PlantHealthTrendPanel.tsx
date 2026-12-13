@@ -2,6 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {fetchPlantHealthSeries} from '../services/plantHealthObservations';
 import {plantSeries} from '../services/plantHealthSeries';
 import PlantActionContextPanel from './PlantActionContextPanel';
+import PlantWaterContextPanel from './PlantWaterContextPanel';
 import type {Parcel} from '../types';
 const fmt=(n:number)=>n.toLocaleString('no-NO',{maximumFractionDigits:2});
 const cert={unverified:'Ikke verifisert',visual:'Visuelt vurdert',confirmed:'Faglig bekreftet'};
@@ -32,6 +33,7 @@ export default function PlantHealthTrendPanel({parcels,revision}:{parcels:Parcel
  </article>
  })}
  <PlantActionContextPanel parcelId={parcel} year={year} rows={result.rows} truncated={result.truncated} checked={data!.checked} revision={revision}/>
+ <PlantWaterContextPanel parcelId={parcel} year={year} checked={data!.checked} revision={revision}/>
  </div>:null}
  <p className="text-xs text-slate-500">Ingen interpolasjon mellom målinger. Eldre tekstbaserte registreringer vises i journalen, men inngår ikke i beregnede serier. Prøvestørrelse, prøvemetode, fruktstadium og identifikasjon påvirker sammenlignbarhet. Ingen automatisk diagnose eller behandling.</p>
  </section>
