@@ -40,3 +40,16 @@ export async function fetchPlantHealthSeries(parcelId:string,year:number){
  if(error||!data||count===null)throw Error('Kunne ikke hente plantehelsehistorikk.');
  return {rows:data as FarmObservation[],total:count,truncated:count>data.length};
 }
+
+export async function fetchPlantActionContext(parcelId:string,year:number){
+ if(!parcelId||!Number.isInteger(year)||year<2000||year>2100)throw Error('Ugyldig historikkvalg.');
+ const todayParts=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+ const today=['year','month','day'].map(k=>todayParts.find(p=>p.type===k)?.value).join('-');
+ const from=year+'-01-01',to=(year+1)+'-01-01';
+ const [events,operations]=await Promise.all([
+  supabase.from('farm_events').select('id,parcel_id,title,event_type,event_status,occurred_on,date_precision,scope,verified',{count:'exact'}).eq('parcel_id',parcelId).eq('verified',true).eq('event_status','completed').eq('date_precision','exact').eq('scope','parcel').in('event_type',['pruning','cultivation','desuckering','soil_work','fertilization','irrigation','spraying','pest_control','disease_control']).gte('occurred_on',from).lt('occurred_on',to).lte('occurred_on',today).order('occurred_on',{ascending:false}).order('id',{ascending:false}).limit(250),
+  supabase.from('field_operations').select('id,parcel_id,date,operation_type,product_name',{count:'exact'}).eq('parcel_id',parcelId).in('operation_type',['phytosanitary','fertilization']).gte('date',from).lt('date',to).lte('date',today).order('date',{ascending:false}).order('id',{ascending:false}).limit(250)
+ ]);
+ if(events.error||operations.error||!events.data||!operations.data||events.count===null||operations.count===null)throw Error('Kunne ikke bekrefte tiltak fra driftsjournalen.');
+ return {events:events.data,operations:operations.data,truncated:events.count>events.data.length||operations.count>operations.data.length};
+}
