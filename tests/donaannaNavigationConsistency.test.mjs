@@ -15,7 +15,6 @@ const expected = [
   ['Produkter', '/produkter'],
   ['Historien', '/om-dona-anna'],
   ['Kunnskap', '/kunnskap-og-boker'],
-  ['Magasin', '/magasin'],
   ['Livet på landet', '/livet-pa-landet'],
 ];
 

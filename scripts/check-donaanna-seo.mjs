@@ -2,10 +2,12 @@
 // Read-only Doña Anna SEO smoke check. Intended for scheduled GitHub Actions.
 const base = 'https://www.donaanna.com';
 const legacy = new Map([
+  ['/magasin', '/livet-pa-landet'],
+  ...['oppbevaring-av-olivenolje','tidlig-hostet-olivenolje-biar','varen-i-olivenlunden-biar'].map(slug=>['/magasin/'+slug,'/blogg/'+slug]),
   ['/artikler/dona-anna-article-nettside', '/artikler/hvordan-velge-god-olivenolje'],
-  ['/magasin/dona-anna-article-nettside', '/magasin/tidlig-hostet-olivenolje-biar'],
-  ['/magasin/dona-anna-article-facebook', '/magasin/oppbevaring-av-olivenolje'],
-  ['/magasin/varen-blomstrer-i-olivenlunden-var-i-spania-og-vi-kan-ikke-vente-med-a-dele-de-gode-nyhete', '/magasin/varen-i-olivenlunden-biar'],
+  ['/magasin/dona-anna-article-nettside', '/blogg/tidlig-hostet-olivenolje-biar'],
+  ['/magasin/dona-anna-article-facebook', '/blogg/oppbevaring-av-olivenolje'],
+  ['/magasin/varen-blomstrer-i-olivenlunden-var-i-spania-og-vi-kan-ikke-vente-med-a-dele-de-gode-nyhete', '/blogg/varen-i-olivenlunden-biar'],
 ]);
 const failures = [];
 async function request(url, redirect = 'follow') {
@@ -46,7 +48,7 @@ for (const [source, destination] of legacy) {
     if (new URL(location, base).pathname !== destination) note(source + ' redirect target mismatch: ' + location);
   } catch (error) { note(source + ' redirect check failed: ' + error.message); }
 }
-for (const category of ['/magasin', '/artikler', '/blogg', '/oppskrifter']) {
+for (const category of ['/artikler', '/blogg', '/oppskrifter']) {
   try {
     const response = await request(base + category);
     const html = await response.text();

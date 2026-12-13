@@ -13,14 +13,6 @@
       "destination": "/api/public-social-feed"
     },
     {
-      "source": "/magasin",
-      "destination": "/api/public-listing?destination=magasin"
-    },
-    {
-      "source": "/magasin/",
-      "destination": "/api/public-listing?destination=magasin"
-    },
-    {
       "source": "/artikler",
       "destination": "/api/public-listing?destination=artikler"
     },
@@ -43,10 +35,6 @@
     {
       "source": "/oppskrifter/",
       "destination": "/api/public-listing?destination=oppskrifter"
-    },
-    {
-      "source": "/magasin/:slug",
-      "destination": "/api/public-article?destination=magasin&slug=:slug"
     },
     {
       "source": "/artikler/:slug",
@@ -224,17 +212,17 @@
   "redirects": [
     {
       "source": "/magasin/varen-blomstrer-i-olivenlunden-var-i-spania-og-vi-kan-ikke-vente-med-a-dele-de-gode-nyhete",
-      "destination": "/magasin/varen-i-olivenlunden-biar",
+      "destination": "/blogg/varen-i-olivenlunden-biar",
       "statusCode": 301
     },
     {
       "source": "/magasin/dona-anna-article-facebook",
-      "destination": "/magasin/oppbevaring-av-olivenolje",
+      "destination": "/blogg/oppbevaring-av-olivenolje",
       "statusCode": 301
     },
     {
       "source": "/magasin/dona-anna-article-nettside",
-      "destination": "/magasin/tidlig-hostet-olivenolje-biar",
+      "destination": "/blogg/tidlig-hostet-olivenolje-biar",
       "statusCode": 301
     },
     {
@@ -291,6 +279,16 @@
       "source": "/tasting-kit.html",
       "destination": "/olivenolje-for-restauranter",
       "permanent": true
+    },
+    {
+      "source": "/magasin",
+      "destination": "/livet-pa-landet?type=artikler",
+      "statusCode": 301
+    },
+    {
+      "source": "/magasin/:slug",
+      "destination": "/blogg/:slug",
+      "statusCode": 301
     }
   ]
 }

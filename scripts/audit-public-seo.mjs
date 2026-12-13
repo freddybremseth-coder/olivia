@@ -142,11 +142,11 @@ if (!article.includes('/om-dona-anna') || !article.includes('/personvern')) fail
 if (!article.includes("const htmlLevel = Math.min(4, Math.max(2, level));")) fail('Article headings must preserve H2/H3/H4 hierarchy.');
 
 const listingSeoTitles = [...listing.matchAll(/seoTitle:\s*'([^']+)'/g)].map(match => match[1]);
-const listingDescriptions = [...listing.matchAll(/description:\s*'([^']+)'/g)].map(match => match[1]).slice(0, 4);
-if (listingSeoTitles.length !== 4 || listingSeoTitles.some(value => value.length < 50 || value.length > 60)) {
+const listingDescriptions = [...listing.matchAll(/description:\s*'([^']+)'/g)].map(match => match[1]).slice(0, 3);
+if (listingSeoTitles.length !== 3 || listingSeoTitles.some(value => value.length < 50 || value.length > 60)) {
   fail('Editorial hub SEO titles must stay within the 50–60 character target.');
 }
-if (listingDescriptions.length !== 4 || listingDescriptions.some(value => value.length < 120 || value.length > 160)) {
+if (listingDescriptions.length !== 3 || listingDescriptions.some(value => value.length < 120 || value.length > 160)) {
   fail('Editorial hub meta descriptions must stay within the 120–160 character target.');
 }
 if (!listing.includes("'@type': 'ItemList'")) fail('Listing pages must expose article ItemList schema.');
@@ -264,8 +264,11 @@ if (!evergreen.includes('Doña Anna har ikke lansert bordoliven som et tilgjenge
 }
 if (!evergreen.includes('Vi er Anna og Freddy Bremseth') || !evergreen.includes('står bak prosjektet')) fail('About page must state shared responsibility without requiring generic administrative copy.');
 
-if (!routeRewrites.some((row) => row.source === '/magasin/:slug' && String(row.destination || '').includes('/api/public-article'))) {
-  fail('Magazine article routes must stay server rendered.');
+if (!routeRewrites.some((row) => row.source === '/blogg/:slug' && String(row.destination || '').includes('/api/public-article'))) {
+  fail('Farm article routes must stay server rendered.');
+}
+if (!routeRedirects.some(row => row.source === '/magasin/:slug' && row.destination === '/blogg/:slug' && row.statusCode === 301)) {
+  fail('Keep permanent redirects for previous magazine articles.');
 }
 if (!routeRewrites.some((row) => row.source === '/sitemap.xml' && String(row.destination || '').includes('/api/sitemap'))) {
   fail('Sitemap must stay dynamic.');

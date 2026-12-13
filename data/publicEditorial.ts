@@ -2,7 +2,7 @@ import { estatePhotos } from './estatePhotos.js';
 
 const links = [
   ["Gården","/#estate"],["Oljesmaking","/#oljesmaking"],["Produkter","/produkter"],
-  ["Historien","/om-dona-anna"],["Kunnskap","/kunnskap-og-boker"],["Magasin","/magasin"],["Livet på landet","/livet-pa-landet"]
+  ["Historien","/om-dona-anna"],["Kunnskap","/kunnskap-og-boker"],["Livet på landet","/livet-pa-landet"]
 ];
 export const fonts = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Playfair+Display:ital,wght@0,500;0,600;1,500&amp;display=swap">';
 export const editorialStyles = fonts + '<link rel="stylesheet" href="/donaanna-header.css"><link rel="stylesheet" href="/donaanna-reading.css">';
@@ -21,7 +21,7 @@ const covers: Record<string,keyof typeof estatePhotos> = {
   'laer-a-smake-vin':'grove','olivenolje-fra-biar':'wholeTree','tidlig-hostet-olivenolje':'mixed',
   'olivenolje-for-restauranter':'dark','bordoliven-fra-biar':'green', 'raiz-antigua':'hollow',
   'verde-alto':'mixed','verde-vivo':'green','cocina-viva':'branches','mesa-gordal-noble':'color',
-  produkter:'color', guider:'grove', personvern:'roots', magasin:'wholeTree', artikler:'green',
+  produkter:'color', guider:'grove', personvern:'roots', artikler:'green',
   blogg:'heritageTree', oppskrifter:'branches'
 };
 export function coverFor(slug: string) {

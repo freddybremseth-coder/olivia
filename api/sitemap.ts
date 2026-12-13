@@ -2,14 +2,14 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { createClient } from '@supabase/supabase-js';
 
 const BASE = 'https://www.donaanna.com';
-const PUBLIC_DESTINATIONS = new Set(['magasin', 'artikler', 'blogg', 'oppskrifter']);
+const PUBLIC_DESTINATIONS = new Set(['artikler', 'blogg', 'oppskrifter']);
 
 function publishedPostUrl(post: { slug?: string; destination_id?: string; destination_path?: string }): string | null {
   const slug = String(post.slug || '').trim();
   // Restrict sitemap entries to the public editorial rewrites in vercel.json.
   // Never let a CMS row advertise a private route, external host, or query.
   if (!slug || slug.length > 160 || /[\/?#\x00-\x1f]/.test(slug) || slug === '.' || slug === '..') return null;
-  const destination = String(post.destination_path || '').trim().replace(/^\/+|\/+$/g, '') || String(post.destination_id || 'magasin');
+  const destination = String(post.destination_path || '').trim().replace(/^\/+|\/+$/g, '') || String(post.destination_id || '');
   if (!PUBLIC_DESTINATIONS.has(destination)) return null;
   return `${BASE}/${destination}/${encodeURIComponent(slug)}`;
 }
@@ -50,7 +50,6 @@ export default async function handler(_req: IncomingMessage, res: ServerResponse
     '/tidlig-hostet-olivenolje',
     '/olivenolje-for-restauranter',
     '/bordoliven-fra-biar',
-    '/magasin',
     '/livet-pa-landet',
     '/livet-pa-landet?type=artikler',
     ...['gardsliv','olivenproduksjon','regenerativt-landbruk','selvforsyning','var-historie','pinosoecolife'].map(t => '/livet-pa-landet?type=artikler&tema=' + t),
@@ -74,7 +73,7 @@ export default async function handler(_req: IncomingMessage, res: ServerResponse
   }
 
   const publishedDestinations = new Set(rows.map(row => String(row.destination_path || row.destination_id || '').replace(/^\/+|\/+$/g, '')));
-  const publicCategoryPaths = new Set(['/magasin', '/artikler', '/blogg', '/oppskrifter']);
+  const publicCategoryPaths = new Set(['/artikler', '/blogg', '/oppskrifter']);
   const urls = [
     ...staticPaths.filter(path => !publicCategoryPaths.has(path) || publishedDestinations.has(path.slice(1))).map(path => ({ loc: `${BASE}${path}`, lastmod: '' })),
     ...rows

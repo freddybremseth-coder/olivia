@@ -422,7 +422,6 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onRegister }) => {
     ['Produkter', '/produkter'],
     ['Historien', '/om-dona-anna'],
     ['Kunnskap', '/kunnskap-og-boker'],
-    ['Magasin', '/magasin'],
     ['Livet på landet', '/livet-pa-landet'],
   ];
 
@@ -577,8 +576,8 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onRegister }) => {
               <div className="mt-5 grid gap-4 md:grid-cols-3">
                 {[
                   { href: '/artikler/hvordan-velge-god-olivenolje', title: 'Hvordan velge god olivenolje', description: 'Syv ting du kan se etter når du vurderer kvalitet.' },
-                  { href: '/magasin/tidlig-hostet-olivenolje-biar', title: 'Hva betyr tidlig høsting?', description: 'Om smak, modenhet og oljeutbytte fra Biar.' },
-                  { href: '/magasin/oppbevaring-av-olivenolje', title: 'Oppbevar olivenolje riktig', description: 'Seks enkle råd om lys, varme, luft og holdbarhet.' },
+                  { href: '/blogg/tidlig-hostet-olivenolje-biar', title: 'Hva betyr tidlig høsting?', description: 'Om smak, modenhet og oljeutbytte fra Biar.' },
+                  { href: '/blogg/oppbevaring-av-olivenolje', title: 'Oppbevar olivenolje riktig', description: 'Seks enkle råd om lys, varme, luft og holdbarhet.' },
                 ].map(article => (
                   <a key={article.href} href={article.href} className="group rounded-2xl border border-[#8a6a19]/20 bg-white/75 p-5 transition hover:-translate-y-0.5 hover:border-[#8a6a19]/55 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8a6a19]">
                     <h3 className="font-serif text-xl text-[#272017]">{article.title}</h3>
@@ -1272,7 +1271,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onRegister }) => {
                 <li><a href="/produkter">Oljer og produkter</a></li>
                 <li><a href="/kunnskap-og-boker">Kunnskap og bøker</a></li>
                 <li><a href="/laer-a-smake-olivenolje">Lær å smake olivenolje</a></li>
-                <li><a href="/magasin">Magasin fra gården</a></li>
+                <li><a href="/livet-pa-landet?type=artikler#tema">Artikler fra gården</a></li>
               </ul>
             </div>
             <div>
