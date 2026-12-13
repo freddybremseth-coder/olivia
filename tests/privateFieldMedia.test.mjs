@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {prepareConsentedPruningVision} from '../services/consentedPruningVision.ts';
 import {privateFieldMediaReference,parseFieldMediaReference,isPrivateFieldImage,canAutomaticallyReviewFieldImages} from '../services/privateFieldMediaReference.ts';
 const path='offline-v1/'+'a'.repeat(64)+'/01-'+'b'.repeat(64)+'.jpg';
 test('private reference is durable and only permits exact known object path',()=>{
@@ -40,8 +41,10 @@ test('private references never enter automatic provider-facing image URLs',()=>{
  assert.equal(canAutomaticallyReviewFieldImages([legacy,ref]),false);
  assert.equal(canAutomaticallyReviewFieldImages(['javascript:alert(1)']),false);
  const outcome=readFileSync('services/pruningOutcome.ts','utf8');
- assert.match(outcome,/if\(!canAutomaticallyReviewFieldImages\(selected\)\)throw/);
- assert.match(outcome,/if\(!canAutomaticallyReviewFieldImages\(\[\.\.\.\(item.images\|\|\[\]\),\.\.\.allAfterUrls\]\)\)\{/);
+ assert.match(outcome,/if\(!consented\|\|!isSupabaseConfigured/);
+ assert.match(outcome,/input.requestAiReview===true/);
+ assert.match(outcome,/prepareConsentedPruningVision\(item.images\|\|\[\],afterUrls,consented,ownerId,downloadPrivateFieldMedia,assertOwner\)/);
+
 });
 test('field readers and both farm map popup types use private-aware rendering',()=>{
  for(const p of ['components/FieldModeView.tsx','components/FieldConsultantView.tsx','components/PruningAdvisorView.tsx'])assert.match(readFileSync(p,'utf8'),/<InternalFarmImage/);
@@ -57,4 +60,36 @@ test('field readers and both farm map popup types use private-aware rendering',(
  assert.match(popup,/if\(!live\|\|invalidated/);
  assert.match(popup,/event==='SIGNED_OUT'/);
  assert.match(popup,/subscription.subscription.unsubscribe\(\)/);
+});
+
+test('private vision requires consent, returns image bytes not reference or signed URL',async()=>{
+ const ref=privateFieldMediaReference(path),legacy='https://example.invalid/photo.jpg';
+ let reads=0,checks=0;
+ const read=async()=>{reads++;return {blob:new Blob(['test'],{type:'image/jpeg'}),ownerId:'owner'}};
+ const check=async()=>{checks++};
+ await assert.rejects(prepareConsentedPruningVision([ref],[legacy],false,'owner',read,check),/Godkjenn/);
+ assert.equal(reads,0);assert.equal(checks,0);
+ const payload=await prepareConsentedPruningVision([ref],[legacy],true,'owner',read,check);
+ assert.deepEqual(payload,[{data:'dGVzdA==',mimeType:'image/jpeg',label:'FØR · bilde 1'},{url:legacy,mimeType:'image/jpeg',label:'ETTER · bilde 1'}]);
+ assert.equal(JSON.stringify(payload).includes(ref),false);
+ assert.equal(reads,1);
+});
+test('private vision rejects account changes and unsupported images before dispatch',async()=>{
+ const ref=privateFieldMediaReference(path),legacy='https://example.invalid/photo.jpg';
+ const check=async()=>{};
+ await assert.rejects(prepareConsentedPruningVision([ref],[legacy],true,'owner',async()=>({blob:new Blob(['test'],{type:'image/jpeg'}),ownerId:'other'}),check),/Innloggingen/);
+ await assert.rejects(prepareConsentedPruningVision([ref],[legacy],true,'owner',async()=>({blob:new Blob(['test'],{type:'image/heic'}),ownerId:'owner'}),check),/format/);
+ await assert.rejects(prepareConsentedPruningVision([ref],[legacy],true,'owner',async()=>({blob:new Blob([new Uint8Array(3000001)],{type:'image/jpeg'}),ownerId:'owner'}),check),/størrelse/);
+ let checks=0;
+ await assert.rejects(prepareConsentedPruningVision([ref],[legacy],true,'owner',async()=>({blob:new Blob(['test'],{type:'image/jpeg'}),ownerId:'owner'}),async()=>{if(++checks===3)throw Error('Session changed');}),/Session changed/);
+});
+test('pruning outcome opt-in is reset and AI failure does not block human record',()=>{
+ const view=readFileSync('components/PruningAdvisorView.tsx','utf8');
+ assert.match(view,/\[outcomeAiConsent,setOutcomeAiConsent\]=useState\(false\)/);
+ assert.match(view,/requestAiReview:outcomeAiConsent&&outcomeStatus!=='cancelled'/);
+ assert.match(view,/inkludert eventuell reserveleverandør/);
+ assert.match(view,/Beskjæringsfasit lagret. AI-etterkontrollen kunne ikke gjennomføres/);
+ const outcome=readFileSync('services/pruningOutcome.ts','utf8');
+ assert.match(outcome,/catch\{\s*input.onAiReviewUnavailable\?\.\(\);\s*\}/);
+ assert.match(outcome,/await assertCurrentOwner\(\);\s*await upsertPruningItem\(updated\)/);
 });
