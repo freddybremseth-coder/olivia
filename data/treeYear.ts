@@ -60,7 +60,8 @@ export function yearFeature(stories: string) {
       <div><a class="year-label" href="/livet-pa-landet">Livet på landet</a>
       <h1>${treeTitle}</h1>
       <p>Hvis vi gikk ut i lunden i morgen, ville du klart å finne igjen akkurat det treet du sto ved i dag?</p>
-      <a class="year-cta" href="#trekort">Bli med på fotoprosjektet ↓</a></div>
+      <a class="year-cta" href="#trekort">Bli med på fotoprosjektet ↓</a>
+      <a class="year-cta year-name-link" href="#navn">Gi treet et navn ↓</a></div>
       <img fetchpriority="high" src="${estatePhotos.heritageTree.src}" alt="${estatePhotos.heritageTree.alt}">
     </section>
     <div class="year-content">
@@ -89,7 +90,17 @@ export function yearFeature(stories: string) {
         <span class="year-label">En invitasjon fra Anna og Freddy</span>
         <h2 id="year-name-title">Hva skal vi kalle treet?</h2>
         <p>Vi leter etter et tre vi kjenner igjen på lang avstand. Kanskje det har en grein som bøyer seg helt ned mot bakken, eller en stamme som deler seg i to.</p>
-        <p>Har du et navn i tankene? Fortell oss gjerne med én setning hvorfor du valgte akkurat det. Vi tar forslagene med oss når vi skal velge treet i Biar.</p>
+        <p>Hvilket navn ville du gitt et slikt tre? Anna og Freddy leser forslagene. Når vi har tre finalister, inviterer vi dere til å stemme på Facebook og Instagram.</p>
+        <form class="tree-suggest" hidden method="post">
+          <label for="tree-candidate">Mitt forslag til navn på treet</label>
+          <div class="tree-input">
+            <input id="tree-candidate" name="candidate" type="text" minlength="2" maxlength="32" autocomplete="off" required aria-describedby="tree-help">
+            <button type="submit">Send navneforslag</button>
+          </div>
+          <small id="tree-help">Bruk 2–32 bokstaver, mellomrom eller bindestrek. Skriv bare treets navn. Vi lagrer forslaget og tidspunktet. Like navn samles én gang.</small>
+        </form>
+        <div class="tree-result" role="status" aria-live="polite" tabindex="-1"></div>
+        <p>Har navnet en historie? Fortell oss gjerne om den i en e-post.</p>
         <a href="mailto:info@donaanna.com?subject=Navn%20til%20oliventreet%20i%20Biar&amp;body=Jeg%20foresl%C3%A5r%20navnet%20%E2%80%A6%0A%0AJeg%20valgte%20det%20fordi%20%E2%80%A6">Foreslå et navn på e-post →</a>
         <small>info@donaanna.com</small>
       </section>

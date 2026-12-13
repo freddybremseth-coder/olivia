@@ -68,3 +68,14 @@ body{margin:0;color:#142d20;font:16px/1.65 Inter,Arial,sans-serif}
 .year-spread dl div{display:grid;grid-template-columns:58pt 1fr;padding:3pt 0;break-inside:avoid}
 .year-paper:before{content:"Doña Anna · donaanna.com/oliventreet";display:block;margin-bottom:10pt}
 }
+.year-name-link{display:block;width:fit-content;margin-top:12px}
+.tree-suggest{margin:28px 0 12px;max-width:620px}
+.tree-suggest label{font-weight:600}
+.tree-input{display:flex;flex-wrap:wrap;gap:8px;margin:9px 0}
+.tree-input input,.tree-input button{min-height:48px;padding:12px 16px;font:inherit;border:1px solid #456543;border-radius:0}
+.tree-input input{flex:1 1 200px;min-width:0;width:100%;background:#fff;color:#123327}
+.tree-input button{color:white;background:#143924;font-weight:600;cursor:pointer}
+.tree-input button:hover{background:#285438}
+.tree-input button:disabled{opacity:.7;cursor:wait}
+.tree-result:not(:empty){font-weight:600;max-width:620px;border-left:3px solid #967332;padding:10px 16px;margin:16px 0}
+@media(max-width:540px){.tree-input button{width:100%}}
