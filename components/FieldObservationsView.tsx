@@ -1,3 +1,4 @@
+import InternalFarmImage from './InternalFarmImage';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -644,7 +645,7 @@ const FieldObservationsView: React.FC<FieldObservationsViewProps> = ({ parcels =
                   {obs.geo_lat!=null&&obs.geo_lon!=null&&<span className="text-[10px] px-3 py-1 rounded-full border border-green-500/15 bg-green-500/[0.05] text-green-300 font-bold uppercase tracking-widest">GEO ±{Math.round(Number(obs.geo_accuracy_m||0))}m</span>}
                 </div>
                 {obs.notes && <p className="text-sm text-slate-400 mt-4 leading-relaxed whitespace-pre-line">{obs.notes}</p>}
-                {obs.image_urls?.length ? <div className="grid grid-cols-3 gap-2 mt-4">{obs.image_urls.slice(0, 6).map(url => <img key={url} src={url} alt="Feltobservasjon" className="h-24 w-full object-cover rounded-xl border border-white/10" />)}</div> : null}
+                {obs.image_urls?.length ? <div className="grid grid-cols-3 gap-2 mt-4">{obs.image_urls.slice(0, 6).map(url => <InternalFarmImage key={url} reference={url} alt="Feltobservasjon" className="h-24 w-full object-cover rounded-xl border border-white/10" />)}</div> : null}
               </div>
             );
           })}
