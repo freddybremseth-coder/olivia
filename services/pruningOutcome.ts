@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient';
+import {parseFieldMediaReference} from './privateFieldMediaReference';
 import { FIELD_OBSERVATION_IMAGE_BUCKET } from './fieldObservationStorage';
 import { upsertPruningItem } from './db';
 import type {
@@ -135,6 +136,9 @@ Returner KUN JSON:
   "nextObservations":["konkret neste bilde/kontroll"]
 }`;
 
+  // Do not turn a private reference into a provider-facing URL. Human outcome remains independent of AI.
+  const selected=[...(item.images||[]).slice(0,3),...afterUrls.slice(0,3)];
+  if(selected.some(value=>!value.startsWith('data:')&&parseFieldMediaReference(value).kind!=='legacy'))throw Error('Privat eller ugyldig bilde: automatisk AI-etterkontroll er ikke tilgjengelig for dette grunnlaget.');
   const images=[
     ...(item.images||[]).slice(0,3).map((value,index)=>visionImage(value,'FØR · bilde '+(index+1))),
     ...afterUrls.slice(0,3).map((value,index)=>visionImage(value,'ETTER · bilde '+(index+1))),
