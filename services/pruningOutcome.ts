@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient';
-import {canAutomaticallyReviewFieldImages} from './privateFieldMediaReference';
+import {prepareConsentedPruningVision} from './consentedPruningVision';
+import {downloadPrivateFieldMedia} from './privateFieldMediaData';
 import { FIELD_OBSERVATION_IMAGE_BUCKET } from './fieldObservationStorage';
 import { upsertPruningItem } from './db';
 import type {
@@ -94,17 +95,13 @@ function normalizeAIReview(raw:any):PruningOutcomeAIReview{
   };
 }
 
-function visionImage(value:string,label:string){
-  return value.startsWith('data:')
-    ?{data:value,mimeType:value.match(/^data:([^;,]+)/)?.[1]||'image/jpeg',label}
-    :{url:value,mimeType:'image/jpeg',label};
-}
-
 async function analyzePruningBeforeAfter(
   item:PruningHistoryItem,
   afterUrls:string[],
+  consented:boolean,
+  ownerId:string,
 ):Promise<PruningOutcomeAIReview|undefined>{
-  if(!isSupabaseConfigured||!afterUrls.length||!(item.images||[]).length)return undefined;
+  if(!consented||!isSupabaseConfigured||!afterUrls.length||!(item.images||[]).length)return undefined;
 
   const prompt=`Du er VISUELL ETTERKONTROLLØR for olivenbeskjæring. Du sammenligner FØR- og ETTER-bilder, men du har ikke lov til å fastslå hva som faktisk ble utført utover det som kan sees.
 
@@ -136,13 +133,12 @@ Returner KUN JSON:
   "nextObservations":["konkret neste bilde/kontroll"]
 }`;
 
-  // Do not turn a private reference into a provider-facing URL. Human outcome remains independent of AI.
-  const selected=[...(item.images||[]),...afterUrls];
-  if(!canAutomaticallyReviewFieldImages(selected))throw Error('Privat eller ugyldig bilde: automatisk AI-etterkontroll er ikke tilgjengelig for dette grunnlaget.');
-  const images=[
-    ...(item.images||[]).slice(0,3).map((value,index)=>visionImage(value,'FØR · bilde '+(index+1))),
-    ...afterUrls.slice(0,3).map((value,index)=>visionImage(value,'ETTER · bilde '+(index+1))),
-  ];
+  const assertOwner=async()=>{
+    const {data,error}=await supabase.auth.getUser();
+    if(error||data.user?.id!==ownerId)throw Error('Innloggingen er endret.');
+  };
+  const images=await prepareConsentedPruningVision(item.images||[],afterUrls,consented,ownerId,downloadPrivateFieldMedia,assertOwner);
+  await assertOwner();
   const {data,error}=await supabase.functions.invoke('olivia-vision',{body:{prompt,images}});
   if(error)throw new Error(error.message||'Visuell etterkontroll feilet.');
   if(data?.error)throw new Error(Array.isArray(data.details)?data.details.join(' | '):String(data.error));
@@ -246,6 +242,8 @@ export async function savePruningOutcome(
     outcomeNotes?:string;
     stepFeedback?:PruningStepFeedback[];
     afterImageDataUrls?:string[];
+    requestAiReview?:boolean;
+    onAiReviewUnavailable?:()=>void;
   },
 ):Promise<PruningHistoryItem>{
   const verifiedAt=new Date().toISOString();
@@ -260,18 +258,17 @@ export async function savePruningOutcome(
     :isoTimestampFromDate(input.outcomeDate);
 
   const allAfterUrls=[...(item.afterImages||[]),...afterUrls].slice(-6);
-  let outcomeAiReview=item.outcomeAiReview;
-  if(!canAutomaticallyReviewFieldImages([...(item.images||[]),...allAfterUrls])){
-    // Do not display a prior AI result as a new review of a private image set.
-    outcomeAiReview=undefined;
-  }else if(input.executionStatus!=='cancelled'&&allAfterUrls.length){
+  // A changed image set cannot inherit an old visual assessment.
+  let outcomeAiReview=input.executionStatus!=='cancelled'&&!afterUrls.length&&!input.requestAiReview?item.outcomeAiReview:undefined;
+  if(input.requestAiReview===true&&input.executionStatus!=='cancelled'){
     try{
-      outcomeAiReview=await analyzePruningBeforeAfter(item,allAfterUrls);
-    }catch(error){
-      console.warn('[pruningOutcome] visual after-review unavailable; human outcome remains authoritative',error);
+      const {data,error}=await supabase.auth.getUser();
+      if(error||!data.user?.id)throw Error('Innlogging må bekreftes før AI-analyse.');
+      outcomeAiReview=await analyzePruningBeforeAfter(item,allAfterUrls,true,data.user.id);
+      if(!outcomeAiReview)input.onAiReviewUnavailable?.();
+    }catch{
+      input.onAiReviewUnavailable?.();
     }
-  }else if(input.executionStatus==='cancelled'){
-    outcomeAiReview=undefined;
   }
 
   const updated:PruningHistoryItem={
