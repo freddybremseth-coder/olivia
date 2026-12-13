@@ -1,3 +1,4 @@
+import {guardInvestmentNavigation} from '../services/investmentDraftGuard';
 import React,{useEffect,useRef,useState} from 'react';
 import InvestmentPlannerPanel from './InvestmentPlannerPanel';
 import {calculateInvestment,type InvestmentInput} from '../services/investmentCashflow';
@@ -26,7 +27,7 @@ export default function InvestmentPortfolioPanel({base,adjusted,onLoad}:{base:In
  const comparison=portfolioComparison(picked,confirmed);
  const validName=!!name.trim()&&!!basis.trim();
  return <section className="rounded-xl border border-white/10 p-4 space-y-3">
- <button type="button" disabled={saving||retry} className="w-full flex justify-between text-left font-bold text-white disabled:opacity-50" aria-expanded={open} onClick={()=>setOpen(x=>!x)}>Permanent investeringsportefølje <span>{open?'−':'+'}</span></button>
+ <button type="button" disabled={saving||retry} className="w-full flex justify-between text-left font-bold text-white disabled:opacity-50" aria-expanded={open} onClick={()=>{if(!open||guardInvestmentNavigation())setOpen(x=>!x)}}>Permanent investeringsportefølje <span>{open?'−':'+'}</span></button>
  {open&&<div className="space-y-4">
  <p className="text-sm text-slate-400">Lagre komplette forutsetninger i Olivia, ikke i regnskapet. Hvert scenario er en egen versjon. Åpne en lagret versjon i kalkulatoren, juster den og lagre et nytt øyeblikksbilde ved behov.</p>
  {error&&<p role="alert" className="text-sm text-amber-300">{error}</p>}{notice&&<p role="status" className="text-sm text-green-300">{notice}</p>}
@@ -36,7 +37,7 @@ export default function InvestmentPortfolioPanel({base,adjusted,onLoad}:{base:In
  <div className="flex flex-wrap gap-2"><button type="button" disabled={!validName||!calculateInvestment(base)} onClick={()=>void save(base)} className="rounded-xl bg-green-500 text-black px-3 py-2 font-bold disabled:opacity-40">Lagre grunnscenario</button><button type="button" disabled={!validName||!adjusted||!calculateInvestment(adjusted)} onClick={()=>{if(adjusted)void save(adjusted)}} className="rounded-xl bg-white/10 text-white px-3 py-2 font-bold disabled:opacity-40">Lagre justert scenario</button></div>
  </fieldset>
  {retry&&<div className="space-y-2"><p className="text-xs text-amber-300">Uavklart lagring. Prøv igjen med samme ID og innhold.</p><button disabled={saving} onClick={()=>void persist()} className="rounded-xl bg-green-500 text-black px-3 py-2 font-bold">Prøv igjen</button><button disabled={saving} className="block underline text-xs" onClick={()=>{if(!lock.current&&window.confirm('Scenarioet kan ha blitt lagret. Kontroller porteføljen før du lagrer en ny versjon.')){pending.current=null;setRetry(false);setError('');setRevision(n=>n+1)}}}>Avslutt uavklart forsøk</button></div>}
- <div className="flex justify-between items-center"><h5 className="font-bold text-white">Lagrede scenarioer</h5><button type="button" disabled={saving||retry} className="text-xs underline text-green-300" onClick={()=>setRevision(n=>n+1)}>Oppdater</button></div>
+ <div className="flex justify-between items-center"><h5 className="font-bold text-white">Lagrede scenarioer</h5><button type="button" disabled={saving||retry} className="text-xs underline text-green-300" onClick={()=>{if(guardInvestmentNavigation())setRevision(n=>n+1)}}>Oppdater</button></div>
  {historyError?<p role="alert" className="text-sm text-amber-300">{historyError}</p>:!history?<p role="status" className="text-xs text-slate-400">Henter porteføljen…</p>:<>
  <p className="text-xs text-slate-400">Viser {history.rows.length} av {history.total} scenarioer. Velg opptil fire for sammenligning.</p>
  {history.total>history.rows.length&&<p className="text-xs text-amber-300">Kun de siste 100 scenarioene er hentet; dette er ikke en full porteføljeoversikt.</p>}
