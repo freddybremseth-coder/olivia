@@ -3,6 +3,7 @@ import {buildProjectLearning,learningEvidence,type ProjectLearning} from '../ser
 import {fetchProjectLearning,saveProjectLearning} from '../services/investmentProjectLearningData';
 import {fetchProjectMetrics} from '../services/investmentProjectMetricsData';
 import {metricHistoryGroups,type MetricGroup} from '../services/investmentMetricDashboard';
+import LearningFollowupPanel from './LearningFollowupPanel';
 import {madridDay} from '../services/soilLabMetrics';
 const field='w-full rounded-lg border border-white/10 bg-black/40 p-2 text-sm text-white';
 export default function ProjectLearningPanel({group,a,b,confirmed}:{group:MetricGroup;a:string;b:string;confirmed:boolean}){
@@ -54,6 +55,7 @@ export default function ProjectLearningPanel({group,a,b,confirmed}:{group:Metric
  <p className="text-xs text-slate-400">{history.rows.length} av {history.total} foreløpige erfaringer for valgt prosjekt og parsell. Ingen automatisk gjenbruk.</p>
  <label className="block text-xs text-slate-400">Velg lagret erfaring<select className={field} disabled={busy||retry} value={selected} onChange={e=>{setSelected(e.target.value);setConsent(false);setAnswer('')}}><option value="">Velg erfaring</option>{history.rows.map(r=><option key={r.id} value={r.id}>{r.created_at.slice(0,10)} · {r.interpretation.slice(0,100)}</option>)}</select></label>
  {history.rows.filter(r=>r.id===selected).map(r=><article key={r.id} className="space-y-1 text-xs text-slate-300 whitespace-pre-wrap break-words"><p>Vurdering: {r.interpretation}</p><p>Begrensninger: {r.limitations}</p><p>Neste kontroll: {r.follow_up}</p><p className="text-slate-500">Målereferanser: {r.before_id} / {r.after_id}</p></article>)}
+ {history.rows.filter(r=>r.id===selected).map(r=><LearningFollowupPanel key={r.id} experience={r} disabled={busy||retry}/>)}
  {selected&&<><label className="flex items-start gap-2 text-xs text-slate-300"><input type="checkbox" disabled={busy||retry} checked={consent} onChange={e=>setConsent(e.target.checked)}/> Jeg godtar at måletype, metode, antall, enheter og beregnede differanser sendes til valgt AI-leverandør. Notater, navn og kildereferanser sendes ikke.</label><button type="button" disabled={!consent||busy||retry} className="rounded-lg bg-green-500 text-black px-3 py-2 font-bold disabled:opacity-40" onClick={()=>void analyze()}>{busy?'Arbeider…':'Be Olivia foreslå neste kontroll'}</button></>}
  {answer&&<article className="rounded bg-white/5 p-2 text-sm text-slate-300 whitespace-pre-wrap break-words"><strong>AI-forslag – ikke verifisert</strong><p>{answer}</p></article>}
  </>}
