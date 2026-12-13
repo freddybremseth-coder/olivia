@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient';
+import {uploadPrivateFarmImages} from './privateFarmUpload';
 import { FIELD_OBSERVATION_IMAGE_BUCKET } from './fieldObservationStorage';
 import type { FarmGeoContext } from './farmGeo';
 
@@ -85,6 +86,7 @@ export async function uploadDataUrlFarmMedia(input:{
 }):Promise<string[]>{
   if(!input.images.length)return[];
   if(!isSupabaseConfigured)throw new Error('Supabase er ikke konfigurert.');
+  if(['field_consultant','pruning','fixed_point_check'].includes(input.sourceModule))return uploadPrivateFarmImages(input);
   const dateFolder=new Date().toISOString().slice(0,10);
   const urls:string[]=[];
   for(let i=0;i<Math.min(input.images.length,8);i++){
