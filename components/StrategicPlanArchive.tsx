@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import InvestmentPerformancePanel from './InvestmentPerformancePanel';
 import {buildStrategicPlan,strategicPlanResult,type StrategicPlan,type SavedStrategicPlan} from '../services/strategicInvestmentPlan';
 import {fetchStrategicPlans,fetchStrategicPlan,saveStrategicPlan} from '../services/strategicInvestmentPlanData';
 import type {PlanEntry} from '../services/investmentPlanner';
@@ -35,6 +36,7 @@ export default function StrategicPlanArchive({entries,funding,confirmed,fundingC
  {retry&&<div className="space-y-2"><p className="text-xs text-amber-300">Uavklart lagring. Samme ID og innhold brukes ved nytt forsøk.</p><button disabled={busy} type="button" className="underline" onClick={()=>void persist()}>Prøv igjen</button><button type="button" disabled={busy} className="block text-xs underline" onClick={()=>{if(!lock.current&&window.confirm('Planen kan være lagret. Kontroller historikken.')){pending.current=null;setRetry(false);setError('');setRevision(n=>n+1)}}}>Avslutt uavklart forsøk</button></div>}
  <button type="button" disabled={busy||retry} className="text-xs underline text-green-300" onClick={()=>setRevision(n=>n+1)}>Oppdater historikk</button>
  {history&&<><p className="text-xs text-slate-400">Viser {history.rows.length} av {history.total} versjoner.</p>{history.rows.map(p=><article key={p.id} className="rounded-lg border border-white/10 p-3"><strong className="text-sm text-white">{p.name}</strong><p className="text-xs text-slate-400">{p.created_at.slice(0,10)} · modell {p.model_version}</p><p className="text-xs text-slate-300 whitespace-pre-wrap break-words">{p.notes}</p><button disabled={busy||retry||p.model_version!==1} type="button" className="text-xs underline text-green-300" onClick={()=>void restore(p.id)}>Åpne som arbeidsutkast</button></article>)}</>}
+ <InvestmentPerformancePanel plans={history?.rows??[]}/>
  </div>}
  </section>
 }
