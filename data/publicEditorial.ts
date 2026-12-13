@@ -66,19 +66,26 @@ const choices = [
   ["mill","Fra høstekasse til oljemølle","Se for deg at bilen er full av oliven. Hvor lenge må kassene vente før møllen kan ta dem imot? Det er verdt å avklare før den første frukten plukkes.","/blogg/fra-oliven-til-olje-pa-mollen","Følg olivenene inn på møllen"],
   ["taste","Smak to oljer hjemme","Be noen skjenke to oljer i hvert sitt glass uten å vise deg flaskene. Lukt på begge før du smaker. Hva merker du først?","/laer-a-smake-olivenolje","Prøv smakeøvelsen"]
 ];
-export const choiceAssets = '<link rel="stylesheet" href="/donaanna-choices.css"><link rel="stylesheet" href="/donaanna-letter.css"><script defer src="/donaanna-letter.js"></script><script defer src="/donaanna-choices.js?v=2"></script>';
+export const choiceAssets = '<link rel="stylesheet" href="/donaanna-choices.css"><link rel="stylesheet" href="/donaanna-letter.css"><script defer src="/donaanna-letter.js"></script><script defer src="/donaanna-choices.js?v=3"></script>';
 export function storyChoice(currentPath = "") {
-  if (currentPath === "/blogg/bordoliven-olivia-os") {
+  if (currentPath === "/blogg/bordoliven-olivia-os" || currentPath === "/brev") {
     return `<section class="da-choice" id="stem" aria-labelledby="da-question">
       <div><span class="da-small">Smakspanelet · Doña Anna</span>
       <h2 id="da-question">Hvilken smak vil du ha på bordoliven?</h2>
       <p>Velg én favoritt. Vi tar med oss svarene når vi velger neste smak vi vil utforske i Biar.</p>
+      ${currentPath === "/brev" ? '<a class="da-panel-story" href="/blogg/bordoliven-olivia-os">Les hvordan vi prøver oss frem med sitron →</a>' : ""}
       <noscript>Slå på JavaScript for å stemme.</noscript></div>
       <div><form hidden aria-labelledby="da-question">
         ${[["sitron","Sitron"],["rosmarin","Rosmarin"],["hvitlok","Hvitløk"],["chili","Chili"]].map(([value,label])=>`<label><input required type="radio" name="topic" value="${value}"><span>${label}</span></label>`).join("")}
         <button type="submit">Stem på min favoritt <span aria-hidden="true">→</span></button>
         <small>Vi teller stemmer per dag og smak uten navn eller e-post. <a href="/personvern">Personvern</a></small>
-      </form><div role="status" aria-live="polite" tabindex="-1"></div></div>
+      </form><div role="status" aria-live="polite" tabindex="-1"></div>
+        <p data-taste-note hidden></p>
+        <div class="da-flavour-tally" data-tally hidden aria-live="polite">
+          <p data-tally-summary></p>
+          ${["Sitron","Rosmarin","Hvitløk","Chili"].map((label,i)=>`<div data-result="${i}" hidden><span>${label}</span><meter min="0" max="1" value="0" aria-label="${label}"></meter><span data-count></span></div>`).join("")}
+        </div>
+      </div>
     </section>`;
   }
   return `<section class="da-choice" id="velg" aria-labelledby="da-question">

@@ -12,6 +12,7 @@
       /[\x00-\x1f@?#]/.test(path) ||
       /^\/(?:api|app|olivia|b2b)(?:\/|\.|$)/i.test(path)) return;
 
+  if (typeof navigator !== "undefined" && (navigator.globalPrivacyControl || navigator.doNotTrack === "1")) return;
   var raw = document.referrer || "";
   if (raw && raw.length <= 4096) {
     var source = null;
@@ -65,6 +66,8 @@
   function organicEntry() {
     var params = new URLSearchParams(current.search || "");
     var channel = params.get("utm_source");
+    if (channel === "ig") channel = "instagram";
+    if (channel === "fb") channel = "facebook";
     var medium = params.get("utm_medium");
     var refHost = "";
     try { refHost = new URL(raw).hostname.toLowerCase(); } catch (_) {}
@@ -76,7 +79,6 @@
     if (!channel && /(^|\.)instagram\.com$/.test(refHost)) channel = "instagram";
     if (!channel && /(^|\.)facebook\.com$/.test(refHost)) channel = "facebook";
     if (channel !== "facebook" && channel !== "instagram") return;
-    if (typeof navigator !== "undefined" && (navigator.globalPrivacyControl || navigator.doNotTrack === "1")) return;
     if (window.performance && window.performance.getEntriesByType) {
       var nav = window.performance.getEntriesByType("navigation")[0];
       if (nav && (nav.type === "reload" || nav.type === "back_forward")) return;
@@ -99,7 +101,7 @@
       var chosen = false;
       document.addEventListener("click",function (event) {
         if (chosen || !event.isTrusted || event.defaultPrevented || !event.target || !event.target.closest) return;
-        var link = event.target.closest("main .da-tip-link, main .follow, main .reading-cover, main .story a, .read-on a, .field-notes a, .card a, .related-journey a, .aside nav a");
+        var link = event.target.closest("main .da-shortcuts a, main .da-trails a, main .da-panel-story, main.da-invite figcaption a, main .da-tip-link, main .follow, main .reading-cover, main .story a, .read-on a, .field-notes a, .card a, .related-journey a, .aside nav a");
         if (!link || !link.href) return;
         var dest = new URL(link.href);
         if (dest.origin !== current.origin || dest.pathname === "/" || dest.pathname === path) return;
