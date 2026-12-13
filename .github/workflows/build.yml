@@ -49,6 +49,10 @@ jobs:
         run: |
           npx esbuild tests/plantWaterContext.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-plant-water.test.mjs
           node --test /tmp/olivia-plant-water.test.mjs
+      - name: Test regenerative field monitoring
+        run: |
+          npx esbuild tests/regenerativeMetrics.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-regenerative.test.mjs
+          node --test /tmp/olivia-regenerative.test.mjs
       - name: Verify AI serverless function entrypoints
         run: |
           node --test tests/aiFunctionEntrypoints.test.mjs
