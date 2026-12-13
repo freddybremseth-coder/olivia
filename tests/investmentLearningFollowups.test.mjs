@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {metricHistoryGroups} from '../services/investmentMetricDashboard.ts';
+import {buildLearningFollowup,groupFollowups,sameLearningFollowup} from '../services/investmentLearningFollowups.ts';
+const a={id:'a',plan_id:'p',scenario_id:'s',parcel_id:'q',metric:'tree_survival',period_start:'2026-10-01',period_end:'2026-10-01',value:350,denominator:350,method:'measured',scope_note:'group',evidence:'count',created_at:'2026-12-13'};
+const b={...a,id:'b',period_start:'2026-12-01',period_end:'2026-12-01',value:340};
+const e={id:'e',plan_id:'p',scenario_id:'s',parcel_id:'q',before_id:'a',after_id:'b',interpretation:'review',limitations:'limits',follow_up:'count',model_version:1,created_at:'2026-12-13'};
+const groups=metricHistoryGroups({rows:[a,b],total:2},'p','s','q','2026-12-13');
+const build=(due='2027-01-01',confirmed=true,g=groups)=>buildLearningFollowup('x',e,g,due,' count again ',confirmed,'2026-12-13');
+test('requires current comparable source and explicit approval, preserves scope',()=>{const r=build();assert.equal(r.metric,'tree_survival');assert.equal(r.learning_id,'e');assert.equal(r.control_note,'count again');assert.equal(sameLearningFollowup(r,{...r}),true);assert.throws(()=>build('2026-12-12'));assert.throws(()=>build('2026-12-13',false));assert.throws(()=>build('2027-01-01',true,null));assert.throws(()=>build('2027-02-30'));});
+test('date groups do not infer completion and reject duplicate experience',()=>{const r=build(),rows=[{...r,due_date:'2026-12-12'},{...r,id:'y',learning_id:'f',due_date:'2026-12-13'},{...r,id:'z',learning_id:'g',due_date:'2027-01-12'},{...r,id:'w',learning_id:'h',due_date:'2027-01-13'}];const s=groupFollowups(rows,'p','2026-12-13');assert.equal(s.past.length,1);assert.equal(s.today.length,1);assert.equal(s.upcoming.length,1);assert.equal(s.later,1);assert.equal(groupFollowups([r,{...r,id:'other'}],'p','2026-12-13'),null);});
