@@ -59,3 +59,54 @@ test('print opens all seasons and restores exactly the previous selections',()=>
   callbacks.click();
   assert.deepEqual(sections.map(s=>s.open),states);
 });
+
+test('printable project card is available and the name invitation opens an unsent email',async()=>{
+  const {yearFeature}=await import(tree);
+  const html=yearFeature('');
+  const file=html.match(/class="year-download" href="([^"]+)"/)?.[1];
+  assert.equal(file,'/donaanna/trekort-2027.pdf');
+  const bytes=readFileSync('public'+file);
+  assert.equal(bytes.subarray(0,5).toString(),'%PDF-');
+  assert.match(bytes.toString('latin1'),/\/AcroForm/);
+  assert.match(html,/id="navn"/);
+  assert.match(html,/href="mailto:info@donaanna\.com\?subject=/);
+});
+
+test('Doña Anna tree project fits small phones, tablets and desktop in Chrome',async t=>{
+  const {execFileSync}=await import('node:child_process');
+  const {mkdtempSync,writeFileSync,rmSync,existsSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const {pathToFileURL}=await import('node:url');
+  const chrome='/usr/bin/google-chrome';
+  if(!existsSync(chrome) && !process.env.GITHUB_ACTIONS)return t.skip('Requires Chrome on Linux');
+  const dir=mkdtempSync(join(tmpdir(),'donaanna-tree-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  t.mock.method(global,'fetch',async()=>({ok:false}));
+  let html;
+  await handler({query:{via:'oliventreet'}},{writeHead(){},end(s){html=s;}});
+  // Exercise the real responsive styles with local assets only, without telemetry.
+  html=html.replace(/<script[\s\S]*?<\/script>/g,'').replace(/<link[^>]*>/g,tag=>{
+    const css=tag.match(/href="\/(donaanna-[a-z-]+\.css)"/)?.[1];
+    return css?'<style>'+readFileSync('public/'+css,'utf8')+'</style>':'';
+  }).replace(/<img [^>]+>/g,tag=>tag.replace('src="/','src="'+pathToFileURL(join(process.cwd(),'public')).href+'/'));
+  const widths=[320,390,768,1440];
+  const markup=html.replaceAll('&','&amp;').replaceAll('"','&quot;');
+  const frames=widths.map(width=>'<iframe width="'+width+'" height="900" srcdoc="'+markup+'"></iframe>').join('');
+  const probe=`<script>window.onload=()=>{
+    const result=Array.from(document.querySelectorAll('iframe'),frame=>{
+      const doc=frame.contentDocument;
+      doc.querySelectorAll('main details').forEach(section=>section.open=true);
+      doc.querySelectorAll('form,button.year-print').forEach(el=>el.hidden=false);
+      const root=doc.documentElement;
+      const btn=doc.querySelector('.year-download').getBoundingClientRect();
+      return [Number(frame.width),root.scrollWidth<=root.clientWidth,btn.height>=44,doc.querySelectorAll('dt').length];
+    });
+    document.title=JSON.stringify(result);
+  };</script>`;
+  writeFileSync(join(dir,'layout.html'),'<!doctype html><title>loading</title>'+frames+probe);
+  const result=execFileSync(chrome,['--headless','--disable-gpu','--disable-background-networking',
+    '--user-data-dir='+dir+'/profile','--dump-dom',pathToFileURL(join(dir,'layout.html')).href],
+    {encoding:'utf8',timeout:30000,stdio:['ignore','pipe','pipe']});
+  assert.equal(result.match(/<title>(.*?)<\/title>/)?.[1],JSON.stringify(widths.map(w=>[w,true,true,12])));
+});

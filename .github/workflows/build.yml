@@ -193,6 +193,8 @@ jobs:
           npx esbuild tests/oliviaEdgeAiControl.test.mjs --bundle --platform=node --format=cjs --outfile=/tmp/olivia-edge-ai.test.cjs
           node --test /tmp/olivia-edge-ai.test.cjs
           npx esbuild supabase/functions/olivia-vision/index.ts supabase/functions/olivia-farm-scan/index.ts supabase/functions/olivia-expense-scan/index.ts --bundle --platform=neutral --format=esm --external:jsr:* --outdir=/tmp/olivia-edge-ai-build
+      - name: Test Doña Anna tree project, print controls and responsive layout
+        run: node --test tests/donaannaTreeYear.test.mjs
       - name: Verify authentic estate photo publication safeguards
         run: node --test tests/donaannaEstatePhotos.test.mjs
       - name: Compile guarded public inquiry endpoint
