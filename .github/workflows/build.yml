@@ -37,6 +37,10 @@ jobs:
         run: |
           npx esbuild tests/plantHealthAttention.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-plant-attention.test.mjs
           node --test /tmp/olivia-plant-attention.test.mjs
+      - name: Test structured plant measurement history
+        run: |
+          npx esbuild tests/plantHealthSeries.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-plant-series.test.mjs
+          node --test /tmp/olivia-plant-series.test.mjs
       - name: Verify AI serverless function entrypoints
         run: |
           node --test tests/aiFunctionEntrypoints.test.mjs
