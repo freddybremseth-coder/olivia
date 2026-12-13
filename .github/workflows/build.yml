@@ -85,6 +85,10 @@ jobs:
         run: |
           npx esbuild tests/seasonComparison.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-season-comparison.test.mjs
           TZ=Europe/Madrid node --test /tmp/olivia-season-comparison.test.mjs
+      - name: Test reviewed experience records
+        run: |
+          npx esbuild tests/reviewedExperience.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-reviewed-experience.test.mjs
+          node --test /tmp/olivia-reviewed-experience.test.mjs
       - name: Verify AI serverless function entrypoints
         run: |
           node --test tests/aiFunctionEntrypoints.test.mjs
