@@ -1,5 +1,6 @@
 import React,{useState} from 'react';
 import InvestmentFundingPanel from './InvestmentFundingPanel';
+import BudgetEvidencePanel from './BudgetEvidencePanel';
 import StrategicPlanArchive from './StrategicPlanArchive';
 import {blankFunding} from '../services/investmentFunding';
 import {buildInvestmentPlan,planStart,planEnd,type PlanEntry} from '../services/investmentPlanner';
@@ -17,6 +18,7 @@ export default function InvestmentPlannerPanel({scenarios}:{scenarios:SavedInves
  <button type="button" className="w-full flex justify-between text-left font-bold text-white" aria-expanded={open} onClick={()=>setOpen(x=>!x)}>Investeringsplan {planStart}–{planEnd}<span>{open?'−':'+'}</span></button>
  {open&&<div className="space-y-4">
  <p className="text-sm text-slate-400">Arbeidsutkast: velg ett alternativ per faktisk prosjekt. Angi startår, egen prioritet og eventuell forutsetning i form av et tidligere planlagt prosjekt. Arbeidsutkastet kan lagres som en egen utviklingsplanversjon når både prosjekt- og finansieringsgrunnlaget er komplett.</p>
+ <BudgetEvidencePanel/>
  <StrategicPlanArchive entries={entries} funding={funding} confirmed={confirmed} fundingConfirmed={fundingConfirmed} onRestore={p=>{setEntries(p.entries);setFunding(p.funding);setSelected('');setConfirmed(false);setFundingConfirmed(false)}}/>
  <label className="block text-xs text-slate-400">Legg til lagret scenario<select className={field} value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Velg scenario</option>{scenarios.filter(s=>!entries.some(e=>e.scenario.id===s.id)).map(s=><option key={s.id} value={s.id}>{s.name} ({s.created_at.slice(0,10)})</option>)}</select></label>
  <button type="button" className="rounded-lg bg-green-500 text-black px-3 py-2 font-bold disabled:opacity-40" disabled={!selected||entries.length>=30} onClick={add}>Legg til prosjekt</button>
