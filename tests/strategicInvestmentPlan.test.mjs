@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {blankFunding,fundingFields} from '../services/investmentFunding.ts';
+import {buildStrategicPlan,sameStrategicPlan,strategicPlanResult} from '../services/strategicInvestmentPlan.ts';
+const input=()=>{const f=blankFunding();f.opening='1000';f.reserve='100';for(const y of f.years)for(const k of fundingFields)y[k]='0';return f;};
+const entries=()=>[{project:'Water',start:2027,priority:'high',requires:'',scenario:{id:'a',name:'Water A',basis:'same',created_at:'2026-12-13',model_version:1,input:{initialCost:500,discountRate:'5',terminalValue:'0',years:[{revenue:'100',savings:'0',operatingCost:'0',reinvestment:'0'}]}}}];
+test('complete plans deep copy inputs and preserve calculations',()=>{const e=entries(),f=input(),r=buildStrategicPlan('id',' Plan ',' Basis ',e,f,true,true);assert.equal(r.name,'Plan');assert.equal(r.notes,'Basis');e[0].scenario.input.years[0].revenue='0';f.opening='0';assert.equal(r.funding.opening,'1000');assert.equal(r.entries[0].scenario.input.years[0].revenue,'100');assert.equal(strategicPlanResult({...r,created_at:'2026-12-13'}).endingCash,600);});
+test('incomplete or unconfirmed plans cannot be saved',()=>{for(const [e,f,p,c] of [[[],input(),true,true],[entries(),blankFunding(),true,true],[entries(),input(),false,true],[entries(),input(),true,false]])assert.throws(()=>buildStrategicPlan('id','Plan','Basis',e,f,p,c));assert.throws(()=>buildStrategicPlan('id','Plan',' ',entries(),input(),true,true));});
+test('readback ignores property order but rejects tampering',()=>{const r=buildStrategicPlan('id','Plan','Basis',entries(),input(),true,true);assert.equal(sameStrategicPlan(r,{...r,funding:{years:r.funding.years,reserve:r.funding.reserve,opening:r.funding.opening}}),true);assert.equal(sameStrategicPlan(r,{...r,funding:{...r.funding,opening:'2000'}}),false);assert.equal(strategicPlanResult({...r,model_version:2}),null);});
