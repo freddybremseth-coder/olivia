@@ -2,6 +2,8 @@ import React,{useEffect,useRef,useState} from 'react';
 import {fetchStrategicPlans} from '../services/strategicInvestmentPlanData';
 import {fetchDailyInvestmentOverview} from '../services/dailyInvestmentOverviewData';
 import {dailyInvestmentOverview} from '../services/dailyInvestmentOverview';
+import {groupFollowups} from '../services/investmentLearningFollowups';
+import {projectMetrics} from '../services/investmentProjectMetrics';
 import {madridDay} from '../services/soilLabMetrics';
 import OperationalInvestmentPanel from './OperationalInvestmentPanel';
 const field='w-full rounded-xl border border-white/10 bg-[#181818] px-3 py-2 text-sm text-white';
@@ -19,6 +21,7 @@ export default function DailyInvestmentOverview({onNavigate,showWorkspace=true}:
   finally{if(token===request.current)setLoading(false)}
  }
  const report=data&&data.plan.id===id?dailyInvestmentOverview(data.plan,data.logs,data.total,madridDay(),data.links):null;
+ const controls=data&&data.plan.id===id&&data.followups?groupFollowups(data.followups,id,madridDay()):null;
  const parcelName=(id:string)=>data?.parcels.find(p=>p.id===id)?.name??'Ukjent parsell';
  return <section className="glass rounded-[2rem] p-5 sm:p-6 border border-white/10 space-y-3">
  <button type="button" className="w-full text-left flex justify-between gap-2 font-black text-xl text-white" aria-expanded={open} onClick={()=>setOpen(x=>!x)}>Gårdsutvikling · investeringer og oppfølging <span>{open?'−':'+'}</span></button>
@@ -36,6 +39,12 @@ export default function DailyInvestmentOverview({onNavigate,showWorkspace=true}:
  {report&&data&&<div className="space-y-3">
  <div className="grid gap-2 grid-cols-2 sm:grid-cols-3">{[['Prosjekter i plan',report.projectCount],['Bekreftet koblede milepæler',report.linked.length],['Utførte milepælposter',report.completed],['Observasjonsposter',report.observations],['Måleposter',data.metrics],['Foreløpige erfaringsposter',data.learning]].map(([label,value])=><div key={String(label)} className="rounded-xl border border-white/10 p-3"><p className="text-xs text-slate-400">{label}</p><p className="text-xl font-bold text-white">{value??'Ukjent'}</p></div>)}</div>
  {([{label:'Ukoblet planlagt dato passert – avklar status',rows:report.past},{label:'Ukoblet planlagt i dag – avklar behov',rows:report.today},{label:'Ukoblede planlagte datoer neste 30 dager',rows:report.upcoming}]).map(g=><div key={g.label} className="space-y-1"><h4 className="text-sm font-bold text-white">{g.label} ({g.rows.length})</h4>{!g.rows.length?<p className="text-xs text-slate-400">Ingen registrerte planposter.</p>:g.rows.slice(0,10).map(r=><article key={r.id} className="rounded-lg border border-white/10 p-2"><p className="text-sm text-white">{r.title}</p><p className="text-xs text-slate-400">{r.event_date} · {report.projects.get(r.scenario_id)} · {parcelName(r.parcel_id)}</p></article>)}{g.rows.length>10&&<p className="text-xs text-slate-400">Viser første 10 av {g.rows.length}.</p>}</div>)}
+ <section className="space-y-2 rounded-xl border border-white/10 p-3">
+ <h4 className="text-sm font-bold text-white">Kontrollplan fra erfaringsbanken</h4>
+ {!controls?<p role="alert" className="text-xs text-amber-300">Kontrollplanen kunne ikke bekreftes. Status er ukjent.</p>:<>
+ {[{label:'Dato passert – avklar status',rows:controls.past},{label:'Kontroll planlagt i dag',rows:controls.today},{label:'Kontroll neste 30 dager',rows:controls.upcoming}].map(g=><div key={g.label}><p className="text-xs font-bold text-slate-300">{g.label} ({g.rows.length})</p>{g.rows.slice(0,10).map(r=><article key={r.id} className="rounded border border-white/10 p-2 text-xs text-slate-300"><p>{r.due_date} · {projectMetrics[r.metric].label}</p><p>{report.projects.get(r.scenario_id)??'Ukjent prosjekt'} · {parcelName(r.parcel_id)}</p><p className="whitespace-pre-wrap break-words">{r.control_note}</p></article>)}{g.rows.length>10&&<p className="text-xs text-slate-400">Viser første 10 av {g.rows.length}.</p>}</div>)}
+ <p className="text-xs text-slate-400">{controls.later} kontroller med senere dato. Ingen automatisk ferdigmarkering; dato passert betyr ikke nødvendigvis uutført.</p></>}
+ </section>
  <h4 className="text-sm font-bold text-white">Bekreftet koblet til utført arbeid ({report.linked.length})</h4>
  {report.linked.slice(0,10).map(x=><article key={x.planned.id} className="rounded-lg border border-green-500/20 p-2"><p className="text-sm text-white">{x.planned.title}</p><p className="text-xs text-slate-400">{report.projects.get(x.planned.scenario_id)} · {parcelName(x.planned.parcel_id)}</p><p className="text-xs text-slate-300">Planlagt {x.planned.event_date} · utført {x.completed.event_date}</p></article>)}
  {report.linked.length>10&&<p className="text-xs text-slate-400">Viser første 10 av {report.linked.length}.</p>}
