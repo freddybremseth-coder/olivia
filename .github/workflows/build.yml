@@ -171,6 +171,10 @@ jobs:
           node --test /tmp/olivia-followup-results.test.mjs
       - name: Verify Olivia investment readiness integration
         run: node --test tests/oliviaInvestmentReadiness.test.mjs
+      - name: Test daily action focus
+        run: |
+          npx esbuild tests/dailyActionFocus.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-daily-action-focus.test.mjs
+          node --test /tmp/olivia-daily-action-focus.test.mjs
       - name: Verify AI serverless function entrypoints
         run: |
           node --test tests/aiFunctionEntrypoints.test.mjs
