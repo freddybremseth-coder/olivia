@@ -1,0 +1,91 @@
+import { estatePhotos } from './estatePhotos.js';
+
+export const treePath = '/oliventreet';
+export const treeTitle = 'Et år med vårt oliventre';
+export const treeStories = [
+  'ett-tre-i-biar', 'fire-bilder-fra-samme-sted', 'hul-stamme-i-biar',
+  'olivenaret-i-biar', 'changlot-real-i-biar'
+];
+
+export const seasons = [
+  {
+    label: 'Vinter', title: 'Hvordan finner vi tilbake?',
+    photo: estatePhotos.roots,
+    months: [
+      ['Januar', 'Finn et sted der hele treet får plass i bildet. Velg en stein eller en sving i stien som viser hvor du skal stå neste gang.'],
+      ['Februar', 'Finn en sprekk i barken du tror du vil kjenne igjen. Tegn den med tre streker. Kan noen andre finne den?'],
+      ['Mars', 'Velg en grein du når uten å klatre. Se på spissen. Hva er det minste du kan få øye på?']
+    ]
+  },
+  {
+    label: 'Vår', title: 'Hvilken grein så vi på sist?',
+    photo: estatePhotos.branches,
+    months: [
+      ['April', 'Finn igjen plassen fra januar og ta bilde nummer to. Dekk den nederste halvdelen av bildene. Hvor ser du forskjell?'],
+      ['Mai', 'Se tett på greina fra mars. Finner du knopper eller blomster? Skriv ned datoen og tegn det du ser.'],
+      ['Juni', 'Se etter små frukter. Hvis du finner noen, tell dem på én kort kvist som er lett å kjenne igjen.']
+    ]
+  },
+  {
+    label: 'Sommer', title: 'Hvor slutter skyggen?',
+    photo: estatePhotos.green,
+    months: [
+      ['Juli', 'Ta bilde nummer tre fra samme sted og omtrent samme klokkeslett. Hvor langt rekker skyggen nå?'],
+      ['August', 'Still deg under trekronen. Ta opp ti sekunder med lyd. Hvilken lyd røper hvor du står?'],
+      ['September', 'Finn igjen kvisten fra juni. Hva er blitt større, og hva er borte? Se på begge sider av greina.']
+    ]
+  },
+  {
+    label: 'Høst', title: 'Hvilken farge ser du først?',
+    photo: estatePhotos.mixed,
+    months: [
+      ['Oktober', 'Ta det fjerde bildet. Legg alle fire ved siden av hverandre. Kan noen sette dem i riktig rekkefølge uten å se datoene?'],
+      ['November', 'Se etter to ulike farger på samme grein. Ta et nærbilde der begge er med, hvis du finner dem.'],
+      ['Desember', 'Hent frem bildet fra januar. Hva la du ikke merke til den første dagen? Skriv én setning du vil huske neste år.']
+    ]
+  }
+];
+
+const guides = seasons.map((season, i) => `<details class="year-season" ${i === 0 ? 'open' : ''}>
+  <summary><span>${season.label}</span>${season.title}</summary>
+  <div class="year-spread">
+    <img src="${season.photo.src}" alt="${season.photo.alt}" loading="lazy" decoding="async">
+    <dl>${season.months.map(([month, task]) => `<div><dt>${month}</dt><dd>${task}</dd></div>`).join('')}</dl>
+  </div>
+</details>`).join('');
+
+export function yearFeature(stories: string) {
+  return `<main class="tree-year">
+    <section class="year-open">
+      <div><a class="year-label" href="/livet-pa-landet">Livet på landet</a>
+      <h1>${treeTitle}</h1>
+      <p>Hvis vi gikk ut i lunden i morgen, ville du klart å finne igjen akkurat det treet du sto ved i dag?</p>
+      <a class="year-cta" href="#trekort">Bli med på fotoprosjektet ↓</a></div>
+      <img fetchpriority="high" src="${estatePhotos.heritageTree.src}" alt="${estatePhotos.heritageTree.alt}">
+    </section>
+    <div class="year-content">
+      <article class="year-letter">
+        <span class="year-label">Anna og Freddy · Biar i Alicante</span>
+        <h2>Ett tre blant 1 500</h2>
+        <p>På avstand er det radene vi ser. Så går vi inn mellom trærne, og plutselig trenger vi begge hendene for å vise hverandre akkurat hvor en stamme deler seg.</p>
+        <p>I 2027 vil vi følge ett oliventre på gården vår i Biar. Vi håper å velge et av de gamle Changlot Real-trærne. Med bilder og korte filmer vil vi vise hva som skjer på den samme greina, måned etter måned.</p>
+        <p>Vi vil gjerne ha deg med. Kanskje du har et epletre utenfor kjøkkenvinduet, eller ei bjørk du går forbi hver dag. Velg et tre du kan besøke ofte. Det første bildet tar vi i januar.</p>
+        <p class="year-sign">Anna og Freddy</p>
+      </article>
+      <section id="trekort" aria-labelledby="year-guide">
+        <span class="year-label">Fotoprosjektet · 2027</span>
+        <h2 id="year-guide">Fire bilder fra samme sted</h2>
+        <p>Ta ett bilde i januar, april, juli og oktober. Velg en årstid for å se månedens lille oppgave. Du kan også begynne den måneden det passer deg.</p>
+        <div class="year-paper">Mitt tre ______________________ &nbsp; Mitt fotosted ________________________</div>
+        <button type="button" class="year-print" hidden>Skriv ut trekortet</button>
+        ${guides}
+        <small>Bildene viser detaljer fra ulike trær i lunden vår i Biar. De er hentet fra gårdsarkivet.</small>
+      </section>
+      <section class="year-library" id="historier" aria-labelledby="year-stories">
+        <span class="year-label">Fra gården</span><h2 id="year-stories">Historier fra olivenlunden</h2>
+        ${stories}
+        <a href="/livet-pa-landet#film">Se filmen · Én lilla oliven blant alle de grønne <span>18 sek ↗</span></a>
+      </section>
+    </div>
+  </main>`;
+}

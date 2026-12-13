@@ -51,6 +51,7 @@ export default async function handler(_req: IncomingMessage, res: ServerResponse
     '/olivenolje-for-restauranter',
     '/bordoliven-fra-biar',
     '/brev',
+    '/oliventreet',
     '/livet-pa-landet',
     '/livet-pa-landet?type=artikler',
     ...['gardsliv','olivenproduksjon','regenerativt-landbruk','selvforsyning','var-historie','pinosoecolife'].map(t => '/livet-pa-landet?type=artikler&tema=' + t),

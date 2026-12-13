@@ -1,3 +1,4 @@
+import { treePath, treeStories, treeTitle, yearFeature } from '../data/treeYear.js';
 import { masthead, fonts, choiceAssets, renderFarmLetter, farmLetter, storyChoice } from '../data/publicEditorial.js';
 import { estatePhotos, publishedEstatePhoto } from '../data/estatePhotos.js';
 import type { IncomingMessage, ServerResponse } from "http";
@@ -370,7 +371,58 @@ async function fetchFarm(page:number,instagram=false) {
   return {hasMore:!instagram && result.hasMore===true,cards:cards.join("")};
 }
 
+async function yearReading() {
+  const key = process.env.VITE_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const origin = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const fallback = '<a href="/livet-pa-landet?type=artikler#tema">Se alle artiklene fra gården <span>Les →</span></a>';
+  if (!key || !origin) return fallback;
+  try {
+    const endpoint = new URL("/rest/v1/website_posts",origin);
+    const now = new Date();
+    endpoint.search = new URLSearchParams({
+      select:"slug,title,brand_id,destination_id,status,published_at",
+      slug:"in.("+treeStories.join(",")+")", brand_id:"eq.donaanna", destination_id:"eq.blogg",
+      status:"eq.published", published_at:"lte."+now.toISOString(),
+      order:"published_at.desc,slug.asc", limit:String(treeStories.length)
+    }).toString();
+    const response = await fetch(endpoint,{headers:{apikey:key,Authorization:"Bearer "+key},signal:AbortSignal.timeout(2500)});
+    if (!response.ok) return fallback;
+    const rows = await response.json();
+    if (!Array.isArray(rows)) return fallback;
+    const seen = new Set<string>();
+    const links = rows.filter(r => {
+      if (!r || r.brand_id !== "donaanna" || r.destination_id !== "blogg" || r.status !== "published" ||
+        typeof r.published_at !== "string" || !(Date.parse(r.published_at) <= now.getTime()) ||
+        !treeStories.includes(r.slug) || seen.has(r.slug) || typeof r.title !== "string" || !r.title.trim()) return false;
+      seen.add(r.slug);
+      return true;
+    }).map(r => '<a href="/blogg/'+r.slug+'">'+esc(r.title)+'<span>Les →</span></a>');
+    return links.join("") || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export default async function handler(req: IncomingMessage & {query?: Record<string,string|string[]>},res: ServerResponse) {
+  if (req.query?.via === "oliventreet") {
+    const stories = await yearReading();
+    const canonical = "https://www.donaanna.com"+treePath;
+    const description = "Følg Anna og Freddy i olivenlunden i Biar gjennom 2027. Velg ditt eget tre, ta fire bilder fra samme sted og skriv ut et trekort med tolv oppgaver.";
+    const schema = JSON.stringify({"@context":"https://schema.org","@type":"CollectionPage",
+      url:canonical,name:treeTitle,description,inLanguage:"nb",image:"https://www.donaanna.com"+estatePhotos.heritageTree.src});
+    res.writeHead(200, {"Content-Type":"text/html; charset=utf-8","Cache-Control":"public, max-age=0, s-maxage=180"});
+    res.end(`<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>${treeTitle} i Biar | Doña Anna</title>
+    <meta name="description" content="${description}"><link rel="canonical" href="${canonical}">
+    <meta property="og:title" content="${treeTitle} · Doña Anna"><meta property="og:description" content="${description}">
+    <meta property="og:url" content="${canonical}"><meta property="og:image" content="https://www.donaanna.com${estatePhotos.heritageTree.src}">
+    <script type="application/ld+json">${schema}</script>${fonts}${choiceAssets}
+    <link rel="stylesheet" href="/donaanna-header.css"><link rel="stylesheet" href="/donaanna-footer.css">
+    <link rel="stylesheet" href="/donaanna-tree.css"><script defer src="/donaanna-analytics.js?v=3"></script>
+    <script defer src="/donaanna-tree.js"></script></head><body>${header}${yearFeature(stories)}
+    <div class="year-news">${farmLetter}</div>${footer}</body></html>`);
+    return;
+  }
   if (req.query?.via === "brev") {
     const latest = await latestReading();
     res.writeHead(200, {"Content-Type":"text/html; charset=utf-8","Cache-Control":"public, max-age=0, s-maxage=300"});
@@ -388,6 +440,7 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
       ${latest ? `<a class="da-recent" href="${esc(latest.path)}"><span>Fra Instagram</span> ${esc(latest.label)} →</a>` : ""}
       <a href="/fra-instagram">${latest ? "Alle innlegg" : "Finn historien fra Instagram"} →</a>
       <a href="#stem">Stem på en smak ↓</a>
+      <a href="${treePath}">${treeTitle} →</a>
     </nav>
     ${renderFarmLetter(true)}
     <figure><img src="/donaanna/garden-2026/biar-olivenlund-blaa-himmel.webp" alt="Olivenlunden i Biar under blå himmel">
@@ -469,6 +522,7 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
         <a href="#freddy">Om Freddy <span aria-hidden="true">${arrow}</span></a>
       </nav>
       ${articles?topicMenu(topic,inland):""}
+      ${page===1 && !inland && !topic ? `<a class="year-invite" href="${treePath}"><span>Fotoprosjekt · 2027</span>${treeTitle} →</a>` : ""}
       <section class="grid" aria-label="${articles?"Artikler":"Innlegg fra gården"}">${cards || '<p>'+(unavailable?'Innleggene er midlertidig utilgjengelige.':'Ingen flere innlegg på denne siden.')+'</p>'}</section>
       ${pager}
       ${articles && !inland && page===1 ? storyChoice() : ""}

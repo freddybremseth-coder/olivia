@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/oliventreet",
+      "destination": "/api/public-social-feed?via=oliventreet"
+    },
+    {
       "source": "/brev",
       "destination": "/api/public-social-feed?via=brev"
     },
