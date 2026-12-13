@@ -13,7 +13,7 @@ function compare(before:Series[],after:Series[]):Comparison[]{
   const left=x?.points??[],right=y?.points??[];
   // A single exact result on both sides permits an arithmetic difference,
   // not a trend estimate. Keep repeated samples and censored results intact.
-  const delta=left.length===1&&right.length===1&&left[0].qualifier==='exact'&&right[0].qualifier==='exact'?right[0].value-left[0].value:null;
+  const delta=left.length===1&&right.length===1&&left[0].qualifier==='exact'&&right[0].qualifier==='exact'&&left[0].id!==right[0].id&&(!left[0].ref||left[0].ref!==right[0].ref)?right[0].value-left[0].value:null;
   return {key,label:meta.label,unit:meta.unit,before:left,after:right,delta};
  });
 }
