@@ -446,7 +446,7 @@ const FieldModeView:React.FC<Props>=({parcels,onNavigate})=>{
       });
       const reviewed=await markFarmGeoLandmarkReviewed(point.id,new Date());
       setLandmarks(current=>current.map(item=>item.id===reviewed.id?reviewed:item));
-      setMessage('Kontrollbildet er lagret på «'+point.name+'». Olivia har nå '+(fixedPointPhotoCount(point.id)+1)+' bilde'+(fixedPointPhotoCount(point.id)+1===1?'':'r')+' i denne tidslinjen.'+(reviewed.next_review_at?' Neste kontroll: '+reviewed.next_review_at+'.':''));
+      setMessage('Kontrollbildet er lagret på «'+point.name+'». Bildehistorikken oppdateres.'+(reviewed.next_review_at?' Neste kontroll: '+reviewed.next_review_at+'.':''));
       setFixedPointTarget(null);
       await loadMedia();
       window.dispatchEvent(new CustomEvent('olivia:farm-truth-updated'));
