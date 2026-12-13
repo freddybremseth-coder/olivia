@@ -125,6 +125,10 @@ jobs:
         run: |
           npx esbuild tests/investmentExperience.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-investment-experience.test.mjs
           node --test /tmp/olivia-investment-experience.test.mjs
+      - name: Test investment decision evidence
+        run: |
+          npx esbuild tests/investmentDecisionEvidence.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-investment-decision.test.mjs
+          node --test /tmp/olivia-investment-decision.test.mjs
       - name: Verify AI serverless function entrypoints
         run: |
           node --test tests/aiFunctionEntrypoints.test.mjs
