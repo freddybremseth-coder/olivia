@@ -737,7 +737,7 @@ const FieldObservationsView: React.FC<FieldObservationsViewProps> = ({ parcels =
             </div>}
 
             <div>
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Bilder + GEO</label>
+              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Bilder + GEO</label><p className="text-xs text-slate-400 mb-2">Nye feltbilder synkroniseres til privat gårdslager. Uten dekning beholdes de lokalt på enheten til synkronisering er bekreftet. Eldre påbegynte opplastinger beholder sin opprinnelige lagringsmåte.</p>
               <p className="text-[11px] text-slate-600 block mb-2">Live kamerabilder kan kobles til GPS-posisjonen der du står. Galleribilder får ikke automatisk dagens GPS som bildeposisjon.</p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <label className="rounded-2xl bg-[#d9b657] px-4 py-3 text-center text-sm font-bold text-black cursor-pointer hover:bg-[#f0cf70]">
