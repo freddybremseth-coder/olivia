@@ -351,11 +351,14 @@ async function latestReading() {
       if (post.brand !== "donaanna" || !post.platforms?.includes("Instagram")) continue;
       const path = readingDestination(post);
       if (path && path !== "/brev" && Object.prototype.hasOwnProperty.call(continuation,path)) {
-        return `<a class="da-recent" href="${esc(path)}"><span>Fra Instagram</span> ${esc(continuation[path])} →</a>`;
+        const title = String(post.title || "").trim();
+        const label = title && title.length<=82 && !/https?:|@|^AI-bilde|^(post|reel|innlegg)\s*\(/i.test(title)
+          ? title : continuation[path];
+        return {path,label};
       }
     }
   } catch { /* The full archive is always available as a separate link. */ }
-  return "";
+  return null;
 }
 
 async function fetchFarm(page:number,instagram=false) {
@@ -382,7 +385,7 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
     <script defer src="/donaanna-analytics.js?v=3"></script>
     </head><body style="margin:0">${header}<main class="da-invite">
     <nav class="da-shortcuts" aria-label="Fra Instagram og gården">
-      ${latest}
+      ${latest ? `<a class="da-recent" href="${esc(latest.path)}"><span>Fra Instagram</span> ${esc(latest.label)} →</a>` : ""}
       <a href="/fra-instagram">${latest ? "Alle innlegg" : "Finn historien fra Instagram"} →</a>
       <a href="#stem">Stem på en smak ↓</a>
     </nav>
@@ -392,7 +395,9 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
     <nav class="da-trails" aria-label="Opplev olivenlunden">
       <a href="/livet-pa-landet#film"><span>Film · 18 sek</span>Én lilla oliven blant de grønne →</a>
       <a href="/om-dona-anna"><span>Historien vår</span>Bli kjent med Anna og Freddy →</a>
-      <a href="/laer-a-smake-olivenolje"><span>Ved kjøkkenbordet</span>Prøv en oljesmaking hjemme →</a>
+      ${latest?.path === "/laer-a-smake-olivenolje"
+        ? '<a href="/livet-pa-landet#gardsdagbok"><span>Freddys gårdsdagbok</span>Hva skjer i lunden nå? →</a>'
+        : '<a href="/laer-a-smake-olivenolje"><span>Ved kjøkkenbordet</span>Prøv en oljesmaking hjemme →</a>'}
     </nav>
     ${storyChoice("/brev")}
     </main>${footer}</body></html>`);
