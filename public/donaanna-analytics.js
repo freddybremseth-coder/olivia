@@ -132,6 +132,7 @@
     try {
       var url = new URL(href, current.origin);
       if (url.origin !== current.origin) return null;
+      if (url.pathname === "/" && url.hash === "#tasting" && ["verde-vivo", "verde-alto", "raiz-antigua", "cocina-viva", "mesa-gordal-noble"].indexOf(url.searchParams.get("product")) !== -1) return { eventType: "contact", target: "tasting_interest" };
       if (url.pathname === "/guider") return { eventType: "next_step", target: "guide_hub" };
       if (url.pathname === "/olivenolje-for-restauranter") return { eventType: "next_step", target: "restaurant_guide" };
     } catch (_) {}
@@ -170,14 +171,21 @@
     var form = event.target;
     if (!form || !form.matches || !form.matches('form[data-testid="tasting-request-form"]')) return;
 
-    // A submit event is only an ATTEMPT. Production may open the visitor's
-    // email client, and a direct form may fail. Keep an approved product slug
-    // for useful aggregate analysis, but never read personal form fields.
+    // A submit is only an ATTEMPT, never proof of delivery. The actual
+    // product selector can differ from the URL's initial selection.
+    // Read only this bounded non-personal category; never serialize the form.
     var productSlug = "";
     try {
-      var rawProduct = new URLSearchParams(window.location.search).get("product") || "";
-      var allowedProducts = ["verde-vivo", "verde-alto", "raiz-antigua", "cocina-viva", "mesa-gordal-noble"];
-      if (allowedProducts.indexOf(rawProduct) !== -1) productSlug = rawProduct;
+      var productSelect = form.querySelector('select#tasting-product');
+      var productNames = {
+        "Verde Vivo": "verde-vivo",
+        "Verde Alto": "verde-alto",
+        "Raíz Antigua": "raiz-antigua",
+        "Cocina Viva": "cocina-viva",
+        "Mesa · Gordal Noble (planlagt)": "mesa-gordal-noble"
+      };
+      var selected = productSelect && typeof productSelect.value === "string" ? productSelect.value : "";
+      if (Object.prototype.hasOwnProperty.call(productNames, selected)) productSlug = productNames[selected];
     } catch (_) {}
 
     sendConversion({
