@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import {offlineMediaRoute,privateOfflinePath,privateOfflineReference} from '../services/privateOfflineUpload.ts';
+import {parseFieldMediaReference} from '../services/privateFieldMediaReference.ts';
 import {prepareOfflineImage,uploadOfflineImages} from '../services/fieldOfflineMedia.ts';
 const hash=async b=>createHash('sha256').update(new Uint8Array(b)).digest('hex');
 const image=s=>'data:image/jpeg;base64,'+Buffer.from(s).toString('base64');
@@ -45,9 +47,39 @@ test('wrong bytes, wrong checkpoint and revoked account fail closed',async()=>{
 });
 test('queue checkpoints protocol before upload, disallows overwrite and retains existing legacy links',()=>{
  const s=readFileSync('services/fieldOfflineQueue.ts','utf8');
- assert.match(s,/mediaUploadVersion:1,uploadedUrls:\[\]/);
+ assert.match(s,/mediaUploadVersion:version,uploadedUrls:\[\]/);
  assert.match(s,/upsert:false/);
  assert.match(s,/checkpoint:async urls/);
- assert.match(s,/uploadedUrls\.length!==item\.imageDataUrls\.length/);
+ assert.match(s,/offlineMediaRoute\(item.mediaUploadVersion,uploadedUrls,item.imageDataUrls.length\)/);
+ assert.match(s,/item.mediaUploadVersion=2/);
+ assert.match(s,/privateUpload\?PRIVATE_FIELD_MEDIA_BUCKET:FIELD_OBSERVATION_IMAGE_BUCKET/);
+ assert.match(s,/bucket.download\(parsed.path\)/);
  assert.match(s,/cache:'no-store',credentials:'omit'/);
+});
+test('new and unstarted uploads are private; existing public protocol never changes',()=>{
+ assert.equal(offlineMediaRoute(undefined,[],2),'private-v2');
+ assert.equal(offlineMediaRoute(2,[],2),'private-v2');
+ assert.equal(offlineMediaRoute(1,[],2),'public-v1');
+ assert.equal(offlineMediaRoute(1,['https://example.invalid/a.jpg'],2),'public-v1');
+ assert.equal(offlineMediaRoute(undefined,['https://example.invalid/a.jpg'],1),'legacy-complete');
+ assert.throws(()=>offlineMediaRoute(undefined,['https://example.invalid/a.jpg'],2),/ufullstendig/);
+ assert.throws(()=>offlineMediaRoute(3,[],1),/Ukjent/);
+ assert.throws(()=>offlineMediaRoute(2,[],9),/bildehistorikk/);
+});
+test('private retries retain checkpoint and verify exact bytes with no public URL',async()=>{
+ const objects=new Map(),checkpoints=[],calls=[];
+ const ops={assertOwner:async()=>{},publicUrl:privateOfflineReference,
+ upload:async i=>{const path=privateOfflinePath(i.path);calls.push(path);if(objects.has(path))throw Error('already exists');objects.set(path,i.blob);if(calls.length===2)throw Error('lost response');},
+ read:async ref=>{const parsed=parseFieldMediaReference(ref);assert.equal(parsed.kind,'private');const b=objects.get(parsed.path);if(!b)throw Error('missing');return b;},
+ checkpoint:async urls=>{checkpoints.push(urls)}};
+ const read=ops.read;ops.read=async()=>{throw Error('offline')};
+ await assert.rejects(uploadOfflineImages(input,ops,hash),/lost response/);
+ assert.equal(objects.size,2);assert.equal(checkpoints.length,1);
+ ops.read=read;
+ const result=await uploadOfflineImages({...input,previous:checkpoints[0]},ops,hash);
+ assert.equal(objects.size,2);assert.equal(calls.length,3);assert.equal(result.length,2);
+ assert.ok(result.every(v=>parseFieldMediaReference(v).kind==='private'&&!v.startsWith('http')));
+ assert.equal(result[0],checkpoints[0][0]);
+ await assert.rejects(uploadOfflineImages({...input,previous:['https://example.invalid/old.jpg']},ops,hash),/bildekvittering/);
+ assert.throws(()=>privateOfflineReference('unexpected/path.jpg'));
 });
