@@ -1,3 +1,4 @@
+import {prepareFarmReferenceVision} from './farmReferenceVision';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import {
   canonicalVarietyName,
@@ -81,7 +82,8 @@ async function trainingReferences(excludeReferenceId:string,parcelId?:string){
   return selected;
 }
 
-export async function runBlindVarietyEvaluation(reference:OliveVarietyReference):Promise<OliveVarietyEvaluation>{
+export async function runBlindVarietyEvaluation(reference:OliveVarietyReference,consented=false):Promise<OliveVarietyEvaluation>{
+  if(!consented)throw Error('Godkjenn bruk av referansebilder før blindtest.');
   if(!isSupabaseConfigured)throw new Error('Supabase er ikke konfigurert.');
   if(reference.status!=='confirmed')throw new Error('Bare bekreftede trær kan blindtestes.');
 
@@ -118,10 +120,12 @@ Returner KUN JSON:
   "neededEvidence":["eventuelle bilder/organer som mangler"]
 }`;
 
-  const images=[
-    ...testUrls.map((url,index)=>({url:String(url),mimeType:'image/jpeg',label:'UKJENT TESTTRE · bilde '+(index+1)})),
-    ...training.map(item=>({url:item.url,mimeType:'image/jpeg',label:item.label})),
-  ];
+  const prepared=await prepareFarmReferenceVision([
+    ...testUrls.map((url,index)=>({value:String(url),label:'UKJENT TESTTRE · bilde '+(index+1)})),
+    ...training.map(item=>({value:item.url,label:item.label})),
+  ],consented);
+  const images=prepared.images;
+  await prepared.assertOwner();
 
   const {data,error}=await supabase.functions.invoke('olivia-vision',{body:{prompt,images}});
   if(error)throw new Error(error.message||'Blindtest feilet.');
@@ -151,6 +155,7 @@ Returner KUN JSON:
     model_label:'expert-engine-blind-v1',
   };
 
+  await prepared.assertOwner();
   const inserted=await supabase.from('olive_variety_evaluations').insert(row).select('*').single();
   if(inserted.error)throw new Error(inserted.error.message);
   return inserted.data as OliveVarietyEvaluation;
