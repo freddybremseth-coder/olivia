@@ -1,4 +1,6 @@
 import React,{useState} from 'react';
+import InvestmentPortfolioPanel from './InvestmentPortfolioPanel';
+import type {SavedInvestment} from '../services/investmentPortfolio';
 import {calculateInvestment,type InvestmentInput} from '../services/investmentCashflow';
 import {calculateSensitivity,comparableInvestment,neutralSensitivity,snapshotInvestment,type SensitivityInput} from '../services/investmentSensitivity';
 const field='w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm text-white';
@@ -6,7 +8,7 @@ const fmt=(n:number)=>n.toLocaleString('nb-NO',{style:'currency',currency:'EUR'}
 const fields:Array<[keyof SensitivityInput,string]>=[['revenue','Årlige ekstra inntekter'],['savings','Årlige besparelser'],['operatingCost','Årlige ekstra driftskostnader'],['reinvestment','Senere investeringer'],['initialCost','Startinvestering'],['terminalValue','Netto restverdi']];
 type Snapshot={id:string;name:string;input:InvestmentInput};
 const payback=(n:number|null)=>n===null?'Ikke innen perioden':n===0?'År 0':'År '+n;
-export default function InvestmentSensitivityPanel({base}:{base:InvestmentInput}){
+export default function InvestmentSensitivityPanel({base,onLoad}:{base:InvestmentInput;onLoad:(row:SavedInvestment)=>void}){
  const [open,setOpen]=useState(false),[changes,setChanges]=useState(neutralSensitivity),[name,setName]=useState(''),[snapshots,setSnapshots]=useState<Snapshot[]>([]),[sameBasis,setSameBasis]=useState(false);
  const original=calculateInvestment(base),sensitivity=calculateSensitivity(base,changes);
  const canCompare=sameBasis&&snapshots.length>=2&&snapshots.every(s=>comparableInvestment(snapshots[0].input,s.input));
@@ -35,6 +37,7 @@ export default function InvestmentSensitivityPanel({base}:{base:InvestmentInput}
  {snapshots.length>=2&&<><label className="flex gap-2 items-start text-xs text-slate-300"><input type="checkbox" checked={sameBasis} onChange={e=>setSameBasis(e.target.checked)}/> Jeg har kontrollert at alternativene bruker samme starttid, pris- og avgiftsgrunnlag og samme referanse for merinntekter og merkostnader.</label>
  {canCompare?<div className="space-y-1"><p className="text-xs text-slate-400">Differanser mot første øyeblikksbilde ({snapshots[0].name}):</p>{snapshots.slice(1).map(s=>{const x=calculateInvestment(s.input)!,ref=calculateInvestment(snapshots[0].input)!;return <p key={s.id} className="text-sm text-slate-300">{s.name}: nåverdi {fmt(x.npv-ref.npv)} · kapitalbehov {fmt(x.peakFunding-ref.peakFunding)}</p>})}</div>:<p className="text-xs text-amber-300">Direkte differanser krever lik rente og tidshorisont samt din bekreftelse av felles sammenligningsgrunnlag.</p>}</>}
  </section>
+ <InvestmentPortfolioPanel base={base} adjusted={sensitivity?.scenario??null} onLoad={row=>{setChanges(neutralSensitivity());onLoad(row)}}/>
  <p className="text-xs text-slate-500">Manuelle scenarioer, ikke investeringsbeslutninger. Øyeblikksbilder forsvinner når kalkulatoren lukkes eller siden lastes på nytt. Ingen automatisk rangering, investering, prisendring eller bokføring.</p>
  </div>}
  </section>
