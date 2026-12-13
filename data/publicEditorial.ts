@@ -33,7 +33,7 @@ export function navSection(slug: string) {
   return slug==='personvern' ? '' : '/kunnskap-og-boker';
 }
 const topics: Record<string, string> = {
-  'gardsliv':'Livet på landet','familieliv':'Familieliv på gården','olivenproduksjon':'Fra tre til flaske',
+  'gardsliv':'Livet på landet','familieliv':'Familieliv på gården','matglede':'Matglede og oppskrifter','olivenproduksjon':'Fra tre til flaske',
   'regenerativt-landbruk':'Regenerativt landbruk','selvforsyning':'Selvforsyning','var-historie':'Vår historie'
 };
 export function theme(tags: unknown) {
