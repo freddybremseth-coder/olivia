@@ -120,7 +120,8 @@ export async function registerFarmMediaEvidence(input:{
   if(!input.urls.length||!isSupabaseConfigured)return;
   const parcelId=input.parcelId||input.geo?.parcelId||null;
   const rows=input.urls.map((url,index)=>({
-    id:stableMediaId(input.sourceModule,input.sourceRef,index),
+    // Fixed-point captures share a landmark source_ref, but distinct private photos must not overwrite its history.
+    id:input.sourceModule==='fixed_point_check'&&url.startsWith('olivia-private-media:v1/')? 'media:fixed_point_check:'+url:stableMediaId(input.sourceModule,input.sourceRef,index),
     media_url:url,
     media_kind:'photo',
     source_module:input.sourceModule,
