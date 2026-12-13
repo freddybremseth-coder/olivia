@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {buildProjectLog,projectLogLabels,type ProjectLog,type ProjectLogInput,type ProjectLogKind} from '../services/investmentProjectLog';
 import {fetchProjectLog,saveProjectLog} from '../services/investmentProjectLogData';
+import MilestoneCompletionPanel from './MilestoneCompletionPanel';
 import {madridDay} from '../services/soilLabMetrics';
 import type {SavedStrategicPlan} from '../services/strategicInvestmentPlan';
 const field='w-full rounded-lg border border-white/10 bg-black/40 p-2 text-sm text-white';
@@ -35,6 +36,7 @@ export default function InvestmentProjectLogPanel({plan,scenarioId,parcelId,parc
  <button type="button" disabled={busy||retry} className="text-xs underline text-green-300" onClick={()=>setRevision(n=>n+1)}>Oppdater journal</button>
  {historyError?<p role="alert" className="text-xs text-amber-300">{historyError}</p>:!history?<p role="status" className="text-xs text-slate-400">Henter prosjektjournal…</p>:<>
  <p className="text-xs text-slate-400">Viser {history.rows.length} av {history.total} poster. Dato er planlagt eller faktisk, avhengig av type.</p>
+ <MilestoneCompletionPanel rows={history.rows} total={history.total} planId={plan.id} scenarioId={scenarioId} parcelId={parcelId}/>
  {history.rows.map(r=><article key={r.id} className="rounded-lg border border-white/10 p-2 space-y-1"><strong className="text-sm text-white">{r.title}</strong><p className="text-xs text-slate-400">{projectLogLabels[r.kind]} · {r.event_date}</p><p className="text-xs text-slate-300 whitespace-pre-wrap break-words">{r.evidence}</p><p className="text-xs text-slate-500">Registrert {new Date(r.created_at).toLocaleString('no-NO',{timeZone:'Europe/Madrid'})}</p></article>)}</>}
  <p className="text-xs text-slate-500">Ingen automatisk ferdigmarkering, kostnadssummering eller AI-læring. Korrigeringer registreres som ny post med referanse til den tidligere registreringen.</p></div>}
  </section>
