@@ -1,12 +1,17 @@
 import {parseFieldMediaReference} from './privateFieldMediaReference';
-type ImagePayload={data:string;mimeType:string;label:string}|{url:string;mimeType:string;label:string};
+export type ImagePayload={data:string;mimeType:string;label:string}|{url:string;mimeType:string;label:string};
 type PrivateReader=(reference:string)=>Promise<{blob:Blob;ownerId:string}>;
 const supported=new Set(['image/jpeg','image/png','image/webp','image/gif']);
 export async function prepareConsentedPruningVision(before:string[],after:string[],consented:boolean,ownerId:string,read:PrivateReader,assertOwner:()=>Promise<void>):Promise<ImagePayload[]>{
  if(!consented||!ownerId)throw Error('Godkjenn bildeanalyse før bilder hentes for AI.');
  if(!before.length||!after.length)throw Error('Før- og etterbilder kreves.');
  const selected=[...before.slice(0,3).map((value,index)=>({value,label:'FØR · bilde '+(index+1)})),...after.slice(0,3).map((value,index)=>({value,label:'ETTER · bilde '+(index+1)}))];
- const payload:ImagePayload[]=[];let total=0;
+ return prepareConsentedReferenceImages(selected,consented,ownerId,read,assertOwner);
+}
+export async function prepareConsentedReferenceImages(selected:{value:string;label:string}[],consented:boolean,ownerId:string,read:PrivateReader,assertOwner:()=>Promise<void>,initialBase64Length=0):Promise<ImagePayload[]>{
+ if(!consented||!ownerId)throw Error('Godkjenn bildeanalyse før bilder hentes for AI.');
+ if(!selected.length||selected.length>9||!Number.isSafeInteger(initialBase64Length)||initialBase64Length<0||initialBase64Length>16000000)throw Error('Ugyldig bildegrunnlag.');
+ const payload:ImagePayload[]=[];let total=initialBase64Length;
  for(const {value,label} of selected){
   await assertOwner();
   const parsed=parseFieldMediaReference(value);

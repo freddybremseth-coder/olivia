@@ -1,3 +1,4 @@
+import {prepareFarmReferenceVision} from './farmReferenceVision';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import {
   canonicalVarietyName,
@@ -81,7 +82,8 @@ async function trainingReferences(excludeReferenceId:string,parcelId?:string){
   return selected;
 }
 
-export async function runBlindVarietyEvaluation(reference:OliveVarietyReference):Promise<OliveVarietyEvaluation>{
+export async function runBlindVarietyEvaluation(reference:OliveVarietyReference,consented=false):Promise<OliveVarietyEvaluation>{
+  if(!consented)throw Error('Godkjenn bruk av referansebilder før blindtest.');
   if(!isSupabaseConfigured)throw new Error('Supabase er ikke konfigurert.');
   if(reference.status!=='confirmed')throw new Error('Bare bekreftede trær kan blindtestes.');
 
@@ -93,6 +95,9 @@ export async function runBlindVarietyEvaluation(reference:OliveVarietyReference)
   const testUrls=Array.isArray(reference.image_urls)?reference.image_urls.filter(Boolean).slice(0,3):[];
   if(!testUrls.length)throw new Error('Referansen mangler bilder.');
 
+  const {data:sessionUser,error:sessionError}=await supabase.auth.getUser();
+  const ownerId=sessionUser.user?.id;
+  if(sessionError||!ownerId)throw Error('Innlogging må bekreftes før blindtest.');
   const training=await trainingReferences(reference.id,reference.parcel_id||undefined);
   const prompt=`Du er en blind evaluator for olivensorter. FASITEN til testtreet er med vilje skjult.
 
@@ -118,10 +123,12 @@ Returner KUN JSON:
   "neededEvidence":["eventuelle bilder/organer som mangler"]
 }`;
 
-  const images=[
-    ...testUrls.map((url,index)=>({url:String(url),mimeType:'image/jpeg',label:'UKJENT TESTTRE · bilde '+(index+1)})),
-    ...training.map(item=>({url:item.url,mimeType:'image/jpeg',label:item.label})),
-  ];
+  const prepared=await prepareFarmReferenceVision([
+    ...testUrls.map((url,index)=>({value:String(url),label:'UKJENT TESTTRE · bilde '+(index+1)})),
+    ...training.map(item=>({value:item.url,label:item.label})),
+  ],consented,0,ownerId);
+  const images=prepared.images;
+  await prepared.assertOwner();
 
   const {data,error}=await supabase.functions.invoke('olivia-vision',{body:{prompt,images}});
   if(error)throw new Error(error.message||'Blindtest feilet.');
@@ -151,6 +158,7 @@ Returner KUN JSON:
     model_label:'expert-engine-blind-v1',
   };
 
+  await prepared.assertOwner();
   const inserted=await supabase.from('olive_variety_evaluations').insert(row).select('*').single();
   if(inserted.error)throw new Error(inserted.error.message);
   return inserted.data as OliveVarietyEvaluation;

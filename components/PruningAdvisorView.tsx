@@ -124,6 +124,7 @@ const PruningAdvisorView: React.FC = () => {
   const [showCamera, setShowCamera] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [useReferenceImages,setUseReferenceImages]=useState(false);
   const [isSavingHistory, setIsSavingHistory] = useState(false);
   const [isSavingTask, setIsSavingTask] = useState(false);
   const [historySaved, setHistorySaved] = useState(false);
@@ -312,6 +313,8 @@ const PruningAdvisorView: React.FC = () => {
       setError('Bildene kunne ikke klargjøres for analyse. Prøv å laste dem opp på nytt.');
       return;
     }
+    const approvedReferenceImages=useReferenceImages;
+    setUseReferenceImages(false);
     setIsAnalyzing(true);
     setPlan(null);
     setError(null);
@@ -327,7 +330,7 @@ const PruningAdvisorView: React.FC = () => {
       const names=['Driftsjournal','Læringshistorikk','Romlig historikk'];
       const analysisContext=results.map((r,i)=>r.status==='fulfilled'?r.value:names[i]+' utilgjengelig ved analysestart. Ikke tolk dette som fravær av data.').filter(Boolean).join('\n\n');
       setFarmContext(analysisContext);
-      const raw = await geminiService.analyzePruning(base64List, language, analysisContext, analysisParcelId);
+      const raw = await geminiService.analyzePruning(base64List, language, analysisContext, analysisParcelId, approvedReferenceImages);
       const normalized = normalizePlan(raw);
       setPlan(normalized);
       const uncertainties=Array.from(new Set([
@@ -512,6 +515,7 @@ const PruningAdvisorView: React.FC = () => {
   };
 
   const reset = () => {
+    setUseReferenceImages(false);
     setImages([]);
     setPlan(null);
     setLastAssessmentId(null);
@@ -710,6 +714,7 @@ const PruningAdvisorView: React.FC = () => {
 
           <div className="rounded-2xl border border-blue-500/20 bg-blue-500/10 p-4 text-xs text-blue-100 leading-relaxed"><p className="font-bold text-white mb-2">For presise snittpunkter</p><p>Ta heltrebilde rett forfra med god avstand. Ta også sidebilde og nærbilde av hovedgreiner. AI bør ikke brukes alene for harde kutt i gamle trær.</p></div>
 
+          <label className="flex items-start gap-3 text-xs text-slate-400 rounded-xl border border-white/10 p-3 mb-3"><input type="checkbox" checked={useReferenceImages} disabled={isAnalyzing} onChange={e=>setUseReferenceImages(e.target.checked)}/><span>Bruk også lagrede sortsreferanser i denne analysen. Ved behov sendes inntil seks referansebilder med sort, kvalitetsmerking og eventuelt trenavn til tillatte AI-leverandører, inkludert eventuell reserveleverandør. Uten godkjenning brukes ikke lagrede referansebilder i AI-analysen.</span></label>
           <button onClick={analyze} disabled={!images.length || isAnalyzing} className="w-full bg-green-500 hover:bg-green-400 disabled:opacity-40 text-black font-bold py-4 rounded-2xl flex items-center justify-center gap-2"><Scissors size={18} /> Analyser beskjæring</button>
         </div>
 

@@ -158,6 +158,7 @@ const FieldConsultantView: React.FC = () => {
   const [language, setLanguage] = useState<Language>('no');
   const [showCamera, setShowCamera] = useState(true);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [useReferenceImages,setUseReferenceImages]=useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -340,6 +341,8 @@ const FieldConsultantView: React.FC = () => {
       setError('Bildene kunne ikke klargjøres for analyse. Prøv å laste dem opp på nytt.');
       return;
     }
+    const approvedReferenceImages=useReferenceImages;
+    setUseReferenceImages(false);
     setIsAnalyzing(true);
     setError(null);
     setAnalysis(null);
@@ -353,7 +356,7 @@ const FieldConsultantView: React.FC = () => {
       const names=['Driftsjournal','Læringshistorikk','Romlig historikk'];
       const analysisContext=results.map((r,i)=>r.status==='fulfilled'?r.value:names[i]+' utilgjengelig ved analysestart. Ikke tolk dette som fravær av data.').filter(Boolean).join('\n\n');
       setFarmContext(analysisContext);
-      const raw = await geminiService.analyzeComprehensive(base64List, language, analysisContext, analysisParcelId);
+      const raw = await geminiService.analyzeComprehensive(base64List, language, analysisContext, analysisParcelId, approvedReferenceImages);
       const normalized = normalizeAnalysis(raw);
       setAnalysis(normalized);
       setReferenceVariety(normalized.inspection?.varietyAssessment.bestCandidate==='Ukjent sort'?'':(normalized.inspection?.varietyAssessment.bestCandidate||normalized.diagnosis.variety||''));
@@ -465,6 +468,7 @@ const FieldConsultantView: React.FC = () => {
   };
 
   const reset = () => {
+    setUseReferenceImages(false);
     setImages([]);
     setAnalysis(null);
     setLastAssessmentId(null);
@@ -589,6 +593,7 @@ const FieldConsultantView: React.FC = () => {
             <p>1 heltrebilde, 1 bilde av stamme/hovedgreiner, 1 nærbilde av bladverk, og gjerne frukt/skudd eller skade. Da slipper du “0 treff” og får mer presise tiltak.</p>
           </div>
 
+          <label className="flex items-start gap-3 text-xs text-slate-400 rounded-xl border border-white/10 p-3 mb-3"><input type="checkbox" checked={useReferenceImages} disabled={isAnalyzing} onChange={e=>setUseReferenceImages(e.target.checked)}/><span>Bruk også lagrede sortsreferanser i denne analysen. Ved behov sendes inntil seks referansebilder med sort, kvalitetsmerking og eventuelt trenavn til tillatte AI-leverandører, inkludert eventuell reserveleverandør. Uten godkjenning brukes ikke lagrede referansebilder i AI-analysen.</span></label>
           <button onClick={runAnalysis} disabled={!images.length || isAnalyzing} className="w-full bg-green-500 hover:bg-green-400 disabled:opacity-40 text-black font-bold py-4 rounded-2xl flex items-center justify-center gap-2"><Sparkles size={18} /> Start smart analyse</button>
         </div>
 

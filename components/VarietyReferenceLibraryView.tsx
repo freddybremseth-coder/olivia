@@ -1,3 +1,5 @@
+import InternalFarmImage from './InternalFarmImage';
+import {parseFieldMediaReference} from '../services/privateFieldMediaReference';
 import React,{useEffect,useMemo,useState} from 'react';
 import {
   AlertTriangle,BookOpen,CheckCircle2,Edit3,Image as ImageIcon,Leaf,
@@ -144,9 +146,10 @@ const VarietyReferenceLibraryView:React.FC<Props>=({parcels})=>{
   };
 
   const runBlindTest=async(row:OliveVarietyReference)=>{
+    if(evaluatingId||!window.confirm('Godkjenner du at inntil tre testbilder og seks andre referansebilder, med sortsmerking på treningsreferansene, sendes til tillatte AI-leverandører inkludert eventuell reserveleverandør?'))return;
     setEvaluatingId(row.id);setError('');
     try{
-      const result=await runBlindVarietyEvaluation(row);
+      const result=await runBlindVarietyEvaluation(row,true);
       setEvaluations(current=>[result,...current]);
     }catch(err:any){
       setError('Blindtest feilet: '+(err?.message||String(err)));
@@ -273,7 +276,7 @@ const VarietyReferenceLibraryView:React.FC<Props>=({parcels})=>{
             <button onClick={()=>openEdit(row)} className="rounded-xl border border-white/10 bg-white/5 p-2.5 text-slate-400 hover:text-white"><Edit3 size={16}/></button>
           </div>
 
-          {Array.isArray(row.image_urls)&&row.image_urls.length>0?<div className="grid grid-cols-3 gap-2 mt-4">{row.image_urls.slice(0,3).map((url,i)=><a key={url+i} href={url} target="_blank" rel="noreferrer" className="overflow-hidden rounded-xl border border-white/10 bg-black/30"><img src={url} alt={row.variety_name+' referanse '+(i+1)} className="h-28 w-full object-cover"/></a>)}</div>:<div className="mt-4 rounded-xl border border-dashed border-white/10 p-4 text-xs text-slate-600 flex items-center gap-2"><ImageIcon size={14}/> Ingen lagrede referansebilder</div>}
+          {Array.isArray(row.image_urls)&&row.image_urls.length>0?<div className="grid grid-cols-3 gap-2 mt-4">{row.image_urls.slice(0,3).map((url,i)=><div key={url+i} className="overflow-hidden rounded-xl border border-white/10 bg-black/30">{parseFieldMediaReference(url).kind==='legacy'?<a href={url} target="_blank" rel="noreferrer"><InternalFarmImage reference={url} alt={row.variety_name+' referanse '+(i+1)} className="h-28 w-full object-cover"/></a>:<InternalFarmImage reference={url} alt={row.variety_name+' referanse '+(i+1)} className="h-28 w-full object-cover"/>}</div>)}</div>:<div className="mt-4 rounded-xl border border-dashed border-white/10 p-4 text-xs text-slate-600 flex items-center gap-2"><ImageIcon size={14}/> Ingen lagrede referansebilder</div>}
 
           <div className="grid grid-cols-2 gap-2 mt-4">
             <Mini label="Bildegrunnlag" value={inspection.imageQuality||'—'}/>

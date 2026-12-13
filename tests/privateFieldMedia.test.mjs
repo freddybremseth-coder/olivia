@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {prepareConsentedPruningVision} from '../services/consentedPruningVision.ts';
+import {prepareConsentedPruningVision,prepareConsentedReferenceImages} from '../services/consentedPruningVision.ts';
 import {privateFieldMediaReference,parseFieldMediaReference,isPrivateFieldImage,canAutomaticallyReviewFieldImages} from '../services/privateFieldMediaReference.ts';
 const path='offline-v1/'+'a'.repeat(64)+'/01-'+'b'.repeat(64)+'.jpg';
 test('private reference is durable and only permits exact known object path',()=>{
@@ -92,4 +92,44 @@ test('pruning outcome opt-in is reset and AI failure does not block human record
  const outcome=readFileSync('services/pruningOutcome.ts','utf8');
  assert.match(outcome,/catch\{\s*input.onAiReviewUnavailable\?\.\(\);\s*\}/);
  assert.match(outcome,/await assertCurrentOwner\(\);\s*await upsertPruningItem\(updated\)/);
+});
+
+test('saved variety reference images require fresh permission and share a bounded payload',async()=>{
+ const ref=privateFieldMediaReference(path);
+ let reads=0;
+ const read=async()=>{reads++;return {blob:new Blob(['test'],{type:'image/jpeg'}),ownerId:'owner'}};
+ const check=async()=>{};
+ const selected=[{value:ref,label:'UKJENT TESTTRE · bilde 1'},{value:'https://example.invalid/ref.jpg',label:'BEKREFTET TRENINGREFERANSE · Picual'}];
+ await assert.rejects(prepareConsentedReferenceImages(selected,false,'owner',read,check),/Godkjenn/);
+ assert.equal(reads,0);
+ const payload=await prepareConsentedReferenceImages(selected,true,'owner',read,check);
+ assert.equal(payload[0].data,'dGVzdA==');
+ assert.equal(payload[0].label,'UKJENT TESTTRE · bilde 1');
+ assert.equal(payload[1].url,selected[1].value);
+ assert.equal(JSON.stringify(payload).includes(ref),false);
+ await assert.rejects(prepareConsentedReferenceImages(selected,true,'owner',read,check,15999999),/for stort/);
+ await assert.rejects(prepareConsentedReferenceImages(Array(10).fill(selected[0]),true,'owner',read,check),/Ugyldig/);
+});
+test('variety writer and image comparisons use private storage and explicit opt-in',()=>{
+ const writer=readFileSync('services/varietyReference.ts','utf8');
+ assert.match(writer,/uploadPrivateFarmImages\(\{images:input.images,sourceModule:'variety_reference',sourceRef:id,ownerId\}\)/);
+ assert.doesNotMatch(writer,/getPublicUrl/);
+ const analysis=readFileSync('services/geminiService.ts','utf8');
+ assert.match(analysis,/if\(!isSupabaseConfigured\|\|!useReferenceImages\)return null/);
+ assert.match(analysis,/prepareFarmReferenceVision\(references.map/);
+ assert.match(analysis,/await prepared.assertOwner\(\)/);
+ const evaluation=readFileSync('services/varietyEvaluation.ts','utf8');
+ assert.match(evaluation,/if\(!consented\)throw/);
+ assert.match(evaluation,/prepareFarmReferenceVision\(\[/);
+ assert.match(evaluation,/await prepared.assertOwner\(\);\s*const inserted/);
+ const library=readFileSync('components/VarietyReferenceLibraryView.tsx','utf8');
+ assert.match(library,/<InternalFarmImage/);
+ assert.match(library,/window.confirm/);
+ assert.match(library,/runBlindVarietyEvaluation\(row,true\)/);
+ for(const path of ['components/FieldConsultantView.tsx','components/PruningAdvisorView.tsx']){
+  const view=readFileSync(path,'utf8');
+  assert.match(view,/\[useReferenceImages,setUseReferenceImages\]=useState\(false\)/);
+  assert.match(view,/const approvedReferenceImages=useReferenceImages;\s*setUseReferenceImages\(false\)/);
+  assert.match(view,/analysisParcelId, approvedReferenceImages\)/);
+ }
 });
