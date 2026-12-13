@@ -37,15 +37,24 @@ begin
  if new.reason is null or length(btrim(new.reason)) not between 1 and 1000 then
   raise exception 'Correction reason required' using errcode='23514';
  end if;
- delete from olivia.investment_milestone_links l
- where l.planned_id=new.planned_id and l.completed_id=new.completed_id
- and l.plan_id=new.plan_id and l.scenario_id=new.scenario_id and l.parcel_id=new.parcel_id
- and l.created_at=new.expected_created_at
- returning l.* into old_link;
- if not found then raise exception 'Active link changed; reload history' using errcode='23514'; end if;
- new.original_link:=to_jsonb(old_link);
+ if tg_when='BEFORE' then
+  select l.* into old_link from olivia.investment_milestone_links l
+  where l.planned_id=new.planned_id and l.completed_id=new.completed_id
+  and l.plan_id=new.plan_id and l.scenario_id=new.scenario_id and l.parcel_id=new.parcel_id
+  and l.created_at=new.expected_created_at for update;
+  if not found then raise exception 'Active link changed; reload history' using errcode='23514'; end if;
+  new.original_link:=to_jsonb(old_link);
+ else
+  delete from olivia.investment_milestone_links l
+  where l.planned_id=new.planned_id and l.completed_id=new.completed_id
+  and l.plan_id=new.plan_id and l.scenario_id=new.scenario_id and l.parcel_id=new.parcel_id
+  and l.created_at=new.expected_created_at and to_jsonb(l)=new.original_link;
+  if not found then raise exception 'Active link changed; reload history' using errcode='23514'; end if;
+ end if;
  return new;
 end $$;
 revoke all on function olivia_private.archive_milestone_correction() from public,anon,authenticated;
 create trigger archive_milestone_correction before insert on olivia.investment_milestone_corrections
+ for each row execute function olivia_private.archive_milestone_correction();
+create trigger release_milestone_correction after insert on olivia.investment_milestone_corrections
  for each row execute function olivia_private.archive_milestone_correction();
