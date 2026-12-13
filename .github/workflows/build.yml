@@ -53,6 +53,10 @@ jobs:
         run: |
           npx esbuild tests/regenerativeMetrics.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-regenerative.test.mjs
           node --test /tmp/olivia-regenerative.test.mjs
+      - name: Test biodiversity field monitoring
+        run: |
+          npx esbuild tests/biodiversityMetrics.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-biodiversity.test.mjs
+          node --test /tmp/olivia-biodiversity.test.mjs
       - name: Verify AI serverless function entrypoints
         run: |
           node --test tests/aiFunctionEntrypoints.test.mjs
