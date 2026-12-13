@@ -16,3 +16,13 @@ test('operational workspace exposes archived experience without opening measurem
 test('both investment AI consent texts disclose configured fallback providers',()=>{
  for(const path of ['components/InvestmentDecisionPanel.tsx','components/ProjectLearningPanel.tsx']) assert.match(source(path),/inkludert eventuell reserveleverandør/);
 });
+test('control shortcut preselects only the requested experience and can fetch an older scoped row',()=>{
+ const daily=source('components/DailyInvestmentOverview.tsx'),operational=source('components/OperationalInvestmentPanel.tsx'),panel=source('components/ProjectLearningPanel.tsx'),data=source('services/investmentProjectLearningData.ts');
+ assert.match(daily,/experienceId:a\.experienceId/);
+ assert.match(operational,/initialExperienceId=\{initialExperienceId\}/);
+ assert.match(panel,/useState\(initialExperienceId\?\?''\)/);
+ assert.match(panel,/fetchProjectLearning\(scope\.plan_id,scope\.scenario_id,scope\.parcel_id,initialExperienceId\)/);
+ assert.match(panel,/history\.targetUnavailable/);
+ assert.match(data,/\.eq\('plan_id',planId\)\.eq\('scenario_id',scenarioId\)\.eq\('parcel_id',parcelId\)\.eq\('id',includeId\)/);
+ assert.match(data,/target\.data\.id!==includeId/);
+});
