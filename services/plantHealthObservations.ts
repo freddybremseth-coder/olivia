@@ -22,3 +22,12 @@ export async function savePlantHealthObservation(observation:PlantHealthObservat
  if(readError||!data)throw Error('Lagring kunne ikke bekreftes. Prøv igjen med samme observasjon.');
  if(!samePlantObservation(observation,data as PlantHealthObservation))throw Error('Observasjons-ID finnes allerede med annet innhold. Ingen overskriving utført.');
 }
+
+export async function fetchPlantHealthDailyBasis(){
+ const [observations,parcels]=await Promise.all([
+  fetchPlantHealthObservations(),
+  supabase.from('parcels').select('id,name').order('name').limit(1000)
+ ]);
+ if(parcels.error||!parcels.data||parcels.data.length>=1000)throw Error('Kunne ikke bekrefte fullstendig parsellgrunnlag.');
+ return {observations,parcels:parcels.data.map(p=>({id:String(p.id),name:String(p.name||p.id)}))};
+}
