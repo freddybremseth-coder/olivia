@@ -141,6 +141,8 @@ const PruningAdvisorView: React.FC = () => {
   const [outcomeAfterImages,setOutcomeAfterImages]=useState<string[]>([]);
   const [outcomeStepFeedback,setOutcomeStepFeedback]=useState<Record<number,{status?:PruningStepFeedbackStatus;note?:string}>>({});
   const [isSavingOutcome,setIsSavingOutcome]=useState(false);
+  const [outcomeAiConsent,setOutcomeAiConsent]=useState(false);
+  const outcomeSaveLock=useRef(false);
   const [geoContext,setGeoContext]=useState<FarmGeoContext|null>(null);
   const [isLocating,setIsLocating]=useState(false);
   const [parcelSelectionSource,setParcelSelectionSource]=useState<'none'|'manual'|'geo'>('none');
@@ -425,6 +427,7 @@ const PruningAdvisorView: React.FC = () => {
   };
 
   const openOutcome=(item:PruningHistoryItem)=>{
+    setOutcomeAiConsent(false);
     setOutcomeItem(item);
     const existing=item.executionStatus;
     setOutcomeStatus(existing==='partly_completed'||existing==='cancelled'||existing==='completed'?existing:'completed');
@@ -445,6 +448,7 @@ const PruningAdvisorView: React.FC = () => {
       const remaining=3-outcomeAfterImages.length;
       if(remaining<=0){setError('Maks 3 etterbilder per fasit.');return;}
       const dataUrls=await filesToResizedDataUrls(Array.from(files).slice(0,remaining),{maxDim:1280,quality:0.74});
+      setOutcomeAiConsent(false);
       setOutcomeAfterImages(current=>[...current,...dataUrls].slice(0,3));
     }catch(err:any){
       setError('Kunne ikke lese etterbilder: '+(err?.message||String(err)));
@@ -454,7 +458,7 @@ const PruningAdvisorView: React.FC = () => {
   };
 
   const saveOutcome=async()=>{
-    if(!outcomeItem)return;
+    if(!outcomeItem||outcomeSaveLock.current)return;
     const stepFeedback:PruningStepFeedback[]=(outcomeItem.plan?.pruningSteps||[]).flatMap((step,index)=>{
       const entry=outcomeStepFeedback[index];
       if(!entry?.status)return[];
@@ -469,7 +473,9 @@ const PruningAdvisorView: React.FC = () => {
       setError('Beskriv hva som faktisk ble gjort når jobben registreres som delvis utført.');
       return;
     }
+    outcomeSaveLock.current=true;
     setIsSavingOutcome(true);setError(null);
+    let aiUnavailable=false;
     try{
       const updated=await savePruningOutcome(outcomeItem,{
         executionStatus:outcomeStatus,
@@ -478,15 +484,19 @@ const PruningAdvisorView: React.FC = () => {
         outcomeNotes,
         stepFeedback,
         afterImageDataUrls:outcomeAfterImages,
+        requestAiReview:outcomeAiConsent&&outcomeStatus!=='cancelled',
+        onAiReviewUnavailable:()=>{aiUnavailable=true;},
       });
       setHistory(current=>current.map(item=>item.id===updated.id?updated:item));
       setOutcomeItem(null);
       setOutcomeAfterImages([]);
+      setOutcomeAiConsent(false);
+      if(aiUnavailable)setError('Beskjæringsfasit lagret. AI-etterkontrollen kunne ikke gjennomføres.');
       window.dispatchEvent(new CustomEvent('olivia:farm-truth-updated'));
     }catch(err:any){
       setError('Kunne ikke lagre beskjæringsfasit: '+(err?.message||String(err)));
     }finally{
-      setIsSavingOutcome(false);
+      outcomeSaveLock.current=false;setIsSavingOutcome(false);
     }
   };
 
@@ -542,7 +552,7 @@ const PruningAdvisorView: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-5">
             <label className="text-xs text-slate-400">Status
-              <select value={outcomeStatus} onChange={e=>setOutcomeStatus(e.target.value as Exclude<PruningExecutionStatus,'planned'>)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/35 px-3 py-2.5 text-sm text-white">
+              <select value={outcomeStatus} disabled={isSavingOutcome} onChange={e=>{setOutcomeAiConsent(false);setOutcomeStatus(e.target.value as Exclude<PruningExecutionStatus,'planned'>)}} className="mt-1 w-full rounded-xl border border-white/10 bg-black/35 px-3 py-2.5 text-sm text-white">
                 <option value="completed">Utført</option>
                 <option value="partly_completed">Delvis utført</option>
                 <option value="cancelled">Avlyst / ikke utført</option>
@@ -591,25 +601,26 @@ const PruningAdvisorView: React.FC = () => {
           </div>
 
           <div className="mt-5">
-            <input ref={outcomeFileInputRef} type="file" accept="image/*" multiple onChange={handleOutcomeImageUpload} className="hidden"/>
+            <input ref={outcomeFileInputRef} type="file" accept="image/*" multiple disabled={isSavingOutcome} onChange={handleOutcomeImageUpload} className="hidden"/>
             <div className="flex items-center justify-between gap-3">
               <div><p className="text-xs font-bold text-white">Etterbilder</p><p className="text-[10px] text-slate-500">Valgfritt, maks 3. Gir Olivia før/etter-grunnlag.</p></div>
-              <button onClick={()=>outcomeFileInputRef.current?.click()} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300 flex items-center gap-2"><Upload size={13}/> Legg til</button>
+              <button disabled={isSavingOutcome} onClick={()=>outcomeFileInputRef.current?.click()} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300 flex items-center gap-2"><Upload size={13}/> Legg til</button>
             </div>
-            {[...(outcomeItem.images||[]),...(outcomeItem.afterImages||[])].some(value=>parseFieldMediaReference(value).kind==='private')&&<p className="text-xs text-amber-300">Private bilder vises kun i Olivia. Automatisk AI-etterkontroll av private bilder er foreløpig ikke aktivert; du kan fortsatt registrere menneskelig beskjæringsfasit.</p>}
+            {[...(outcomeItem.images||[]),...(outcomeItem.afterImages||[])].some(value=>parseFieldMediaReference(value).kind==='private')&&<p className="text-xs text-amber-300">Private bilder krever autorisert tilgang. De sendes til AI bare når du aktivt godkjenner det nedenfor. Nye etterbilder lagres fortsatt i eksisterende bildelager.</p>}
             {(outcomeItem.afterImages?.length||0)>0&&<div className="mt-3">
               <p className="text-[9px] uppercase tracking-widest font-black text-slate-500 mb-2">Lagrede etterbilder</p>
               <div className="grid grid-cols-3 gap-2">{(outcomeItem.afterImages||[]).slice(-3).map((img,index)=><div key={img+index} className="overflow-hidden rounded-xl border border-white/10">{parseFieldMediaReference(img).kind==='legacy'?<a href={img} target="_blank" rel="noreferrer"><InternalFarmImage reference={img} alt="Lagret etterbilde" className="h-28 w-full object-cover"/></a>:<InternalFarmImage reference={img} alt="Lagret etterbilde" className="h-28 w-full object-cover"/>}</div>)}</div>
             </div>}
             {outcomeAfterImages.length>0&&<div className="mt-3">
               <p className="text-[9px] uppercase tracking-widest font-black text-purple-300 mb-2">Nye etterbilder</p>
-              <div className="grid grid-cols-3 gap-2">{outcomeAfterImages.map((img,index)=><div key={index} className="relative overflow-hidden rounded-xl border border-white/10"><img src={img} className="h-28 w-full object-cover"/><button onClick={()=>setOutcomeAfterImages(current=>current.filter((_,i)=>i!==index))} className="absolute top-1 right-1 rounded-full bg-black/70 p-1 text-white"><X size={12}/></button></div>)}</div>
+              <div className="grid grid-cols-3 gap-2">{outcomeAfterImages.map((img,index)=><div key={index} className="relative overflow-hidden rounded-xl border border-white/10"><img src={img} className="h-28 w-full object-cover"/><button disabled={isSavingOutcome} onClick={()=>{setOutcomeAiConsent(false);setOutcomeAfterImages(current=>current.filter((_,i)=>i!==index))}} className="absolute top-1 right-1 rounded-full bg-black/70 p-1 text-white"><X size={12}/></button></div>)}</div>
             </div>}
           </div>
 
+          {outcomeStatus!=='cancelled'&&(outcomeItem.images||[]).length>0&&((outcomeItem.afterImages||[]).length+outcomeAfterImages.length)>0&&<label className="mt-4 flex items-start gap-3 text-xs text-slate-300 rounded-xl border border-white/10 p-3"><input type="checkbox" checked={outcomeAiConsent} disabled={isSavingOutcome} onChange={e=>setOutcomeAiConsent(e.target.checked)}/><span>Jeg godkjenner valgfri AI-etterkontroll. Inntil tre førbilder, tre etterbilder og beskjæringsplanen sendes til tillatte AI-leverandører, inkludert eventuell reserveleverandør. Private bilder sendes som bildedata, ikke offentlig lenke. Fasit kan lagres uten AI.</span></label>}
           {outcomeItem.outcomeAiReview&&<div className="mt-5 rounded-2xl border border-cyan-500/15 bg-cyan-500/[0.035] p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <div><p className="text-[9px] uppercase tracking-widest font-black text-cyan-300">Visuell etterkontroll · AI</p><p className="text-xs font-bold text-white mt-1">Observasjon, ikke gårdsfasit</p></div>
+              <div><p className="text-[9px] uppercase tracking-widest font-black text-cyan-300">Tidligere visuell etterkontroll · AI</p><p className="text-xs font-bold text-white mt-1">Observasjon, ikke gårdsfasit</p></div>
               <span className="rounded-full border border-white/10 px-2 py-0.5 text-[9px] font-black text-slate-400">{outcomeItem.outcomeAiReview.confidence}% · {qualityLabel(outcomeItem.outcomeAiReview.observationQuality)}</span>
             </div>
             <p className="text-xs text-slate-300 mt-3">{outcomeItem.outcomeAiReview.summary}</p>
