@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Bug,
@@ -41,6 +41,8 @@ import {
   syncQueuedFieldObservation,
   type QueuedFieldObservation,
 } from '../services/fieldOfflineQueue';
+import {fieldSessionGate} from '../services/fieldSessionSafety';
+import {useInvestmentDraftGuard,guardInvestmentNavigation} from '../services/investmentDraftGuard';
 import DonaAnnaBrandMark from './DonaAnnaBrandMark';
 import {
   fetchFarmIssues,
@@ -157,6 +159,8 @@ const FieldObservationsView: React.FC<FieldObservationsViewProps> = ({ parcels =
     return treeGroups.filter(group => group.zone_id === form.zone_id);
   }, [form.zone_id, treeGroups]);
 
+  const saveLock=useRef(false);
+  useInvestmentDraftGuard(isFormOpen&&!!(form.title?.trim()||form.notes?.trim()||selectedImageFiles.length),isSaving,false);
   const refreshOfflineQueue=async()=>{
     try{const status=await fieldQueueStatus();setOfflineQueueCount(status.pending);setUnassignedCount(status.unassigned);}
     catch(err){setOfflineQueueCount(null);setUnassignedCount(null);console.warn('[FieldObservationsView] offline queue count',err);}
@@ -371,6 +375,7 @@ const FieldObservationsView: React.FC<FieldObservationsViewProps> = ({ parcels =
   };
 
   const openNewObservation=()=>{
+    if(!guardInvestmentNavigation())return;
     const activeGeo=loadActiveFarmGeo();
     setGeoContext(activeGeo?.geo||null);
     setParcelSelectionSource(activeGeo?.geo.parcelId?'geo':'none');
@@ -382,6 +387,7 @@ const FieldObservationsView: React.FC<FieldObservationsViewProps> = ({ parcels =
   };
 
   const openIssueFollowUp=(issue:FarmIssue)=>{
+    if(!guardInvestmentNavigation())return;
     resetForm();
     setActiveView('observations');
     setLinkedIssueId(issue.id);
@@ -429,11 +435,15 @@ const FieldObservationsView: React.FC<FieldObservationsViewProps> = ({ parcels =
   };
 
   const handleSave = async () => {
+    if(saveLock.current)return;
     if (!form.title?.trim() || !form.category) {
       setErrorMessage('Skriv inn en tydelig tittel og velg kategori før du lagrer.');
       return;
     }
 
+    let release:()=>void;
+    try{release=fieldSessionGate.beginActivity();}catch(error){setErrorMessage(error instanceof Error?error.message:'Utlogging pågår.');return;}
+    saveLock.current=true;
     setIsSaving(true);
     setErrorMessage(null);
     setSyncMessage('');
@@ -537,7 +547,7 @@ const FieldObservationsView: React.FC<FieldObservationsViewProps> = ({ parcels =
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Kunne ikke lagre observasjonen lokalt.');
     } finally {
-      setIsSaving(false);
+      saveLock.current=false;release();setIsSaving(false);
     }
   };
 
@@ -603,7 +613,7 @@ const FieldObservationsView: React.FC<FieldObservationsViewProps> = ({ parcels =
           <Camera className="mx-auto text-[#d9b657] mb-3" size={34} />
           <h4 className="text-white font-bold text-lg">Ingen feltobservasjoner ennå</h4>
           <p className="text-sm text-slate-400 mt-2 max-w-xl mx-auto leading-relaxed">Legg inn første observasjon fra gården. Bilder lastes til Supabase Storage og observasjonen lagres i `olivia.farm_observations`.</p>
-          <button onClick={() => setIsFormOpen(true)} className="mt-5 bg-[#d9b657] hover:bg-[#f0cf70] text-black px-5 py-3 rounded-2xl font-bold inline-flex items-center gap-2"><Plus size={18} /> Ny observasjon</button>
+          <button onClick={() => openNewObservation()} className="mt-5 bg-[#d9b657] hover:bg-[#f0cf70] text-black px-5 py-3 rounded-2xl font-bold inline-flex items-center gap-2"><Plus size={18} /> Ny observasjon</button>
         </div>
       )}
 
@@ -678,7 +688,7 @@ const FieldObservationsView: React.FC<FieldObservationsViewProps> = ({ parcels =
       {isFormOpen && (
         <div className="fixed inset-0 z-[2000] flex items-end md:items-center justify-center p-0 md:p-4 bg-black/80 backdrop-blur-md">
           <div className="glass w-full md:max-w-3xl rounded-t-[2.5rem] md:rounded-[2.5rem] p-6 md:p-8 border border-white/20 shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto">
-            <div className="flex justify-between items-start gap-4"><div><p className="text-[10px] font-bold uppercase tracking-[0.35em] text-[#d9b657]">Supabase · feltdata</p><h3 className="text-2xl font-bold text-white mt-1">{linkedIssueId?'Ny kontroll':'Ny feltobservasjon'}</h3><p className="text-xs text-slate-500 mt-1">{linkedIssueId?'Denne observasjonen kobles til eksisterende oppfølgingssak.':'Dokumenter faktisk observasjon fra gården.'}</p></div><button onClick={() => { resetForm(); setIsFormOpen(false); }} className="p-2 text-slate-400 hover:text-white"><X size={24} /></button></div>
+            <div className="flex justify-between items-start gap-4"><div><p className="text-[10px] font-bold uppercase tracking-[0.35em] text-[#d9b657]">Supabase · feltdata</p><h3 className="text-2xl font-bold text-white mt-1">{linkedIssueId?'Ny kontroll':'Ny feltobservasjon'}</h3><p className="text-xs text-slate-500 mt-1">{linkedIssueId?'Denne observasjonen kobles til eksisterende oppfølgingssak.':'Dokumenter faktisk observasjon fra gården.'}</p></div><button onClick={() => { if(guardInvestmentNavigation()){resetForm(); setIsFormOpen(false);} }} className="p-2 text-slate-400 hover:text-white"><X size={24} /></button></div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <Field label="Parsell" help="Velg parsell manuelt, eller la GPS foreslå den."><select className="w-full bg-black/40 border border-white/10 rounded-2xl px-4 py-3 text-white focus:outline-none focus:border-[#d9b657]/60" value={form.parcel_id || ''} onChange={event => {
