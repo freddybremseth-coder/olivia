@@ -1,3 +1,4 @@
+import {fieldSessionGate,fieldLogoutMessage} from './services/fieldSessionSafety';
 import {guardInvestmentNavigation} from './services/investmentDraftGuard';
 import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import LandingPage from './components/PublicB2BLandingPage';
@@ -348,7 +349,20 @@ const App: React.FC = () => {
     activateTab(navigationRef.current, storedUser); setShowLogin(false);
   };
 
-  const handleLogout = async () => { await authSignOut(); setIsLoggedIn(false); setIsAdmin(false); setUser(OLIVIA_FALLBACK_USER); setParcels(EMPTY_OLIVIA_PARCELS); setSelectedParcel(null); setActiveTab('dashboard'); };
+  const handleLogout = async () => {
+    if(!guardInvestmentNavigation())return;
+    const release=fieldSessionGate.beginLogout();
+    if(!release){window.alert('Feltlagring eller synkronisering pågår. Prøv utlogging etter at den er avsluttet.');return;}
+    try{
+      if(effectivePortalMode==='olivia'){
+        let pending:number|null=null,unassigned:number|null=null;
+        try{const {fieldQueueStatus}=await import('./services/fieldOfflineQueue');const status=await fieldQueueStatus();pending=status.pending;unassigned=status.unassigned;}catch{}
+        const warning=fieldLogoutMessage(pending,unassigned);
+        if(warning&&!window.confirm(warning))return;
+      }
+      await authSignOut(); setIsLoggedIn(false); setIsAdmin(false); setUser(OLIVIA_FALLBACK_USER); setParcels(EMPTY_OLIVIA_PARCELS); setSelectedParcel(null); setActiveTab('dashboard');
+    }finally{release();}
+  };
   const updateLanguage = (newLang: Language) => { setLanguage(newLang); };
   const openLogin = (mode: 'login' | 'register' = 'login', targetTab = 'dashboard') => { setShowPublicSite(false); const targetPath = pathForTargetTab(targetTab); if (typeof window !== 'undefined' && window.location.pathname !== targetPath) window.history.pushState({}, '', targetPath); navigationRef.current = targetTab; setPostLoginTab(targetTab); setPortalMode(targetTab === 'b2b_portal' ? 'b2b' : 'olivia'); setLoginDefaultMode(mode); setShowLogin(true); };
   const openApp = (mode: 'login' | 'register' = 'login', targetTab = 'dashboard') => { setShowPublicSite(false); const targetPath = pathForTargetTab(targetTab); if (typeof window !== 'undefined' && window.location.pathname !== targetPath) window.history.pushState({}, '', targetPath); navigationRef.current = targetTab; setPostLoginTab(targetTab); setPortalMode(targetTab === 'b2b_portal' ? 'b2b' : 'olivia'); if (isLoggedIn) { activateTab(targetTab); return; } openLogin(mode, targetTab); };
