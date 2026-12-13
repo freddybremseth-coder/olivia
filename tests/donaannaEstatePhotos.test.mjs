@@ -84,3 +84,21 @@ test('visually checked source-to-published photo mapping is unique', () => {
     assert.ok(registry.slice(start, next).includes("original: '" + original + "'"), key + ' wrong source');
   }
 });
+
+test('historical manifest follows reviewed publication registry without claiming fresh verification', () => {
+  const document = JSON.parse(fs.readFileSync('docs/donaanna-garden-image-manifest-2026-11-12.json','utf8'));
+  const mapping = [...registry.matchAll(/(\w+): \{\s*src: `\$\{basePath\}\/([^`]+)`,\s*alt: '([^']+)',\s*caption: '([^']+)',\s*original: '([^']+)'/g)];
+  assert.equal(document.items.length,10);
+  assert.equal(mapping.length,10);
+  for (const row of mapping) {
+    const item = document.items.find(x=>x.registryKey===row[1]);
+    assert.ok(item,'Missing registry key '+row[1]);
+    assert.equal(item.expectedWebPath,'/donaanna/garden-2026/'+row[2]);
+    assert.equal(item.alt,row[3]);
+    assert.equal(item.sourceFile,row[5]);
+    assert.equal(item.publicUrl,null);
+    assert.ok(fs.existsSync('public'+item.expectedWebPath));
+  }
+  assert.equal(document.rightsEvidence,'docs/donaanna-photo-rights-confirmed.md');
+  assert.match(document.verificationNote,/no fresh visual or public URL verification/);
+});
