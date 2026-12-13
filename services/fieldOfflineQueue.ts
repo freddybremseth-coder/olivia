@@ -1,3 +1,4 @@
+import {partitionFieldQueue,committedLocalTransaction} from './fieldOfflineReliability';
 import { supabase } from './supabaseClient';
 import type { FarmObservation } from '../types/farmIoT';
 import type { FarmGeoContext } from '../types/farmGeo';
@@ -52,18 +53,11 @@ async function withStore<T>(
   run:(store:IDBObjectStore,resolve:(value:T)=>void,reject:(reason?:unknown)=>void)=>void,
 ):Promise<T>{
   const db=await openDb();
-  return new Promise<T>((resolve,reject)=>{
+  try{
     const tx=db.transaction(STORE,mode);
     const store=tx.objectStore(STORE);
-    let result:T,received=false,settled=false;
-    const ok=(value:T)=>{result=value;received=true;};
-    const fail=(reason?:unknown)=>{if(!settled){settled=true;db.close();reject(reason);}};
-    tx.onabort=()=>fail(tx.error||new Error('Lokal feltkø ble avbrutt.'));
-    tx.onerror=()=>fail(tx.error||new Error('Feil i lokal feltkø.'));
-    tx.oncomplete=()=>{db.close();if(!settled){settled=true;if(received)resolve(result);else reject(new Error('Lokal lagring ikke bekreftet.'));}};
-    try{run(store,ok,fail)}catch(error){try{tx.abort()}catch{}fail(error);}
-
-  });
+    return await committedLocalTransaction<T>(tx,()=>db.close(),(ok,fail)=>run(store,ok,fail));
+  }catch(error){db.close();throw error;}
 }
 
 async function localOwner(){
@@ -78,9 +72,6 @@ async function assertOwner(ownerId?:string,online=false){
   if(error||data.user?.id!==ownerId||await localOwner()!==ownerId)throw Error('Innloggingen kunne ikke bekreftes før synkronisering.');
  }
  return ownerId;
-}
-export function partitionFieldQueue<T extends {ownerId?:string}>(rows:T[],ownerId:string){
- return {own:rows.filter(r=>!!ownerId&&r.ownerId===ownerId),unassigned:rows.filter(r=>!r.ownerId).length};
 }
 export async function queueFieldObservation(item:QueuedFieldObservation){
   await assertOwner(item.ownerId);
