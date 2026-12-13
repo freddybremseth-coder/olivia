@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {REGEN_TITLE,validRegen,regenSeries,percent,type RegenObservation} from '../services/regenerativeMetrics';
 import {fetchRegen,saveRegen} from '../services/regenerativeObservations';
 import BiodiversityPanel from './BiodiversityPanel';
+import CircularFarmPanel from './CircularFarmPanel';
 import type {Parcel} from '../types';
 const cls='w-full rounded-xl border border-white/10 bg-[#181818] p-3 text-white';
 const fmt=(n:number|null)=>n===null?'Ikke undersøkt':n.toLocaleString('no-NO',{maximumFractionDigits:1})+' %';
@@ -73,5 +74,6 @@ export default function RegenerativeView({parcels}:{parcels:Parcel[]}){
  <p className="text-xs text-slate-500">Viser andel av undersøkte punkter, ikke prosent av hele parsellens areal. Ulike steder eller antall punkter blandes ikke. Fravær av erosjonstegn er ikke bevis på fravær av erosjon. Ingen automatisk effektvurdering.</p>
  </section>
  <BiodiversityPanel parcelId={parcel} year={year}/>
+ <CircularFarmPanel parcelId={parcel} year={year}/>
  </section>
 }

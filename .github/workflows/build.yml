@@ -57,6 +57,10 @@ jobs:
         run: |
           npx esbuild tests/biodiversityMetrics.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-biodiversity.test.mjs
           node --test /tmp/olivia-biodiversity.test.mjs
+      - name: Test circular farm events
+        run: |
+          npx esbuild tests/circularFarmMetrics.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-circular-farm.test.mjs
+          node --test /tmp/olivia-circular-farm.test.mjs
       - name: Verify AI serverless function entrypoints
         run: |
           node --test tests/aiFunctionEntrypoints.test.mjs
