@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import InvestmentPerformancePanel from './InvestmentPerformancePanel';
 import InvestmentDecisionPanel from './InvestmentDecisionPanel';
+import OperationalInvestmentPanel from './OperationalInvestmentPanel';
 import {buildStrategicPlan,strategicPlanResult,type StrategicPlan,type SavedStrategicPlan} from '../services/strategicInvestmentPlan';
 import {fetchStrategicPlans,fetchStrategicPlan,saveStrategicPlan} from '../services/strategicInvestmentPlanData';
 import type {PlanEntry} from '../services/investmentPlanner';
@@ -39,6 +40,7 @@ export default function StrategicPlanArchive({entries,funding,confirmed,fundingC
  {history&&<><p className="text-xs text-slate-400">Viser {history.rows.length} av {history.total} versjoner.</p>{history.rows.map(p=><article key={p.id} className="rounded-lg border border-white/10 p-3"><strong className="text-sm text-white">{p.name}</strong><p className="text-xs text-slate-400">{p.created_at.slice(0,10)} · modell {p.model_version}</p><p className="text-xs text-slate-300 whitespace-pre-wrap break-words">{p.notes}</p><button disabled={busy||retry||p.model_version!==1} type="button" className="text-xs underline text-green-300" onClick={()=>void restore(p.id)}>Åpne som arbeidsutkast</button></article>)}</>}
  <InvestmentPerformancePanel plans={history?.rows??[]}/>
  <InvestmentDecisionPanel plans={history?.rows??[]}/>
+ <OperationalInvestmentPanel plans={history?.rows??[]}/>
  </div>}
  </section>
 }
