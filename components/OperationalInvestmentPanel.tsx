@@ -55,9 +55,10 @@ function ProjectContext({planId}:{planId:string}){
  <p className="text-xs text-slate-500">Målegrunnlaget er en midlertidig visning; prosjektjournalen lagres permanent. Registreringer er ikke nødvendigvis tilstrekkelige eller representative. Kalenderår og høstesesong er uavhengige. Startår er ikke faktisk gjennomføringsdato; ingen årsakssammenheng, automatisk kostnadsfordeling, vanning eller AI-overføring.</p>
  </div>
 }
-export default function OperationalInvestmentPanel({plans}:{plans:PlanSummary[]}){
+export default function OperationalInvestmentPanel({plans,fixedPlanId}:{plans:PlanSummary[];fixedPlanId?:string}){
  const [open,setOpen]=useState(false),[id,setId]=useState('');
+ const activeId=fixedPlanId??id;
  return <section className="rounded-xl border border-white/10 p-4 space-y-3"><button type="button" className="w-full flex justify-between text-left font-bold text-white" aria-expanded={open} onClick={()=>setOpen(x=>!x)}>Operasjonelt investeringsgrunnlag <span>{open?'−':'+'}</span></button>
- {open&&<><p className="text-xs text-slate-400">Se faktisk registrert drift før og etter planlagt investering. Gjenbruker Olivias målinger, journaler og sesongsammenligning. Prosjektjournalen lagrer milepæler og observasjonsreferanser separat.</p><label className="block text-xs text-slate-400">Planversjon<select className={field} value={id} onChange={e=>setId(e.target.value)}><option value="">Velg plan</option>{plans.filter(p=>p.model_version===1).map(p=><option key={p.id} value={p.id}>{p.name} · {p.created_at.slice(0,10)}</option>)}</select></label>{!plans.length&&<p className="text-xs text-slate-400">Lagre en utviklingsplan først.</p>}{id&&<ProjectContext key={id} planId={id}/>}</>}
+ {open&&<><p className="text-xs text-slate-400">Se faktisk registrert drift før og etter planlagt investering. Gjenbruker Olivias målinger, journaler og sesongsammenligning. Prosjektjournalen lagrer milepæler og observasjonsreferanser separat.</p>{!fixedPlanId&&<label className="block text-xs text-slate-400">Planversjon<select className={field} value={id} onChange={e=>setId(e.target.value)}><option value="">Velg plan</option>{plans.filter(p=>p.model_version===1).map(p=><option key={p.id} value={p.id}>{p.name} · {p.created_at.slice(0,10)}</option>)}</select></label>}{!plans.length&&<p className="text-xs text-slate-400">Lagre en utviklingsplan først.</p>}{activeId&&plans.some(p=>p.id===activeId&&p.model_version===1)&&<ProjectContext key={activeId} planId={activeId}/>}</>}
  </section>
 }
