@@ -1,3 +1,4 @@
+import {fieldSessionGate} from './fieldSessionSafety';
 import {partitionFieldQueue,committedLocalTransaction} from './fieldOfflineReliability';
 import { supabase } from './supabaseClient';
 import type { FarmObservation } from '../types/farmIoT';
@@ -131,6 +132,8 @@ async function updateQueueItem(id:string,ownerId:string,patch:Partial<QueuedFiel
 
 const activeSync=new Set<string>();
 export async function syncQueuedFieldObservation(requested:QueuedFieldObservation){
+ const release=fieldSessionGate.beginActivity();
+ try{
  const ownerId=await assertOwner(requested.ownerId,true);
  const key=ownerId+':'+requested.id;
  const run=async()=>{
@@ -142,8 +145,9 @@ export async function syncQueuedFieldObservation(requested:QueuedFieldObservatio
    return await syncStoredObservation(stored,ownerId);
   }finally{activeSync.delete(key);}
  };
- if(typeof navigator!=='undefined'&&navigator.locks)return navigator.locks.request('olivia-field:'+key,run);
- return run();
+ if(typeof navigator!=='undefined'&&navigator.locks)return await navigator.locks.request('olivia-field:'+key,run);
+ return await run();
+ }finally{release();}
 }
 async function syncStoredObservation(item:QueuedFieldObservation,ownerId:string){
   let uploadedUrls=item.uploadedUrls||[];
