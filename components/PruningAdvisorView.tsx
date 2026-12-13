@@ -1,4 +1,5 @@
 import InternalFarmImage from './InternalFarmImage';
+import {parseFieldMediaReference} from '../services/privateFieldMediaReference';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -595,9 +596,10 @@ const PruningAdvisorView: React.FC = () => {
               <div><p className="text-xs font-bold text-white">Etterbilder</p><p className="text-[10px] text-slate-500">Valgfritt, maks 3. Gir Olivia før/etter-grunnlag.</p></div>
               <button onClick={()=>outcomeFileInputRef.current?.click()} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300 flex items-center gap-2"><Upload size={13}/> Legg til</button>
             </div>
+            {[...(outcomeItem.images||[]),...(outcomeItem.afterImages||[])].some(value=>parseFieldMediaReference(value).kind==='private')&&<p className="text-xs text-amber-300">Private bilder vises kun i Olivia. Automatisk AI-etterkontroll av private bilder er foreløpig ikke aktivert; du kan fortsatt registrere menneskelig beskjæringsfasit.</p>}
             {(outcomeItem.afterImages?.length||0)>0&&<div className="mt-3">
               <p className="text-[9px] uppercase tracking-widest font-black text-slate-500 mb-2">Lagrede etterbilder</p>
-              <div className="grid grid-cols-3 gap-2">{(outcomeItem.afterImages||[]).slice(-3).map((img,index)=><div key={img+index} className="overflow-hidden rounded-xl border border-white/10"><InternalFarmImage reference={img} alt="Lagret etterbilde" className="h-28 w-full object-cover"/></div>)}</div>
+              <div className="grid grid-cols-3 gap-2">{(outcomeItem.afterImages||[]).slice(-3).map((img,index)=><div key={img+index} className="overflow-hidden rounded-xl border border-white/10">{parseFieldMediaReference(img).kind==='legacy'?<a href={img} target="_blank" rel="noreferrer"><InternalFarmImage reference={img} alt="Lagret etterbilde" className="h-28 w-full object-cover"/></a>:<InternalFarmImage reference={img} alt="Lagret etterbilde" className="h-28 w-full object-cover"/>}</div>)}</div>
             </div>}
             {outcomeAfterImages.length>0&&<div className="mt-3">
               <p className="text-[9px] uppercase tracking-widest font-black text-purple-300 mb-2">Nye etterbilder</p>
