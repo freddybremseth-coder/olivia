@@ -183,6 +183,10 @@ jobs:
         run: |
           npx esbuild tests/fieldOfflineReliability.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-field-offline.test.mjs
           node --test /tmp/olivia-field-offline.test.mjs
+      - name: Test offline field media recovery
+        run: |
+          npx esbuild tests/fieldOfflineMedia.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-field-offline-media.test.mjs
+          node --test /tmp/olivia-field-offline-media.test.mjs
       - name: Verify AI serverless function entrypoints
         run: |
           node --test tests/aiFunctionEntrypoints.test.mjs

@@ -3,7 +3,9 @@ import { supabase } from './supabaseClient';
 import type { FarmObservation } from '../types/farmIoT';
 import type { FarmGeoContext } from '../types/farmGeo';
 import { insertFarmObservation } from './farmIoT';
-import { registerFarmMediaEvidence, uploadDataUrlFarmMedia } from './farmMediaEvidence';
+import { registerFarmMediaEvidence } from './farmMediaEvidence';
+import {uploadOfflineImages} from './fieldOfflineMedia';
+import {FIELD_OBSERVATION_IMAGE_BUCKET} from './fieldObservationStorage';
 import {
   linkObservationToIssue,
   upsertFarmIssueFromObservation,
@@ -24,6 +26,7 @@ export type QueuedFieldObservation={
   observation:Omit<FarmObservation,'id'|'image_urls'>;
   imageDataUrls:string[];
   uploadedUrls?:string[];
+  mediaUploadVersion?:1;
   geo?:FarmGeoContext|null;
   issueDraft?:FarmIssueDraft;
   existingIssueId?:string;
@@ -146,14 +149,30 @@ async function syncStoredObservation(item:QueuedFieldObservation,ownerId:string)
   let uploadedUrls=item.uploadedUrls||[];
   try{
     await assertOwner(ownerId,true);
-    if(!uploadedUrls.length&&item.imageDataUrls.length){
-      uploadedUrls=await uploadDataUrlFarmMedia({
-        images:item.imageDataUrls,
-        sourceModule:'field_observation',
-        sourceRef:item.id,
-        parcelId:item.observation.parcel_id,
+    if(item.imageDataUrls.length>8)throw Error('Maksimalt åtte bilder per feltobservasjon.');
+    const bucket=supabase.storage.from(FIELD_OBSERVATION_IMAGE_BUCKET);
+    if(item.mediaUploadVersion===1||!uploadedUrls.length){
+      // Persist the protocol before any remote write. A retry always uses the same content-addressed paths.
+      if(item.mediaUploadVersion!==1)await updateQueueItem(item.id,ownerId,{mediaUploadVersion:1,uploadedUrls:[]});
+      uploadedUrls=await uploadOfflineImages({ownerId,observationId:item.id,images:item.imageDataUrls,previous:uploadedUrls},{
+        assertOwner:()=>assertOwner(ownerId,true),
+        publicUrl:path=>bucket.getPublicUrl(path).data.publicUrl,
+        upload:async image=>{
+          const {error}=await bucket.upload(image.path,image.blob,{contentType:image.blob.type,cacheControl:'86400',upsert:false});
+          if(error)throw Error('Bildeopplasting ikke bekreftet: '+error.message);
+        },
+        read:async url=>{
+          const response=await fetch(url,{cache:'no-store',credentials:'omit'});
+          if(!response.ok)throw Error('Opplastet bilde ikke tilgjengelig.');
+          return response.blob();
+        },
+        checkpoint:async urls=>{
+          await updateQueueItem(item.id,ownerId,{mediaUploadVersion:1,uploadedUrls:urls});
+          uploadedUrls=urls;
+        },
       });
-      await updateQueueItem(item.id,ownerId,{uploadedUrls});
+    }else if(uploadedUrls.length!==item.imageDataUrls.length){
+      throw Error('Eldre bildehistorikk er ufullstendig. Kontroller registreringen før synkronisering.');
     }
 
     await assertOwner(ownerId,true);
