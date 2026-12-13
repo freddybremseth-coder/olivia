@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import InvestmentSensitivityPanel from './InvestmentSensitivityPanel';
 import {blankInvestmentYear,calculateInvestment,investmentNumber,type AnnualInvestmentInput} from '../services/investmentCashflow';
 const field='w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm text-white';
 const fmt=(n:number)=>n.toLocaleString('nb-NO',{style:'currency',currency:'EUR'});
@@ -30,6 +31,7 @@ export default function InvestmentCashflowPanel({establishmentTotal}:{establishm
  {result.afterPaybackNegative&&<p className="text-sm text-amber-300">Akkumulert kontantstrøm blir negativ igjen etter første tilbakebetaling.</p>}
  <div className="overflow-auto"><table className="w-full text-xs text-left text-slate-300"><thead><tr>{['År','Netto drift og reinvestering','Restverdi','Akkumulert uten restverdi','Nåverdi av årets strøm'].map(x=><th key={x} className="p-2">{x}</th>)}</tr></thead><tbody><tr className="border-t border-white/10"><td className="p-2">0</td><td className="p-2">{fmt(-result.initialCost)}</td><td className="p-2">—</td><td className="p-2">{fmt(-result.initialCost)}</td><td className="p-2">{fmt(-result.initialCost)}</td></tr>{result.rows.map(row=><tr key={row.year} className="border-t border-white/10">{[row.year,fmt(row.net),fmt(row.residual),fmt(row.cumulative),fmt(row.discounted)].map((value,i)=><td key={i} className="p-2 whitespace-nowrap">{value}</td>)}</tr>)}</tbody></table></div>
  </div>}
+ <InvestmentSensitivityPanel base={{initialCost:initial,discountRate:rate,terminalValue:terminal,years}}/>
  <p className="text-xs text-slate-500">Scenario, ikke verifisert lønnsomhet eller investeringsråd. Alle fremtidige strømmer antas ved årsslutt. Restverdi inngår bare i total og nåverdi, ikke tilbakebetaling eller kapitalbehov. Ingen bokføring, lagring, finansiering eller bestilling utføres. Beløpene forsvinner ved ny sideinnlasting.</p>
  </div>}
  </section>
