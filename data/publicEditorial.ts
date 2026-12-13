@@ -104,9 +104,9 @@ export function storyChoice(currentPath = "") {
   </section>`;
 }
 
-export const farmLetter = `<section class="da-letter" id="nyhetsbrev" aria-labelledby="letter-title">
+export const renderFarmLetter = (standalone = false) => `<section class="da-letter" id="nyhetsbrev" aria-label="Brev fra olivenlunden">
   <small>Anna &amp; Freddy · Biar</small>
-  <h2 id="letter-title">Brev fra olivenlunden</h2>
+  ${standalone ? '<h1>Brev fra olivenlunden</h1>' : '<h2>Brev fra olivenlunden</h2>'}
   <p>Hva skjer mellom blomstring og høsting? Få små historier fra gården, oppskrifter og nyheter om oljene og bordolivenene våre.</p>
   <form hidden method="post">
     <label>E-postadresse<input type="email" name="address" required maxlength="254" autocomplete="email" placeholder="din@epost.no"></label>
@@ -118,5 +118,7 @@ export const farmLetter = `<section class="da-letter" id="nyhetsbrev" aria-label
   </form>
   <div role="status" tabindex="-1" aria-live="polite"></div>
   <noscript>Slå på JavaScript for å melde deg på.</noscript>
-  <p class="da-note">Frivillig og uavhengig av avstemningen. Du kan melde deg av i hvert brev. <a href="/personvern">Personvern</a></p>
+  <p class="da-note">Påmeldingen er frivillig. Du kan melde deg av i hvert brev. <a href="/personvern">Personvern</a></p>
 </section>`;
+
+export const farmLetter = renderFarmLetter();

@@ -249,7 +249,7 @@ export default async function handler(
     (familyStory ? '<img class="hero-image" style="object-position:18% center" src="/donaanna/biar/sma-skritt.webp" alt="En liten jente i lys kjole går over den steinete jorda ved et oliventre i Biar." fetchpriority="high">' : image ? '<img class="hero-image" src="' + escapeHtml(photo?.src || image) + '" alt="' + imageAlt + '" fetchpriority="high">' : '') +
     '</div><div class="prose">' + articleMarkup(String(data.markdown || '')) +
     readingLinks(slug,data.tags) + storyChoice("/"+destination+"/"+slug) +
-    ((destination === "blogg" && slug === "bordoliven-olivia-os") ? farmLetter : "") +
+    farmLetter +
     '<aside class="author-card"><strong>Om Doña Anna</strong><p>Anna og Freddy Bremseth driver Doña Anna sammen i Biar, Alicante. <a href="/om-dona-anna">Les om gården</a> eller <a href="/livet-pa-landet#freddy">bli kjent med Freddy og bøkene hans</a>.</p></aside>' +
     '<section class="next"><h2>Hva vil du gjøre videre?</h2><p>Vil du bli bedre kjent med olivenoljen, eller har du lyst til å komme på besøk i Biar?</p><div class="next-links"><a href="/#portfolio">Se produktene</a><a href="/olivenolje-fra-biar">Olivenolje fra Biar</a><a href="/tidlig-hostet-olivenolje">Tidlig høstet olivenolje</a><a href="/olivenolje-for-restauranter">For restauranter</a><a href="/#tasting">Be om smaksprøve</a></div></section>' +
     (book ? '<aside class="author-card"><strong>Les videre – bok av Freddy Bremseth</strong><h2>' + escapeHtml(book.title) + '</h2><p>' + escapeHtml(book.description) + ' Boken er på engelsk.</p><a href="' + escapeHtml(book.href) + '">Se boken og tilgjengelige utgaver</a></aside>' : '') +

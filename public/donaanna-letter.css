@@ -13,3 +13,14 @@
 .da-letter.da-letter .da-note{font-size:14px}
 .da-letter a{color:inherit;text-decoration:underline}
 .da-letter [role=status]:not(:empty){font-weight:600}
+
+.da-invite{display:grid;grid-template-columns:55% 45%;max-width:1160px;margin:clamp(20px,5vw,72px) auto;padding:0 4vw}
+.da-invite *{box-sizing:border-box}
+.da-invite .da-letter{margin:0;min-width:0}
+.da-invite h1{margin:16px 0;font:500 clamp(32px,4.4vw,60px)/1.07 "Playfair Display",Georgia,serif;overflow-wrap:anywhere}
+.da-invite figure{margin:0;position:relative;background:#142d20;min-height:260px}
+.da-invite img{position:absolute;width:100%;height:100%;object-fit:cover}
+.da-invite figcaption{position:absolute;bottom:0;left:0;right:0;padding:64px 24px 24px;background:linear-gradient(transparent,#07180ff5)}
+.da-invite a{color:white;font:500 16px/1.5 Inter,sans-serif;text-underline-offset:4px}
+.da-invite .da-letter a{color:#142d20}
+@media(max-width:850px){.da-invite{grid-template-columns:100%}}

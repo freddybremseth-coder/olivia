@@ -1,4 +1,4 @@
-import { masthead, fonts, choiceAssets, farmLetter, storyChoice } from '../data/publicEditorial.js';
+import { masthead, fonts, choiceAssets, renderFarmLetter, farmLetter, storyChoice } from '../data/publicEditorial.js';
 import { estatePhotos, publishedEstatePhoto } from '../data/estatePhotos.js';
 import type { IncomingMessage, ServerResponse } from "http";
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c] || c));
@@ -328,6 +328,22 @@ async function fetchFarm(page:number,instagram=false) {
 }
 
 export default async function handler(req: IncomingMessage & {query?: Record<string,string|string[]>},res: ServerResponse) {
+  if (req.query?.via === "brev") {
+    res.writeHead(200, {"Content-Type":"text/html; charset=utf-8","Cache-Control":"public, max-age=0, s-maxage=300"});
+    res.end(`<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Brev fra olivenlunden | Doña Anna</title>
+    <meta name="description" content="Få brev fra Anna og Freddy med historier fra olivengården i Biar, oppskrifter og nytt om olivenolje og bordoliven.">
+    <link rel="canonical" href="https://www.donaanna.com/brev">
+    <meta property="og:title" content="Brev fra olivenlunden · Doña Anna">
+    <meta property="og:url" content="https://www.donaanna.com/brev">
+    <meta property="og:image" content="https://www.donaanna.com/donaanna/garden-2026/biar-olivenlund-blaa-himmel.webp">
+    ${fonts}<link rel="stylesheet" href="/donaanna-header.css"><link rel="stylesheet" href="/donaanna-footer.css">${choiceAssets}
+    </head><body style="margin:0">${header}<main class="da-invite">${renderFarmLetter(true)}
+    <figure><img src="/donaanna/garden-2026/biar-olivenlund-blaa-himmel.webp" alt="Olivenlunden i Biar under blå himmel">
+    <figcaption><a href="/blogg/sma-skritt-i-biar">Les en historie fra gården · Små skritt i Biar →</a></figcaption></figure>
+    </main>${footer}</body></html>`);
+    return;
+  }
   const instagram = req.query?.via === "instagram";
   const articles = !instagram && (req.query?.type === "artikler" || req.query?.source === "pinosoecolife");
   const inland = articles && (req.query?.tema === "pinosoecolife" || req.query?.source === "pinosoecolife");
@@ -390,6 +406,7 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
         <a href="/livet-pa-landet?type=artikler#tema"${articles?' aria-current="page"':''}>Artikler</a>
         <a href="/livet-pa-landet#film">Film fra lunden</a>
         <a href="/livet-pa-landet#gardsdagbok">Gårdsdagbok</a>
+        <a href="/brev">Nyhetsbrev</a>
         <a href="#freddy">Om Freddy <span aria-hidden="true">${arrow}</span></a>
       </nav>
       ${articles?topicMenu(topic,inland):""}

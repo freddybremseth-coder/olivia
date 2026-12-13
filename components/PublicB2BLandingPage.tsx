@@ -491,6 +491,9 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onRegister }) => {
                 For restaurant og faghandel <Building2 size={16} />
               </a>
             </div>
+            <a href="/brev" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-[#efd477] hover:underline">
+              Få Brev fra olivenlunden <ArrowRight size={16} />
+            </a>
           </div>
           <div className="mt-8 grid max-w-5xl grid-cols-2 border border-white/12 bg-black/22 backdrop-blur md:mt-12 md:grid-cols-4">
             {[
@@ -1272,6 +1275,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onRegister }) => {
                 <li><a href="/kunnskap-og-boker">Kunnskap og bøker</a></li>
                 <li><a href="/laer-a-smake-olivenolje">Lær å smake olivenolje</a></li>
                 <li><a href="/livet-pa-landet?type=artikler#tema">Artikler fra gården</a></li>
+                <li><a href="/brev">Brev fra olivenlunden</a></li>
               </ul>
             </div>
             <div>
