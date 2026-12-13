@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {supabase} from '../services/supabaseClient';
+import PlantHealthTrendPanel from './PlantHealthTrendPanel';
 import {fetchPlantHealthObservations,savePlantHealthObservation,PLANT_HEALTH_PREFIX,type PlantHealthObservation} from '../services/plantHealthObservations';
 import type {FarmObservation} from '../types/farmIoT';
 import {fetchPlantHealthWeather,screenPlantHealth} from '../services/plantHealthWeather';
@@ -26,6 +27,7 @@ export default function PlantHealthView({parcels}:{parcels:Parcel[]}){
  const lock=useRef(false),formRef=useRef<HTMLFormElement>(null);
  const [retryPending,setRetryPending]=useState(false);
  const [historyError,setHistoryError]=useState('');
+ const [trendRevision,setTrendRevision]=useState(0);
  const browserZone=Intl.DateTimeFormat().resolvedOptions().timeZone||'nettleserens lokale tid';
  async function load(){setLoading(true);setHistoryError('');try{const data=await fetchPlantHealthObservations();setRows(data)}catch(e){setHistoryError((e as Error).message||'Kunne ikke hente observasjoner')}finally{setLoading(false)}}
  useEffect(()=>{void load()},[]);
@@ -34,13 +36,14 @@ export default function PlantHealthView({parcels}:{parcels:Parcel[]}){
  if(kind!=='fly'&&(!Number.isSafeInteger(sample)||sample<=0||count>sample)){setError('Antall med symptomer må være mellom null og antall undersøkte.');return}
  const details=kind==='fly'?['Felle: '+value('trap'),'Fellefangst: '+count,'Overvåkingsdøgn: '+days,'Fangst per felledøgn: '+(count/days).toFixed(2)]:['Undersøkt: '+sample,'Med observerte symptomer: '+count,'Andel: '+(100*count/sample).toFixed(1)+' %'];
  const notes=[...details,'Vurdering: '+(value('certainty')||'Ikke verifisert'),value('notes')].filter(Boolean).join('\n');
- pending.current={id:crypto.randomUUID(),parcel_id:parcel,category:kind==='repilo'?'disease':'pest',title:prefix+labels[kind],notes,observed_at:date.toISOString()};
+ const certainty=value('certainty');
+ pending.current={id:crypto.randomUUID(),parcel_id:parcel,category:kind==='repilo'?'disease':'pest',title:prefix+labels[kind],notes,observed_at:date.toISOString(),plant_kind:kind,plant_count:count,plant_sample:kind==='fly'?null:sample,plant_trap_id:kind==='fly'?value('trap'):null,plant_monitoring_days:kind==='fly'?days:null,plant_certainty:certainty==='Faglig bekreftet'?'confirmed':certainty==='Visuelt vurdert i felt'?'visual':'unverified'};
  await persist();
  }
  async function persist(){
   if(lock.current||!pending.current)return;
   lock.current=true;setSaving(true);setError('');setMessage('');
-  try{await savePlantHealthObservation(pending.current);pending.current=null;setRetryPending(false);formRef.current?.reset();setMessage('Observasjonen er lagret.');await load()}
+  try{await savePlantHealthObservation(pending.current);pending.current=null;setRetryPending(false);formRef.current?.reset();setMessage('Observasjonen er lagret.');setTrendRevision(n=>n+1);await load()}
   catch(e){setRetryPending(true);setError((e as Error).message||'Lagring kunne ikke bekreftes.')}
   finally{lock.current=false;setSaving(false)}
  }
@@ -60,5 +63,6 @@ export default function PlantHealthView({parcels}:{parcels:Parcel[]}){
  {field('observed','Faktisk observasjonstid ('+browserZone+')','datetime-local')}
  {kind==='fly'?<React.Fragment key="fly">{field('trap','Felle-ID','text',{maxLength:100})}{field('days','Overvåkingsdøgn','number',{min:0.01,max:366,step:'any'})}{field('count','Antall fangede mistenkte olivenfluer','number',{min:0,step:1})}</React.Fragment>:<React.Fragment key={kind}>{field('sample',kind==='fruit'?'Antall undersøkte oliven':'Antall undersøkte blader','number',{min:1,step:1})}{field('count','Antall med mistenkte symptomer','number',{min:0,step:1})}</React.Fragment>}
  <label className="block">Identifikasjon<select name="certainty" className={cls}><option>Ikke verifisert</option><option>Visuelt vurdert i felt</option><option>Faglig bekreftet</option></select></label><label className="block">Notater<textarea name="notes" className={cls} maxLength={4000}/></label><button className="rounded-xl bg-green-500 text-black p-3 font-bold w-full" disabled={saving}>{saving?'Lagrer…':'Lagre feltobservasjon'}</button></fieldset>{retryPending&&<div className="space-y-2"><p role="status" className="text-sm text-amber-300">Lagring er ikke bekreftet. Nytt forsøk bruker identisk innhold og ID.</p><button type="button" disabled={saving} onClick={()=>void persist()} className="rounded-xl bg-green-500 text-black p-3 font-bold">Prøv samme lagring igjen</button><button type="button" disabled={saving} onClick={()=>void abandonPending()} className="text-sm underline">Avslutt uavklart forsøk</button></div>}</form>
+ <PlantHealthTrendPanel parcels={parcels} revision={trendRevision}/>
  <div className="flex justify-between"><h3 className="font-bold">Siste 100 plantehelseobservasjoner</h3><button className="underline" disabled={loading} onClick={load}>Oppdater</button></div>{historyError&&<p role="alert" className="text-amber-300">{historyError}{rows.length>0?' · Viser sist innlastede observasjoner.':''}</p>}{loading?<p>Henter observasjoner…</p>:rows.length===0&&!historyError?<p className="text-slate-400">Ingen registrerte plantehelseobservasjoner. Dette betyr ikke lav risiko.</p>:rows.map(o=><article key={o.id} className="border border-white/10 rounded-xl p-3"><strong>{o.title}</strong><p className="text-sm text-slate-400">{parcels.find(p=>p.id===o.parcel_id)?.name||o.parcel_id} · {new Date(o.observed_at).toLocaleString('no-NO',{timeZone:'Europe/Madrid'})}</p><p className="whitespace-pre-wrap text-sm mt-2">{o.notes}</p></article>)}</section>
 }
