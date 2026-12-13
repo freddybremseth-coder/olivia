@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from 'react';
+import InvestmentExperienceArchive from './InvestmentExperienceArchive';
 import {fetchStrategicPlan} from '../services/strategicInvestmentPlanData';
 import type {SavedStrategicPlan} from '../services/strategicInvestmentPlan';
 import {blankActual,compareInvestmentPerformance,madridCalendarYear,performanceFields,type PerformanceField} from '../services/investmentPerformance';
@@ -32,8 +33,9 @@ export default function InvestmentPerformancePanel({plans}:{plans:PlanSummary[]}
  {!result?<p className="text-xs text-amber-300">Fyll inn alle beløp, dokumentasjon og bekreftelse for å vise avvik.</p>:<>
  <div className="overflow-auto"><table className="w-full text-xs text-slate-300"><thead><tr>{['Post','Plan','Faktisk','Avvik (faktisk − plan)'].map(t=><th key={t} className="text-left p-2">{t}</th>)}</tr></thead><tbody>{result.rows.map(row=><tr key={row.field} className="border-t border-white/10">{[labels[row.field],fmt(row.expected),fmt(row.actual),fmt(row.delta)].map((v,i)=><td key={i} className="p-2 whitespace-nowrap">{v}</td>)}</tr>)}<tr className="border-t border-white/20 font-bold">{['Netto prosjektkontantstrøm',fmt(result.expectedNet),fmt(result.actualNet),fmt(result.netDelta)].map((v,i)=><td key={i} className="p-2 whitespace-nowrap">{v}</td>)}</tr></tbody></table></div>
  <p className="text-xs text-slate-400">Positivt avvik på en kostnad betyr høyere kostnad; positivt nettoavvik betyr bedre kontantstrøm. Ingen restverdi, finansiering eller total gårdslønnsomhet inngår.</p>
- </>}</>}
- <p className="text-xs text-slate-500">Manuelt, midlertidig arbeidsutkast. Ingen resultater lagres eller sendes til AI ennå. Bilagsreferanser og brukerbekreftelse er ikke uavhengig revisjon.</p>
+ </>}
+ {baseline&&<InvestmentExperienceArchive key={baseline.id+':'+project+':'+year} plan={baseline} scenarioId={project} year={Number(year)} actual={actual} confirmed={!!result} onRestore={a=>{setActual(a);setConfirmed(false)}}/>}</>}
+ <p className="text-xs text-slate-500">Manuelt arbeidsutkast. Bruk erfaringshistorikken for permanent lagring. Ingen resultater sendes til AI ennå. Bilagsreferanser og brukerbekreftelse er ikke uavhengig revisjon.</p>
  </div>}
  </section>
 }
