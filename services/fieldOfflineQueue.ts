@@ -1,3 +1,5 @@
+import {partitionFieldQueue,committedLocalTransaction} from './fieldOfflineReliability';
+import { supabase } from './supabaseClient';
 import type { FarmObservation } from '../types/farmIoT';
 import type { FarmGeoContext } from '../types/farmGeo';
 import { insertFarmObservation } from './farmIoT';
@@ -14,6 +16,7 @@ const STORE='field_observations';
 
 export type QueuedFieldObservation={
   id:string;
+  ownerId?:string; // Legacy rows without an owner remain quarantined.
   createdAt:string;
   updatedAt:string;
   attempts:number;
@@ -50,29 +53,37 @@ async function withStore<T>(
   run:(store:IDBObjectStore,resolve:(value:T)=>void,reject:(reason?:unknown)=>void)=>void,
 ):Promise<T>{
   const db=await openDb();
-  return new Promise<T>((resolve,reject)=>{
+  try{
     const tx=db.transaction(STORE,mode);
     const store=tx.objectStore(STORE);
-    let settled=false;
-    const ok=(value:T)=>{if(!settled){settled=true;resolve(value);}};
-    const fail=(reason?:unknown)=>{if(!settled){settled=true;reject(reason);}};
-    tx.onabort=()=>fail(tx.error||new Error('Lokal feltkø ble avbrutt.'));
-    tx.onerror=()=>fail(tx.error||new Error('Feil i lokal feltkø.'));
-    tx.oncomplete=()=>db.close();
-    run(store,ok,fail);
-  });
+    return await committedLocalTransaction<T>(tx,()=>db.close(),(ok,fail)=>run(store,ok,fail));
+  }catch(error){db.close();throw error;}
 }
 
+async function localOwner(){
+ const {data,error}=await supabase.auth.getSession();
+ if(error||!data.session?.user?.id)throw Error('Ingen bekreftet lokal innlogging. Behold skjemaet åpent til kontoen kan bekreftes.');
+ return data.session.user.id;
+}
+async function assertOwner(ownerId?:string,online=false){
+ if(!ownerId||await localOwner()!==ownerId)throw Error('Feltposten tilhører ikke gjeldende konto, eller eierskapet er ukjent.');
+ if(online){
+  const {data,error}=await supabase.auth.getUser();
+  if(error||data.user?.id!==ownerId||await localOwner()!==ownerId)throw Error('Innloggingen kunne ikke bekreftes før synkronisering.');
+ }
+ return ownerId;
+}
 export async function queueFieldObservation(item:QueuedFieldObservation){
+  await assertOwner(item.ownerId);
   item.updatedAt=new Date().toISOString();
   await withStore<void>('readwrite',(store,resolve,reject)=>{
-    const req=store.put(item);
+    const req=store.add(item);
     req.onsuccess=()=>resolve();
     req.onerror=()=>reject(req.error);
   });
 }
 
-export async function listQueuedFieldObservations():Promise<QueuedFieldObservation[]>{
+async function readAll():Promise<QueuedFieldObservation[]>{
   return withStore<QueuedFieldObservation[]>('readonly',(store,resolve,reject)=>{
     const req=store.getAll();
     req.onsuccess=()=>resolve((req.result||[]).sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt))));
@@ -80,23 +91,61 @@ export async function listQueuedFieldObservations():Promise<QueuedFieldObservati
   });
 }
 
-export async function removeQueuedFieldObservation(id:string){
+export async function listQueuedFieldObservations():Promise<QueuedFieldObservation[]>{
+ return partitionFieldQueue(await readAll(),await localOwner()).own;
+}
+export async function fieldQueueStatus(){
+ const ownerId=await localOwner();
+ const result=partitionFieldQueue(await readAll(),ownerId);
+ return {pending:result.own.length,unassigned:result.unassigned};
+}
+async function removeQueuedFieldObservation(id:string,ownerId:string){
+ await assertOwner(ownerId);
   await withStore<void>('readwrite',(store,resolve,reject)=>{
-    const req=store.delete(id);
-    req.onsuccess=()=>resolve();
-    req.onerror=()=>reject(req.error);
+    const get=store.get(id);
+    get.onerror=()=>reject(get.error);
+    get.onsuccess=()=>{
+      if(get.result?.ownerId!==ownerId){reject(Error('Lokal post kunne ikke bekreftes.'));return;}
+      const req=store.delete(id);
+      req.onsuccess=()=>resolve();
+      req.onerror=()=>reject(req.error);
+    };
   });
 }
 
-async function updateQueueItem(id:string,patch:Partial<QueuedFieldObservation>){
-  const current=(await listQueuedFieldObservations()).find(item=>item.id===id);
-  if(!current)return;
-  await queueFieldObservation({...current,...patch,updatedAt:new Date().toISOString()});
+async function updateQueueItem(id:string,ownerId:string,patch:Partial<QueuedFieldObservation>){
+ await assertOwner(ownerId);
+ await withStore<void>('readwrite',(store,resolve,reject)=>{
+  const get=store.get(id);
+  get.onerror=()=>reject(get.error);
+  get.onsuccess=()=>{
+   if(get.result?.ownerId!==ownerId){reject(Error('Lokal post kunne ikke bekreftes.'));return;}
+   const req=store.put({...get.result,...patch,id,ownerId,updatedAt:new Date().toISOString()});
+   req.onsuccess=()=>resolve();req.onerror=()=>reject(req.error);
+  };
+ });
 }
 
-export async function syncQueuedFieldObservation(item:QueuedFieldObservation){
+const activeSync=new Set<string>();
+export async function syncQueuedFieldObservation(requested:QueuedFieldObservation){
+ const ownerId=await assertOwner(requested.ownerId,true);
+ const key=ownerId+':'+requested.id;
+ const run=async()=>{
+  if(activeSync.has(key))throw Error('Synkronisering pågår allerede.');
+  activeSync.add(key);
+  try{
+   const stored=(await listQueuedFieldObservations()).find(r=>r.id===requested.id);
+   if(!stored)throw Error('Lokal post finnes ikke lenger. Oppdater historikken.');
+   return await syncStoredObservation(stored,ownerId);
+  }finally{activeSync.delete(key);}
+ };
+ if(typeof navigator!=='undefined'&&navigator.locks)return navigator.locks.request('olivia-field:'+key,run);
+ return run();
+}
+async function syncStoredObservation(item:QueuedFieldObservation,ownerId:string){
   let uploadedUrls=item.uploadedUrls||[];
   try{
+    await assertOwner(ownerId,true);
     if(!uploadedUrls.length&&item.imageDataUrls.length){
       uploadedUrls=await uploadDataUrlFarmMedia({
         images:item.imageDataUrls,
@@ -104,15 +153,17 @@ export async function syncQueuedFieldObservation(item:QueuedFieldObservation){
         sourceRef:item.id,
         parcelId:item.observation.parcel_id,
       });
-      await updateQueueItem(item.id,{uploadedUrls});
+      await updateQueueItem(item.id,ownerId,{uploadedUrls});
     }
 
+    await assertOwner(ownerId,true);
     const saved=await insertFarmObservation({
       id:item.id,
       ...item.observation,
       image_urls:uploadedUrls,
     });
 
+    await assertOwner(ownerId,true);
     await registerFarmMediaEvidence({
       urls:uploadedUrls,
       sourceModule:'field_observation',
@@ -124,6 +175,7 @@ export async function syncQueuedFieldObservation(item:QueuedFieldObservation){
       createdBy:'Olivia',
     });
 
+    await assertOwner(ownerId,true);
     if(item.issueDraft){
       await upsertFarmIssueFromObservation({
         draft:{
@@ -139,11 +191,11 @@ export async function syncQueuedFieldObservation(item:QueuedFieldObservation){
       await linkObservationToIssue(item.existingIssueId,saved);
     }
 
-    await removeQueuedFieldObservation(item.id);
+    await removeQueuedFieldObservation(item.id,ownerId);
     window.dispatchEvent(new CustomEvent('olivia:farm-truth-updated'));
     return saved;
   }catch(error:any){
-    await updateQueueItem(item.id,{
+    await updateQueueItem(item.id,ownerId,{
       attempts:(item.attempts||0)+1,
       lastError:error?.message||String(error),
       uploadedUrls,
