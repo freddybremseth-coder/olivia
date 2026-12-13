@@ -2,25 +2,28 @@ import React,{useEffect,useRef,useState} from 'react';
 import {buildProjectLog,projectLogLabels,type ProjectLog,type ProjectLogInput,type ProjectLogKind} from '../services/investmentProjectLog';
 import {fetchProjectLog,saveProjectLog} from '../services/investmentProjectLogData';
 import MilestoneCompletionPanel from './MilestoneCompletionPanel';
+import {useInvestmentDraftGuard,assertInvestmentOnline} from '../services/investmentDraftGuard';
 import {madridDay} from '../services/soilLabMetrics';
 import type {SavedStrategicPlan} from '../services/strategicInvestmentPlan';
 const field='w-full rounded-lg border border-white/10 bg-black/40 p-2 text-sm text-white';
 export default function InvestmentProjectLogPanel({plan,scenarioId,parcelId,parcels,initialOpen=false}:{plan:SavedStrategicPlan;scenarioId:string;parcelId:string;parcels:{id:string;name:string}[];initialOpen?:boolean}){
  const [open,setOpen]=useState(initialOpen),[input,setInput]=useState<ProjectLogInput>({kind:'planned',event_date:madridDay(),title:'',evidence:''}),[confirmed,setConfirmed]=useState(false);
  const [history,setHistory]=useState<Awaited<ReturnType<typeof fetchProjectLog>>|null>(null),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false),[retry,setRetry]=useState(false),[error,setError]=useState(''),[historyError,setHistoryError]=useState(''),[notice,setNotice]=useState('');
+ const [dirty,setDirty]=useState(false);
+ useInvestmentDraftGuard(dirty,busy,retry);
  const pending=useRef<ProjectLog|null>(null),lock=useRef(false);
  useEffect(()=>{if(!open)return;let active=true;setHistory(null);setHistoryError('');fetchProjectLog(plan.id,scenarioId,parcelId).then(x=>{if(active)setHistory(x)}).catch(e=>{if(active)setHistoryError(e instanceof Error?e.message:'Journal utilgjengelig.')});return()=>{active=false}},[open,revision,plan.id,scenarioId,parcelId]);
- function change(patch:Partial<ProjectLogInput>){setInput(v=>({...v,...patch}));setConfirmed(false);setNotice('');}
+ function change(patch:Partial<ProjectLogInput>){setDirty(true);setInput(v=>({...v,...patch}));setConfirmed(false);setNotice('');}
  async function persist(){
   if(lock.current||!pending.current)return;
   lock.current=true;setBusy(true);setError('');setNotice('');
-  try{await saveProjectLog(pending.current);pending.current=null;setRetry(false);setConfirmed(false);setInput(v=>({...v,title:'',evidence:''}));setRevision(n=>n+1);setNotice('Prosjektregistrering lagret. Tidligere poster er uendret.')}
+  try{assertInvestmentOnline();await saveProjectLog(pending.current);pending.current=null;setDirty(false);setRetry(false);setConfirmed(false);setInput(v=>({...v,title:'',evidence:''}));setRevision(n=>n+1);setNotice('Prosjektregistrering lagret. Tidligere poster er uendret.')}
   catch(e){setRetry(true);setError(e instanceof Error?e.message:'Uavklart lagring.')}
   finally{lock.current=false;setBusy(false)}
  }
  async function save(){
   if(lock.current||pending.current)return;
-  try{pending.current=buildProjectLog(crypto.randomUUID(),plan,scenarioId,parcelId,parcels.map(p=>p.id),input,confirmed,madridDay());await persist()}catch(e){setError(e instanceof Error?e.message:'Kontroller registreringen.')}
+  try{assertInvestmentOnline();pending.current=buildProjectLog(crypto.randomUUID(),plan,scenarioId,parcelId,parcels.map(p=>p.id),input,confirmed,madridDay());await persist()}catch(e){setError(e instanceof Error?e.message:'Kontroller registreringen.')}
  }
  return <section className="rounded-lg border border-white/10 p-3 space-y-3">
  <button type="button" disabled={busy||retry} className="w-full font-bold text-left text-white" aria-expanded={open} onClick={()=>setOpen(x=>!x)}>Prosjektjournal – milepæler og observasjoner {open?'−':'+'}</button>
@@ -32,7 +35,7 @@ export default function InvestmentProjectLogPanel({plan,scenarioId,parcelId,parc
  <label className="block text-xs text-slate-400">Grunnlag og dokumentasjonsreferanser<textarea className={field} maxLength={2000} value={input.evidence} onChange={e=>change({evidence:e.target.value})}/></label>
  <label className="flex items-start gap-2 text-xs text-slate-300"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> Jeg har kontrollert riktig prosjekt, parsell, dato, type og dokumentasjonsgrunnlag.</label>
  <button type="button" disabled={!confirmed||!input.title.trim()||!input.evidence.trim()} className="rounded-lg bg-green-500 text-black px-3 py-2 font-bold disabled:opacity-40" onClick={()=>void save()}>Lagre prosjektregistrering</button></fieldset>
- {retry&&<div className="space-y-2"><p className="text-xs text-amber-300">Samme ID og innhold ved nytt forsøk. Ikke bytt prosjekt eller parsell før du har kontrollert historikken.</p><button disabled={busy} type="button" className="underline" onClick={()=>void persist()}>Prøv igjen</button><button disabled={busy} type="button" className="block text-xs underline" onClick={()=>{if(!lock.current&&window.confirm('Registreringen kan være lagret. Kontroller historikken.')){pending.current=null;setRetry(false);setError('');setRevision(n=>n+1)}}}>Avslutt uavklart forsøk</button></div>}
+ {retry&&<div className="space-y-2"><p className="text-xs text-amber-300">Samme ID og innhold ved nytt forsøk. Ikke bytt prosjekt eller parsell før du har kontrollert historikken.</p><button disabled={busy} type="button" className="underline" onClick={()=>void persist()}>Prøv igjen</button><button disabled={busy} type="button" className="block text-xs underline" onClick={()=>{if(!lock.current&&window.confirm('Registreringen kan være lagret. Kontroller historikken.')){pending.current=null;setRetry(false);setConfirmed(false);setError('');setRevision(n=>n+1)}}}>Avslutt uavklart forsøk</button></div>}
  <button type="button" disabled={busy||retry} className="text-xs underline text-green-300" onClick={()=>setRevision(n=>n+1)}>Oppdater journal</button>
  {historyError?<p role="alert" className="text-xs text-amber-300">{historyError}</p>:!history?<p role="status" className="text-xs text-slate-400">Henter prosjektjournal…</p>:<>
  <p className="text-xs text-slate-400">Viser {history.rows.length} av {history.total} poster. Dato er planlagt eller faktisk, avhengig av type.</p>
