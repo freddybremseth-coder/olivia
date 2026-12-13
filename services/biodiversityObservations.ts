@@ -1,0 +1,16 @@
+import {supabase} from './supabaseClient';
+import {BIO_TITLE,validBio,sameBio,type BioObservation} from './biodiversityMetrics';
+const columns='id,parcel_id,title,category,observed_at,notes,bio_site,bio_kind,bio_count,bio_minutes,bio_area_cm2,bio_depth_cm,bio_certainty';
+export async function saveBio(o:BioObservation){
+ if(!validBio(o))throw Error('Kontroller feltregistreringen.');
+ const {error}=await supabase.from('farm_observations').upsert(o,{onConflict:'id',ignoreDuplicates:true});
+ if(error)throw Error('Lagring kunne ikke bekreftes. Prøv samme registrering igjen.');
+ const read=await supabase.from('farm_observations').select(columns).eq('id',o.id).single();
+ if(read.error||!read.data||!sameBio(o,read.data as BioObservation))throw Error('Lagringen er ikke bekreftet. Ingen eksisterende observasjon overskrives.');
+}
+export async function fetchBio(parcelId:string,year:number){
+ if(!parcelId||!Number.isInteger(year)||year<2000||year>2100)throw Error('Ugyldig historikkvalg.');
+ const {data,error,count}=await supabase.from('farm_observations').select(columns,{count:'exact'}).eq('parcel_id',parcelId).eq('title',BIO_TITLE).gte('observed_at',year+'-01-01T00:00:00+01:00').lt('observed_at',(year+1)+'-01-01T00:00:00+01:00').order('observed_at',{ascending:false}).order('id',{ascending:false}).limit(500);
+ if(error||!data||count===null)throw Error('Kunne ikke hente biologisk historikk.');
+ return {rows:data as BioObservation[],total:count,truncated:count>data.length};
+}

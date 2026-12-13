@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {REGEN_TITLE,validRegen,regenSeries,percent,type RegenObservation} from '../services/regenerativeMetrics';
 import {fetchRegen,saveRegen} from '../services/regenerativeObservations';
+import BiodiversityPanel from './BiodiversityPanel';
 import type {Parcel} from '../types';
 const cls='w-full rounded-xl border border-white/10 bg-[#181818] p-3 text-white';
 const fmt=(n:number|null)=>n===null?'Ikke undersøkt':n.toLocaleString('no-NO',{maximumFractionDigits:1})+' %';
@@ -70,5 +71,7 @@ export default function RegenerativeView({parcels}:{parcels:Parcel[]}){
  {series.groups.length===0?<p className="text-sm text-slate-400">Ingen kvalifiserte målinger. Jordtilstanden er ikke fastslått.</p>:series.groups.map(g=><article key={g.key} className="border border-white/10 rounded-xl p-3 space-y-2"><h4 className="font-bold">{g.points[0].regen_site} · {g.points[0].regen_points} punkter</h4>{g.points.map(o=><div key={o.id} className="border-t border-white/10 pt-2 text-sm"><p className="text-xs text-slate-400">{date(o.observed_at)}</p><p>Levende dekke: {fmt(percent(o.regen_cover_points,o.regen_points))} {o.regen_cover_points!==null?'('+o.regen_cover_points+'/'+o.regen_points+')':''}</p><p>Synlige erosjonstegn: {fmt(percent(o.regen_erosion_points,o.regen_points))} {o.regen_erosion_points!==null?'('+o.regen_erosion_points+'/'+o.regen_points+')':''}</p>{o.notes&&<p className="text-xs whitespace-pre-wrap text-slate-400">{o.notes}</p>}</div>)}</article>)}
  </div>:null}
  <p className="text-xs text-slate-500">Viser andel av undersøkte punkter, ikke prosent av hele parsellens areal. Ulike steder eller antall punkter blandes ikke. Fravær av erosjonstegn er ikke bevis på fravær av erosjon. Ingen automatisk effektvurdering.</p>
- </section></section>
+ </section>
+ <BiodiversityPanel parcelId={parcel} year={year}/>
+ </section>
 }
