@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {buildProjectMetric,projectMetrics,metricMethods,survivalPct,type MetricDraft,type MetricKey,type MetricMethod,type ProjectMetric} from '../services/investmentProjectMetrics';
 import {fetchProjectMetrics,saveProjectMetric} from '../services/investmentProjectMetricsData';
 import InvestmentMetricDashboard from './InvestmentMetricDashboard';
-import {useInvestmentDraftGuard,assertInvestmentOnline} from '../services/investmentDraftGuard';
+import {useInvestmentDraftGuard,assertInvestmentOnline,guardInvestmentNavigation} from '../services/investmentDraftGuard';
 import {madridDay} from '../services/soilLabMetrics';
 import type {SavedStrategicPlan} from '../services/strategicInvestmentPlan';
 const field='w-full rounded-lg border border-white/10 bg-black/40 p-2 text-sm text-white';
@@ -27,7 +27,7 @@ export default function InvestmentProjectMetricsPanel({plan,scenarioId,parcelId,
  }
  const m=projectMetrics[draft.metric];
  return <section className="rounded-lg border border-white/10 p-3 space-y-3">
- <button type="button" disabled={busy||retry} className="w-full font-bold text-left text-white" aria-expanded={open} onClick={()=>setOpen(x=>!x)}>Prosjektmålinger – løpende resultater {open?'−':'+'}</button>
+ <button type="button" disabled={busy||retry} className="w-full font-bold text-left text-white" aria-expanded={open} onClick={()=>{if(!open||guardInvestmentNavigation())setOpen(x=>!x)}}>Prosjektmålinger – løpende resultater {open?'−':'+'}</button>
  {open&&<div className="space-y-3"><p className="text-xs text-slate-400">Registrer et avgrenset måleomfang i valgt prosjekt og parsell. Bruk eksisterende journaler, målere eller bilag som kilde. Målt, dokumentert og estimert holdes adskilt. Dette oppretter ikke en regnskapspost.</p>
  {error&&<p role="alert" className="text-xs text-amber-300">{error}</p>}{notice&&<p role="status" className="text-xs text-green-300">{notice}</p>}
  <fieldset disabled={busy||retry} className="space-y-2">
@@ -42,7 +42,7 @@ export default function InvestmentProjectMetricsPanel({plan,scenarioId,parcelId,
  <label className="flex items-start gap-2 text-xs text-slate-300"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> Jeg har kontrollert prosjekt, parsell, periode, enhet, måleomfang og kilde.</label>
  <button type="button" disabled={!confirmed||!draft.value.trim()||!draft.scope_note.trim()||!draft.evidence.trim()} className="rounded-lg bg-green-500 text-black px-3 py-2 font-bold disabled:opacity-40" onClick={()=>void save()}>Lagre måling</button></fieldset>
  {retry&&<div className="space-y-2"><p className="text-xs text-amber-300">Samme ID og innhold ved nytt forsøk. Ikke bytt prosjekt før historikken er kontrollert.</p><button disabled={busy} type="button" className="underline" onClick={()=>void persist()}>Prøv igjen</button><button disabled={busy} type="button" className="block text-xs underline" onClick={()=>{if(!lock.current&&window.confirm('Målingen kan være lagret. Kontroller historikken.')){pending.current=null;setRetry(false);setConfirmed(false);setError('');setRevision(n=>n+1)}}}>Avslutt uavklart forsøk</button></div>}
- <button type="button" disabled={busy||retry} className="text-xs underline text-green-300" onClick={()=>setRevision(n=>n+1)}>Oppdater målinger</button>
+ <button type="button" disabled={busy||retry} className="text-xs underline text-green-300" onClick={()=>{if(guardInvestmentNavigation())setRevision(n=>n+1)}}>Oppdater målinger</button>
  {historyError?<p role="alert" className="text-xs text-amber-300">{historyError}</p>:!history?<p role="status" className="text-xs text-slate-400">Henter målinger…</p>:<>
  <p className="text-xs text-slate-400">Viser {history.rows.length} av {history.total} målinger. Ingen automatisk summering av overlappende perioder, tregrupper eller korrigeringer.</p>
  <InvestmentMetricDashboard history={history} planId={plan.id} scenarioId={scenarioId} parcelId={parcelId}/>

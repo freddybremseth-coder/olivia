@@ -8,7 +8,7 @@ const guards=new Map<symbol,DraftState>();
 export function guardInvestmentNavigation(){
  const decision=investmentLeaveDecision([...guards.values()]);
  if(decision==='block'){window.alert('Lagring pågår eller er ikke bekreftet. Vent til den er avklart, eller bruk «Avslutt uavklart forsøk» før du bytter arbeidsflate.');return false;}
- return decision==='allow'||window.confirm('Du har en ulagret prosjektregistrering eller måling. Vil du forlate arbeidsflaten uten å lagre?');
+ return decision==='allow'||window.confirm('Du har en ulagret prosjektregistrering, måling eller erfaring. Vil du forlate arbeidsflaten uten å lagre?');
 }
 export function useInvestmentDraftGuard(dirty:boolean,busy:boolean,uncertain:boolean){
  const key=useRef(Symbol('investment-draft'));
