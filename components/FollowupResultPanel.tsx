@@ -3,6 +3,7 @@ import {eligibleFollowupMeasurements,buildFollowupResult,type FollowupResult} fr
 import {fetchFollowupResults,saveFollowupResult} from '../services/investmentFollowupResultsData';
 import {fetchProjectMetrics} from '../services/investmentProjectMetricsData';
 import {projectMetrics,metricMethods} from '../services/investmentProjectMetrics';
+import {useInvestmentDraftGuard,assertInvestmentOnline} from '../services/investmentDraftGuard';
 import {madridDay} from '../services/soilLabMetrics';
 import type {SavedLearningFollowup} from '../services/investmentLearningFollowups';
 import type {SavedProjectLearning} from '../services/investmentProjectLearning';
@@ -14,16 +15,18 @@ export default function FollowupResultPanel({followup:f,experience:e,disabled}:{
  useEffect(()=>{active.current=true;return()=>{active.current=false}},[]);
  useEffect(()=>{let current=true;setData(null);setResults(null);Promise.all([fetchProjectMetrics(f.plan_id,f.scenario_id,f.parcel_id),fetchFollowupResults(f.plan_id,f.scenario_id,f.parcel_id)]).then(([d,r])=>{if(current){setData(d);setResults(r)}}).catch(err=>{if(current)setError(err.message)});return()=>{current=false}},[f.id,f.plan_id,f.scenario_id,f.parcel_id,rev]);
  const existing=results?.find(r=>r.followup_id===f.id);
+ useInvestmentDraftGuard(!existing&&!!(selected||note.trim()),busy,!!pending.current);
  const candidates=data&&results?eligibleFollowupMeasurements(f,e,data.rows,data.total,madridDay()).filter(m=>!results.some(r=>r.measurement_id===m.id)):[];
  async function persist(){
   if(disabled||lock.current)return;lock.current=true;setBusy(true);setError('');
   try{
+   assertInvestmentOnline();
    if(!pending.current){
     const fresh=await fetchProjectMetrics(f.plan_id,f.scenario_id,f.parcel_id);
     if(!active.current)return;
     pending.current=buildFollowupResult(f,e,fresh.rows,fresh.total,selected,note,confirmed,madridDay());
    }
-   await saveFollowupResult(pending.current);pending.current=null;setConfirmed(false);setRev(n=>n+1);
+   await saveFollowupResult(pending.current);pending.current=null;setSelected('');setNote('');setConfirmed(false);setRev(n=>n+1);
   }catch(err){if(active.current)setError(err instanceof Error?err.message:'Uavklart lagring.')}
   finally{lock.current=false;if(active.current)setBusy(false)}
  }
