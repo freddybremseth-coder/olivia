@@ -17,3 +17,11 @@ test('only explicit matching completed review contributes experience; no private
  const e=investmentDecisionEvidence(p,review,2028);assert.equal(e.experience.netDelta,50);assert.ok(!investmentReviewPrompt(e).includes('SECRET RECEIPT'));assert.equal(investmentDecisionEvidence(p,review,2027),null);assert.equal(investmentDecisionEvidence(p,{...review,plan_id:'different'},2028),null);
 });
 test('unknown or incomplete plan is blocked',()=>{const p=fixture();assert.equal(investmentDecisionEvidence({...p,model_version:2},null,2028),null);assert.equal(investmentDecisionEvidence({...p,funding:blankFunding()},null,2028),null);});
+
+test('all financial evidence fields are explicit and survive serialization',()=>{
+ const e=investmentDecisionEvidence(fixture(),null,2028);
+ const p=e.projects[0];
+ assert.equal(p.initial,1500);assert.equal(p.rate,5);assert.equal(p.terminal,5000);assert.equal(p.npv,3452.38);assert.equal(p.payback,null);assert.equal(p.peakFunding,1500);assert.equal(p.years,1);assert.equal(p.afterPaybackNegative,false);
+ const round=JSON.parse(JSON.stringify(e));assert.deepEqual(round,e);
+ assert.equal(round.capital.years[0].start,-500);assert.equal(round.capital.years[0].end,-300);assert.equal(round.capital.years[0].gap,600);
+});

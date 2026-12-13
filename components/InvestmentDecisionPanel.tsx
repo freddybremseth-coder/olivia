@@ -15,7 +15,7 @@ function Review({id}:{id:string}){
  async function analyze(){
   if(!evidence||!consent||lock.current)return;
   lock.current=true;setBusy(true);setError('');setAnswer('');
-  try{const {geminiService}=await import('../services/geminiService');const text=await geminiService.reviewInvestmentEvidence(evidence);if(active.current)setAnswer(text)}
+  try{const {geminiService}=await import('../services/geminiService');if(!active.current)return;const text=await geminiService.reviewInvestmentEvidence(evidence);if(active.current)setAnswer(text)}
   catch(e){if(active.current)setError(e instanceof Error?e.message:'AI-vurdering utilgjengelig.')}
   finally{lock.current=false;if(active.current)setBusy(false)}
  }
@@ -31,7 +31,7 @@ function Review({id}:{id:string}){
  {plan.entries.map((e,i)=><p key={e.scenario.id} className="text-xs text-slate-400">P{i+1}: {e.project}</p>)}
  {evidence.missing.map(m=><p key={m} className="text-xs text-amber-300">{m}</p>)}
  {evidence.experience&&<p className="text-xs text-slate-300">Valgt brukerbekreftet erfaring: {evidence.experience.project}, {evidence.experience.year}, nettoavvik {fmt(evidence.experience.netDelta)}.</p>}
- <label className="flex items-start gap-2 text-xs text-slate-300"><input type="checkbox" disabled={busy} checked={consent} onChange={e=>setConsent(e.target.checked)}/> Jeg godtar at beregnede finansielle nøkkeltall og eventuelt valgt erfaringsavvik sendes til valgt AI-leverandør. Prosjektnavn, bilagsreferanser og fritekstnotater sendes ikke fra denne modulen.</label>
+ <label className="flex items-start gap-2 text-xs text-slate-300"><input type="checkbox" disabled={busy} checked={consent} onChange={e=>setConsent(e.target.checked)}/> Jeg godtar at beregnede finansielle nøkkeltall og eventuelt valgt erfaringsavvik sendes til AI-leverandørene som er tillatt i AI-innstillingene (inkludert eventuell reserveleverandør). Prosjektnavn, bilagsreferanser og fritekstnotater sendes ikke fra denne modulen.</label>
  <button type="button" disabled={!consent||busy} className="rounded-lg bg-green-500 text-black px-3 py-2 font-bold disabled:opacity-40" onClick={()=>void analyze()}>{busy?'Analyserer…':'Be Olivia om kontrollspørsmål'}</button>
  {answer&&<article className="rounded-lg bg-white/5 p-3 space-y-2"><h6 className="font-bold text-white">AI-generert vurdering – må kontrolleres</h6><p className="text-sm text-slate-300 whitespace-pre-wrap break-words">{answer}</p></article>}
  <p className="text-xs text-slate-500">AI kan ta feil. Beregnede tall ovenfor er referansen. Ingen automatisk beslutning, rangering, regnskapsendring, læring eller lagring av AI-svaret.</p>
