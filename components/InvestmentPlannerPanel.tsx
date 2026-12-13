@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import InvestmentFundingPanel from './InvestmentFundingPanel';
 import {buildInvestmentPlan,planStart,planEnd,type PlanEntry} from '../services/investmentPlanner';
 import type {SavedInvestment} from '../services/investmentPortfolio';
 const fmt=(n:number)=>n.toLocaleString('nb-NO',{style:'currency',currency:'EUR'});
@@ -24,7 +25,9 @@ export default function InvestmentPlannerPanel({scenarios}:{scenarios:SavedInves
  {plan.rows&&<><p className="text-xs text-slate-400">Startinvestering ved årets begynnelse; drift og reinvestering ved årsslutt. Restverdi, finansiering, eksisterende likviditet og faktisk driftsbudsjett er ikke med. Dette er ikke en likviditetsprognose eller finansieringsanbefaling.</p>{plan.truncated&&<p className="text-xs text-amber-300">Noen kontantstrømmer fortsetter etter {planEnd} og er ikke med i oversikten.</p>}
  <div className="overflow-auto"><table className="w-full text-xs text-slate-300"><thead><tr>{['År','Startinvestering','Reinvestering','Netto drift','Netto år','Akkumulert'].map(x=><th key={x} className="text-left p-2">{x}</th>)}</tr></thead><tbody>{plan.rows.map(row=><tr key={row.year} className="border-t border-white/10">{[row.year,fmt(row.initial),fmt(row.reinvestment),fmt(row.netOperating),fmt(row.net),fmt(row.balance)].map((v,i)=><td key={i} className="p-2 whitespace-nowrap">{v}</td>)}</tr>)}</tbody></table></div>
  <p className="text-sm text-white">Brutto investeringer i perioden: {fmt(plan.rows.reduce((s,r)=>s+r.capitalOutlay,0))}</p><p className="text-sm text-white">Største modellerte underskudd ved årsstart/-slutt: {fmt(Math.max(0,...plan.rows.flatMap(r=>[-r.startBalance,-r.balance])))}</p>
- <p className="text-xs text-slate-400">Avhengighet kontrollerer kun tidligere start, ikke ferdigstillelse. Prioriteten er din egen merkelapp; ingen automatisk rangering eller omplanlegging. Faktisk kapitalbehov kan være høyere.</p></>}
+ <p className="text-xs text-slate-400">Avhengighet kontrollerer kun tidligere start, ikke ferdigstillelse. Prioriteten er din egen merkelapp; ingen automatisk rangering eller omplanlegging. Faktisk kapitalbehov kan være høyere.</p>
+ <p className="text-xs text-slate-400">Endringer i prosjektplanen nullstiller finansieringsutkastet. Kontroller og registrer finansieringen på nytt.</p>
+ <InvestmentFundingPanel rows={plan.rows}/></>}
  </div>}
  </section>
 }
