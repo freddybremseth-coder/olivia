@@ -195,6 +195,8 @@ jobs:
         run: |
           npx esbuild tests/privateFieldMedia.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-private-field-media.test.mjs
           node --test /tmp/olivia-private-field-media.test.mjs
+      - name: Test verified legacy media copy
+        run: node --test tests/oliviaLegacyMediaCopy.test.mjs
       - name: Verify AI serverless function entrypoints
         run: |
           node --test tests/aiFunctionEntrypoints.test.mjs
