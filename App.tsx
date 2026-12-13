@@ -1,3 +1,4 @@
+import {guardInvestmentNavigation} from './services/investmentDraftGuard';
 import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import LandingPage from './components/PublicB2BLandingPage';
 import LoginModal, { StoredUser } from './components/LoginModal';
@@ -179,6 +180,7 @@ const App: React.FC = () => {
   };
 
   const handleDailyNavigate=(target:string)=>{
+    if(!guardInvestmentNavigation())return;
     if(target.startsWith('farm_journal:')){
       const parts=target.split(':');
       const requested=parts[1] as FarmJournalTab;
@@ -199,6 +201,7 @@ const App: React.FC = () => {
   };
 
   const handleSeasonExecutionAction = (action: SeasonExecutionAction) => {
+    if(!guardInvestmentNavigation())return;
     if (action.tab === 'harvest_planner') {
       setPendingPlannerPlanId(action.planId || null);
       setPendingPlannerParcelId(action.planId ? null : action.parcelId);
@@ -427,7 +430,7 @@ const App: React.FC = () => {
     }
   };
 
-  return <Suspense fallback={<div className="min-h-screen bg-[#0a0a0b] p-8 text-slate-300">{effectivePortalMode === 'b2b' ? 'Laster B2B-portalen...' : 'Laster Olivia OS...'}</div>}><Layout user={user} activeTab={activeTab} portalMode={effectivePortalMode} onTabChange={activateTab} onLogout={handleLogout} language={language}><Suspense fallback={<div className="p-8 text-slate-400">Laster modul...</div>}>{parcelError && effectivePortalMode === 'olivia' && <div role="alert" className="mb-4 rounded-xl bg-amber-950 p-4 text-amber-200">{parcelError}</div>}{renderContent()}</Suspense></Layout></Suspense>;
+  return <Suspense fallback={<div className="min-h-screen bg-[#0a0a0b] p-8 text-slate-300">{effectivePortalMode === 'b2b' ? 'Laster B2B-portalen...' : 'Laster Olivia OS...'}</div>}><Layout user={user} activeTab={activeTab} portalMode={effectivePortalMode} onTabChange={target=>{if(guardInvestmentNavigation())activateTab(target)}} onLogout={handleLogout} language={language}><Suspense fallback={<div className="p-8 text-slate-400">Laster modul...</div>}>{parcelError && effectivePortalMode === 'olivia' && <div role="alert" className="mb-4 rounded-xl bg-amber-950 p-4 text-amber-200">{parcelError}</div>}{renderContent()}</Suspense></Layout></Suspense>;
 };
 
 export default App;
