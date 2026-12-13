@@ -5,8 +5,8 @@ import MilestoneCompletionPanel from './MilestoneCompletionPanel';
 import {madridDay} from '../services/soilLabMetrics';
 import type {SavedStrategicPlan} from '../services/strategicInvestmentPlan';
 const field='w-full rounded-lg border border-white/10 bg-black/40 p-2 text-sm text-white';
-export default function InvestmentProjectLogPanel({plan,scenarioId,parcelId,parcels}:{plan:SavedStrategicPlan;scenarioId:string;parcelId:string;parcels:{id:string;name:string}[]}){
- const [open,setOpen]=useState(false),[input,setInput]=useState<ProjectLogInput>({kind:'planned',event_date:madridDay(),title:'',evidence:''}),[confirmed,setConfirmed]=useState(false);
+export default function InvestmentProjectLogPanel({plan,scenarioId,parcelId,parcels,initialOpen=false}:{plan:SavedStrategicPlan;scenarioId:string;parcelId:string;parcels:{id:string;name:string}[];initialOpen?:boolean}){
+ const [open,setOpen]=useState(initialOpen),[input,setInput]=useState<ProjectLogInput>({kind:'planned',event_date:madridDay(),title:'',evidence:''}),[confirmed,setConfirmed]=useState(false);
  const [history,setHistory]=useState<Awaited<ReturnType<typeof fetchProjectLog>>|null>(null),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false),[retry,setRetry]=useState(false),[error,setError]=useState(''),[historyError,setHistoryError]=useState(''),[notice,setNotice]=useState('');
  const pending=useRef<ProjectLog|null>(null),lock=useRef(false);
  useEffect(()=>{if(!open)return;let active=true;setHistory(null);setHistoryError('');fetchProjectLog(plan.id,scenarioId,parcelId).then(x=>{if(active)setHistory(x)}).catch(e=>{if(active)setHistoryError(e instanceof Error?e.message:'Journal utilgjengelig.')});return()=>{active=false}},[open,revision,plan.id,scenarioId,parcelId]);
