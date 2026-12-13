@@ -1,3 +1,4 @@
+import InternalFarmImage from './InternalFarmImage';
 import React,{useEffect,useMemo,useRef,useState}from'react';
 import{
   Camera,Droplets,Leaf,Loader2,Map,MapPin,RefreshCcw,Scissors,
@@ -641,7 +642,7 @@ const FieldModeView:React.FC<Props>=({parcels,onNavigate})=>{
         </div>
         {loadingMedia&&!recent.length?<div className="py-8 text-center text-xs text-slate-500"><Loader2 className="mx-auto mb-2 animate-spin" size={18}/>Henter feltbilder…</div>:recent.length?<div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {recent.map(row=><div key={row.id} className="overflow-hidden rounded-xl border border-white/10 bg-black/30">
-            <img src={row.media_url} alt="GEO-merket feltbilde" className="h-28 w-full object-cover"/>
+            <InternalFarmImage reference={row.media_url} alt="GEO-merket feltbilde" className="h-28 w-full object-cover"/>
             <div className="p-2"><p className="truncate text-[9px] font-black uppercase text-green-300">{sourceLabel(row.source_module)}</p><p className="mt-1 text-[9px] text-slate-600">{String(row.geo_captured_at||row.created_at).slice(0,10)}</p></div>
           </div>)}
         </div>:<div className="py-8 text-center"><Camera className="mx-auto text-slate-700" size={28}/><p className="mt-2 text-sm font-bold text-slate-400">Ingen GEO-bilder ennå</p><p className="mt-1 text-xs text-slate-600">Det første live feltbildet vil starte kart-historikken.</p></div>}
