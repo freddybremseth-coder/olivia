@@ -1142,8 +1142,10 @@ Returner KUN JSON:
     inspection:OliveInspectionResult,
     parcelId?:string,
     useReferenceImages=false,
+    referenceOwner?:string,
   ){
     if(!isSupabaseConfigured||!useReferenceImages)return null;
+    if(!referenceOwner)return null;
     if(inspection.varietyAssessment.status==='LIKELY'&&inspection.varietyAssessment.confidence>=85)return null;
     const references=await this.fetchFarmVarietyReferenceImages(parcelId);
     if(!references.length)return null;
@@ -1174,7 +1176,7 @@ Returner KUN JSON:
 }`;
 
     const currentImages=imagesBase64.slice(0,3).map((data,index)=>({data,mimeType:'image/jpeg',label:'NYTT TRE · bilde '+(index+1)}));
-    const prepared=await prepareFarmReferenceVision(references.map(ref=>({value:ref.url,label:ref.label})),useReferenceImages,currentImages.reduce((sum,img)=>sum+img.data.length,0));
+    const prepared=await prepareFarmReferenceVision(references.map(ref=>({value:ref.url,label:ref.label})),useReferenceImages,currentImages.reduce((sum,img)=>sum+img.data.length,0),referenceOwner);
     const payloadImages=[...currentImages,...prepared.images];
     await prepared.assertOwner();
     const {data,error}=await supabase.functions.invoke('olivia-vision',{
@@ -1249,6 +1251,8 @@ Returner KUN JSON:
   }
 
   private async inspectOliveImages(imagesBase64:string[],lang:string,farmContext='',parcelId?:string,useReferenceImages=false):Promise<OliveInspectionResult>{
+    let referenceOwner:string|undefined;
+    if(useReferenceImages&&isSupabaseConfigured){try{const {data,error}=await supabase.auth.getUser();if(!error)referenceOwner=data.user?.id;}catch{/* ordinary inspection remains available */}}
     const languageInstruction=lang==='no'?'Svar på norsk.':lang==='es'?'Responde en español.':'Answer in English.';
     const prompt=`Du er VISUELL OLIVENINSPEKTØR. Du skal observere og klassifisere, IKKE gi behandlings- eller beskjæringsråd.
 ${languageInstruction}
@@ -1294,7 +1298,7 @@ Returner KUN JSON:
     const raw=await this.callVisionJson<OliveInspectionResult>(imagesBase64,prompt,{} as OliveInspectionResult);
     let inspection=normalizeInspection(raw);
     try{
-      const comparison=await this.compareWithFarmVarietyReferences(imagesBase64,inspection,parcelId,useReferenceImages);
+      const comparison=await this.compareWithFarmVarietyReferences(imagesBase64,inspection,parcelId,useReferenceImages,referenceOwner);
       if(comparison)inspection=this.mergeReferenceComparison(inspection,comparison);
     }catch(error){
       console.warn('[geminiService] direct farm variety reference comparison unavailable',error);
