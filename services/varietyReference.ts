@@ -1,5 +1,5 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient';
-import { FIELD_OBSERVATION_IMAGE_BUCKET } from './fieldObservationStorage';
+import {uploadPrivateFarmImages} from './privateFarmUpload';
 import type { OliveInspectionResult } from './geminiService';
 import type { FarmGeoContext } from '../types/farmGeo';
 import { geoContextToDb, registerFarmMediaEvidence } from './farmMediaEvidence';
@@ -119,48 +119,6 @@ function makeId(prefix:string){
   return prefix+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
 }
 
-function safePart(value?:string|null){
-  return String(value||'farm')
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g,'')
-    .replace(/[^a-z0-9-_]+/g,'-')
-    .replace(/^-+|-+$/g,'')
-    .slice(0,60)||'farm';
-}
-
-async function dataUrlToBlob(dataUrl:string):Promise<Blob>{
-  const match=dataUrl.match(/^data:([^;,]+)?;base64,(.+)$/);
-  if(!match)throw new Error('Ugyldig bildeformat for sortsreferanse.');
-  const mime=match[1]||'image/jpeg';
-  const binary=atob(match[2]);
-  const bytes=new Uint8Array(binary.length);
-  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
-  return new Blob([bytes],{type:mime});
-}
-
-async function uploadReferenceImages(dataUrls:string[],referenceId:string,parcelId?:string){
-  if(!dataUrls.length)return[];
-  if(!isSupabaseConfigured)throw new Error('Supabase er ikke konfigurert.');
-  const dateFolder=new Date().toISOString().slice(0,10);
-  const parcelFolder=safePart(parcelId);
-  const urls:string[]=[];
-  for(let i=0;i<Math.min(dataUrls.length,5);i++){
-    const blob=await dataUrlToBlob(dataUrls[i]);
-    const ext=blob.type==='image/png'?'png':blob.type==='image/webp'?'webp':'jpg';
-    const path=`variety-references/${dateFolder}/${parcelFolder}/${safePart(referenceId)}/${String(i+1).padStart(2,'0')}.${ext}`;
-    const {error}=await supabase.storage.from(FIELD_OBSERVATION_IMAGE_BUCKET).upload(path,blob,{
-      contentType:blob.type||'image/jpeg',
-      cacheControl:'86400',
-      upsert:false,
-    });
-    if(error)throw new Error('Kunne ikke lagre referansebilde: '+error.message);
-    const {data}=supabase.storage.from(FIELD_OBSERVATION_IMAGE_BUCKET).getPublicUrl(path);
-    if(data.publicUrl)urls.push(data.publicUrl);
-  }
-  return urls;
-}
-
 export async function saveConfirmedVarietyReference(input:{
   varietyName:string;
   parcelId?:string;
@@ -174,7 +132,7 @@ export async function saveConfirmedVarietyReference(input:{
   const varietyName=input.varietyName.trim();
   if(!varietyName)throw new Error('Velg eller skriv inn bekreftet olivensort.');
   const id=makeId('variety-ref');
-  const imageUrls=await uploadReferenceImages(input.images,id,input.parcelId);
+  const imageUrls=await uploadPrivateFarmImages({images:input.images,sourceModule:'variety_reference',sourceRef:id});
   const row={
     id,
     parcel_id:input.parcelId||null,
