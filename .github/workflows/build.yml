@@ -141,6 +141,10 @@ jobs:
         run: |
           npx esbuild tests/investmentProjectMetrics.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-project-metrics.test.mjs
           node --test /tmp/olivia-project-metrics.test.mjs
+      - name: Test investment metric dashboard
+        run: |
+          npx esbuild tests/investmentMetricDashboard.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-metric-dashboard.test.mjs
+          node --test /tmp/olivia-metric-dashboard.test.mjs
       - name: Verify AI serverless function entrypoints
         run: |
           node --test tests/aiFunctionEntrypoints.test.mjs
