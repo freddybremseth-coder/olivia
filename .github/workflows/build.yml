@@ -85,6 +85,10 @@ jobs:
         run: |
           npx esbuild tests/seasonComparison.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-season-comparison.test.mjs
           TZ=Europe/Madrid node --test /tmp/olivia-season-comparison.test.mjs
+      - name: Test reviewed experience records
+        run: |
+          npx esbuild tests/reviewedExperience.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-reviewed-experience.test.mjs
+          node --test /tmp/olivia-reviewed-experience.test.mjs
       - name: Verify AI serverless function entrypoints
         run: |
           node --test tests/aiFunctionEntrypoints.test.mjs
@@ -143,4 +147,4 @@ jobs:
       - name: Validate public SEO, AEO, GEO and customer journey
         run: node scripts/audit-public-seo.mjs
       - name: Validate public routing
-        run: node -e "const c=require('./vercel.json'); const must=['/sitemap.xml','/guider','/verde-vivo','/om-dona-anna','/personvern','/magasin','/magasin/:slug','/olivenolje-fra-biar','/tidlig-hostet-olivenolje','/olivenolje-for-restauranter','/bordoliven-fra-biar']; if(must.some(source=>!c.rewrites?.some(r=>r.source===source))) process.exit(1)"
+        run: node -e "const c=require('./vercel.json'); const must=['/sitemap.xml','/guider','/verde-vivo','/om-dona-anna','/personvern','/livet-pa-landet','/blogg/:slug','/olivenolje-fra-biar','/tidlig-hostet-olivenolje','/olivenolje-for-restauranter','/bordoliven-fra-biar']; const legacy=[['/magasin','/livet-pa-landet?type=artikler'],['/magasin/:slug','/blogg/:slug']]; if(must.some(source=>!c.rewrites?.some(r=>r.source===source))||legacy.some(([source,destination])=>!c.redirects?.some(r=>r.source===source&&r.destination===destination&&r.statusCode===301)||c.rewrites?.some(r=>r.source===source))) process.exit(1)"

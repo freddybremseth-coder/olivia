@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import ReviewedExperiencePanel from './ReviewedExperiencePanel';
 import {fetchSeasonComparison} from '../services/seasonComparisonData';
 import {madridDay} from '../services/soilLabMetrics';
 import {harvestSeasonForDate} from '../services/harvestSeason';
@@ -51,6 +52,7 @@ export default function SeasonComparisonPanel({parcelId}:{parcelId:string}){
  {(yearB===result.current||seasonB===result.currentSeason)&&<p className="text-xs text-amber-300">Pågående kalenderår eller høstesesong er ikke avsluttet. Avlingsmengdene kan ikke tolkes som en sammenligning av fullførte sesonger.</p>}
  <MeasurementComparison title="Vegetasjonsdekke og erosjon" rows={result.regen} yearA={yearA} yearB={yearB}/>
  <MeasurementComparison title="Laboratorieresultater" rows={result.soil} yearA={yearA} yearB={yearB}/>
+ <ReviewedExperiencePanel key={JSON.stringify([parcelId,yearA,yearB,seasonA,seasonB,result.checkedAt])} parcel={parcelId} regen={result.regen} soil={result.soil}/>
  <section className="space-y-2"><h4 className="font-bold text-white">Registrert avling per sort</h4>
  {result.harvest===null?<p role="alert" className="text-sm text-amber-300">Høstings- eller batchgrunnlaget er utilgjengelig eller ufullstendig.</p>:result.harvest.length===0?<p className="text-sm text-slate-400">Ingen høsteregistreringer for valgte sesonger.</p>:result.harvest.map(g=><article key={JSON.stringify(g.variety)} className="rounded-xl border border-white/10 p-3 space-y-2"><h5 className="font-bold text-white text-sm">{g.variety||'Ukjent sort'}</h5><div className="grid gap-3 sm:grid-cols-2">{[{season:seasonA,group:g.before},{season:seasonB,group:g.after}].map(s=><div key={s.season} className="text-sm text-slate-300"><strong>{s.season}</strong>{s.group?<><p>Mottatt nettovekt: {s.group.weighedCount?fmt(s.group.weighed)+' kg':'Ikke dokumentert'}</p><p>Eldre registrert vekt: {s.group.legacyCount?fmt(s.group.legacy)+' kg':'Ikke registrert'}</p><p>Høstet, ikke mottatt: {s.group.pendingCount?fmt(s.group.pending)+' kg':'Ikke dokumentert'}</p><p>Uavklarte registreringer: {s.group.unknown}</p></>:<p>Ingen registreringer</p>}</div>)}</div></article>)}
  <p className="text-xs text-slate-400">Ingen automatisk differanse mellom avlingssummer: registreringsgrad, mottaksstatus og sesong kan variere.</p></section>
