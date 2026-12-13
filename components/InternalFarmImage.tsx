@@ -5,17 +5,19 @@ import {downloadPrivateFieldMedia} from '../services/privateFieldMediaData';
 function PrivateImage({reference,alt,className}:{reference:string;alt:string;className?:string}){
  const [url,setUrl]=useState(''),[error,setError]=useState(false);
  useEffect(()=>{
-  let active=true,objectUrl='',ownerId='',authRevision=0;
+  let active=true,objectUrl='',ownerId='',sessionId='',authRevision=0;
   setUrl('');setError(false);
   const clear=()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl='';};
   const {data:subscription}=supabase.auth.onAuthStateChange((_event,session)=>{
-   if(_event==='SIGNED_OUT'||!session||(ownerId&&session.user.id!==ownerId)){
+   const next=session?.user.id??'';
+   if(_event==='SIGNED_OUT'||!next||(sessionId&&next!==sessionId)||(ownerId&&next!==ownerId)){
     authRevision++;clear();if(active){setUrl('');setError(true);}
    }
+   sessionId=next;
   });
   const revision=authRevision;
   downloadPrivateFieldMedia(reference).then(result=>{
-   if(!active||revision!==authRevision)return;
+   if(!active||revision!==authRevision||(sessionId&&sessionId!==result.ownerId))return;
    ownerId=result.ownerId;objectUrl=URL.createObjectURL(result.blob);setUrl(objectUrl);
   }).catch(()=>{if(active)setError(true)});
   return()=>{active=false;subscription.subscription.unsubscribe();clear();};
