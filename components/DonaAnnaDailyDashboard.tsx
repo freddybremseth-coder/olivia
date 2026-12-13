@@ -44,6 +44,7 @@ import {
 } from '../services/farmIoT';
 import FarmQuickActions from './FarmQuickActions';
 import DecisionCoveragePanel from './DecisionCoveragePanel';
+import DailyInvestmentOverview from './DailyInvestmentOverview';
 import {fetchPlantHealthDailyBasis} from '../services/plantHealthObservations';
 import {buildPlantAttention,buildPlantPriorities,type PlantPriority} from '../services/plantHealthAttention';
 import DonaAnnaBrandMark from './DonaAnnaBrandMark';
@@ -955,6 +956,7 @@ const DonaAnnaDailyDashboard: React.FC<{ onNavigate?: (tab: string) => void; onS
         <p className="text-xs text-slate-500">Manglende eller eldre observasjoner betyr ikke at risikoen er lav. Tidligere funn regnes ikke som avklart av en senere nullregistrering fra en annen prøve eller felle.</p>
       </section>}
       <DecisionCoveragePanel parcels={plantBasis?.parcels??null} onNavigate={onNavigate}/>
+      <DailyInvestmentOverview onNavigate={onNavigate}/>
       <FarmQuickActions onNavigate={onNavigate} />
       {onNavigate && <button onClick={()=>onNavigate('farm_overview')} className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-bold text-slate-200">Se gårdens nøkkeltall →</button>}
       {loadState !== 'loading' && (<div className="glass rounded-[2rem] p-6 border border-[#d9b657]/20 bg-[#d9b657]/[0.035]">

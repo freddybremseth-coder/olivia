@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildProjectMetric,sameProjectMetric,survivalPct} from '../services/investmentProjectMetrics.ts';
+const p={id:'p',model_version:1,entries:[{scenario:{id:'s'}}]};
+const draft={metric:'tree_survival',period_start:'2026-12-01',period_end:'2026-12-12',value:'340',denominator:'350',method:'measured',scope_note:' original group ',evidence:' count record '};
+const build=(v=draft,ok=true,s='s',parcel='parcel')=>buildProjectMetric('id',p,s,parcel,['parcel'],v,ok,'2026-12-13');
+test('point observation normalizes end date; survival ratio uses explicit denominator',()=>{const r=build();assert.equal(r.period_end,r.period_start);assert.equal(r.denominator,350);assert.equal(survivalPct(r),100*340/350);assert.equal(sameProjectMetric(r,{...r}),true);assert.equal(sameProjectMetric(r,{...r,value:341}),false);});
+test('reject invalid count, denominator, future date, absent source or invalid scope',()=>{for(const x of [{...draft,value:'351'},{...draft,value:'3.5'},{...draft,denominator:'0'},{...draft,denominator:''},{...draft,period_start:'2027-01-01'},{...draft,evidence:' '},{...draft,scope_note:''},{...draft,method:'unknown'}])assert.throws(()=>build(x));assert.throws(()=>build(draft,false));assert.throws(()=>build(draft,true,'unknown'));assert.throws(()=>build(draft,true,'s','unknown'));});
+test('interval metric preserves explicit period and basis; no implied denominator or zero',()=>{const d={...draft,metric:'water_liters',value:'12,345',method:'estimated'},r=build(d);assert.equal(r.value,12.345);assert.equal(r.period_end,'2026-12-12');assert.equal(r.denominator,null);assert.equal(survivalPct(r),null);assert.throws(()=>build({...d,value:''}));assert.throws(()=>build({...d,period_end:'2026-11-30'}));assert.throws(()=>build({...d,period_end:'2026-12-14'}));assert.throws(()=>build({...d,metric:'establishment_eur',value:'12.345'}));});

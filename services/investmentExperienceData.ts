@@ -12,3 +12,9 @@ export async function fetchPerformanceReviews(planId:string,scenarioId:string,ye
  if(error||!data||count===null)throw Error('Kunne ikke hente erfaringshistorikk.');
  return {rows:data as SavedPerformanceReview[],total:count};
 }
+
+export async function fetchPlanExperience(planId:string){
+ const {data,error,count}=await supabase.from('investment_performance_reviews').select(columns,{count:'exact'}).eq('plan_id',planId).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(30);
+ if(error||!data||count===null)throw Error('Kunne ikke hente erfaringsgrunnlag.');
+ return {rows:data as SavedPerformanceReview[],total:count};
+}

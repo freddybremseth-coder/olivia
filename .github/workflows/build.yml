@@ -125,6 +125,46 @@ jobs:
         run: |
           npx esbuild tests/investmentExperience.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-investment-experience.test.mjs
           node --test /tmp/olivia-investment-experience.test.mjs
+      - name: Test investment decision evidence
+        run: |
+          npx esbuild tests/investmentDecisionEvidence.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-investment-decision.test.mjs
+          node --test /tmp/olivia-investment-decision.test.mjs
+      - name: Test operational investment context
+        run: |
+          npx esbuild tests/operationalInvestmentContext.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-operational-investment.test.mjs
+          node --test /tmp/olivia-operational-investment.test.mjs
+      - name: Test investment project log
+        run: |
+          npx esbuild tests/investmentProjectLog.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-project-log.test.mjs
+          node --test /tmp/olivia-project-log.test.mjs
+      - name: Test investment project metrics
+        run: |
+          npx esbuild tests/investmentProjectMetrics.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-project-metrics.test.mjs
+          node --test /tmp/olivia-project-metrics.test.mjs
+      - name: Test investment metric dashboard
+        run: |
+          npx esbuild tests/investmentMetricDashboard.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-metric-dashboard.test.mjs
+          node --test /tmp/olivia-metric-dashboard.test.mjs
+      - name: Test investment project learning
+        run: |
+          npx esbuild tests/investmentProjectLearning.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-project-learning.test.mjs
+          node --test /tmp/olivia-project-learning.test.mjs
+      - name: Test daily investment overview
+        run: |
+          npx esbuild tests/dailyInvestmentOverview.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-daily-investment.test.mjs
+          node --test /tmp/olivia-daily-investment.test.mjs
+      - name: Test investment milestone links
+        run: |
+          npx esbuild tests/investmentMilestoneLinks.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-milestone-links.test.mjs
+          node --test /tmp/olivia-milestone-links.test.mjs
+      - name: Test investment milestone corrections
+        run: |
+          npx esbuild tests/investmentMilestoneCorrections.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-milestone-corrections.test.mjs
+          node --test /tmp/olivia-milestone-corrections.test.mjs
+      - name: Test investment learning followups
+        run: |
+          npx esbuild tests/investmentLearningFollowups.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-learning-followups.test.mjs
+          node --test /tmp/olivia-learning-followups.test.mjs
       - name: Verify AI serverless function entrypoints
         run: |
           node --test tests/aiFunctionEntrypoints.test.mjs

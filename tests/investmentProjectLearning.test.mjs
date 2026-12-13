@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {metricHistoryGroups} from '../services/investmentMetricDashboard.ts';
+import {buildProjectLearning,sameProjectLearning,learningEvidence,projectLearningPrompt} from '../services/investmentProjectLearning.ts';
+const a={id:'private-a',plan_id:'private-plan',scenario_id:'private-scenario',parcel_id:'private-parcel',metric:'tree_survival',period_start:'2026-10-01',period_end:'2026-10-01',value:350,denominator:350,method:'measured',scope_note:'PRIVATE GROUP',evidence:'PRIVATE RECEIPT',created_at:'2026-12-13'};
+const b={...a,id:'private-b',period_start:'2026-12-01',period_end:'2026-12-01',value:340};
+const groups=(rows,total=rows.length)=>metricHistoryGroups({rows,total},a.plan_id,a.scenario_id,a.parcel_id,'2026-12-13');
+const build=(g=groups([a,b])[0],confirmed=true)=>buildProjectLearning('review',g,a.id,b.id,' PRIVATE INTERPRETATION ',' PRIVATE LIMIT ',' PRIVATE FOLLOWUP ',confirmed);
+test('stores exact source identities and required reviewed notes, no automatic approval',()=>{const r=build();assert.equal(r.before_id,a.id);assert.equal(r.after_id,b.id);assert.equal(r.interpretation,'PRIVATE INTERPRETATION');assert.equal(sameProjectLearning(r,{...r}),true);assert.equal(sameProjectLearning(r,{...r,limitations:'changed'}),false);assert.throws(()=>build(undefined,false));assert.throws(()=>buildProjectLearning('x',groups([a,b])[0],a.id,b.id,'note','','follow',true));});
+test('revalidation blocks incomplete, ambiguous, missing or different scope',()=>{const r=build();assert.equal(learningEvidence(r,groups([a,b],3)),null);assert.equal(learningEvidence(r,groups([a,b,{...b,id:'correction'}])),null);assert.equal(learningEvidence(r,groups([a])),null);assert.equal(learningEvidence({...r,parcel_id:'different'},groups([a,b])),null);});
+test('AI sees only numeric and categorical evidence, not identifiers or user text',()=>{const e=learningEvidence(build(),groups([a,b]));assert.ok(e);assert.equal(e.metric,'tree_survival');assert.equal(e.method,'measured');assert.ok(Math.abs(e.delta+1000/350)<1e-10);const prompt=projectLearningPrompt(e);assert.ok(!prompt.includes('PRIVATE'));assert.ok(!prompt.includes('private-'));});

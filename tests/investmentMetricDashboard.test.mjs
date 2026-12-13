@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {metricHistoryGroups,compareMetricPoints} from '../services/investmentMetricDashboard.ts';
+const base={id:'a',plan_id:'p',scenario_id:'s',parcel_id:'q',metric:'tree_survival',period_start:'2026-10-01',period_end:'2026-10-01',value:350,denominator:350,method:'measured',scope_note:'original group',evidence:'count',created_at:'2026-12-13'};
+const later={...base,id:'b',period_start:'2026-12-01',period_end:'2026-12-01',value:340};
+const groups=(rows,total=rows.length)=>metricHistoryGroups({rows,total},'p','s','q','2026-12-13');
+test('survival comparison requires confirmation and reports percentage points',()=>{const g=groups([later,base])[0];assert.equal(compareMetricPoints(g,'a','b',false),null);const c=compareMetricPoints(g,'a','b',true);assert.ok(Math.abs(c.delta-(-1000/350))<1e-10);assert.equal(c.unit,'prosentpoeng');assert.equal(compareMetricPoints(g,'b','a',true),null);});
+test('separates cohort, method and scope, and refuses truncated or invalid history',()=>{assert.equal(groups([base,{...later,denominator:360},{...later,id:'c',method:'estimated'},{...later,id:'d',scope_note:'another group'}]).length,4);assert.equal(groups([base],2),null);assert.equal(groups([base,{...later,parcel_id:'other'}]),null);assert.equal(groups([base,{...later,value:351}]),null);});
+test('duplicates or overlapping periods prevent comparison',()=>{const g=groups([base,later,{...later,id:'c'}])[0];assert.equal(g.ambiguous,true);assert.equal(compareMetricPoints(g,'a','b',true),null);});
+test('interval comparisons require equal duration and no overlap',()=>{const a={...base,metric:'water_liters',denominator:null,period_start:'2026-10-01',period_end:'2026-10-07',value:100},b={...a,id:'b',period_start:'2026-11-01',period_end:'2026-11-07',value:80};assert.equal(compareMetricPoints(groups([a,b])[0],'a','b',true).delta,-20);assert.equal(compareMetricPoints(groups([a,{...b,period_end:'2026-11-08'}])[0],'a','b',true),null);assert.equal(groups([a,{...b,period_start:'2026-10-07'}])[0].ambiguous,true);});
