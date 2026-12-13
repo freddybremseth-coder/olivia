@@ -439,7 +439,7 @@ const App: React.FC = () => {
       case 'field_observations': return <FieldObservationsView key={user.id} ownerId={user.id} parcels={parcels} />;
       case 'tasks': return <TasksView parcels={parcels} />;
       case 'iot': return <IoTDashboard />;
-      case 'settings': return <SettingsView language={language} onLanguageChange={updateLanguage} />;
+      case 'settings': return <SettingsView language={language} onLanguageChange={updateLanguage} showLegacyMediaCopy={user.role==='super_admin'} />;
       default: return <FarmOverview language={language} weatherData={weatherData} locationName={(parcelWeatherCoords(selectedParcel)?selectedParcel?.name:locationName)||locationName} parcels={parcels} onNavigate={handleDailyNavigate} />;
     }
   };

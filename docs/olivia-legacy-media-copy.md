@@ -16,3 +16,9 @@ Use a trusted local shell with the repository dependencies installed, an authori
 4. Stop. The script intentionally cannot modify database references or make the legacy bucket private. Before switching references, recheck the complete inventory, verify the receipt against Storage, and use an atomic compare-and-swap migration of the exact old media and pruning history references with audit and rollback. Validate all authorized readers and B2B/anonymous isolation. Only then assess removal of the legacy public access separately.
 
 The existing public bucket remains public. Existing files are not moved or deleted by this phase. A private copy is not evidence that the source has become private.
+
+## Olivia administrator workspace
+
+After the administrator panel and its legacy-bucket SELECT migration are deployed, sign in as a super_admin, open Innstillinger → Bildepersonvern · eldre gårdsbilder, and choose Kartlegg og kontroller originaler. The browser reads the full expected snapshot and hashes the originals. Review the counts and approve Kopier og verifiser. Do not leave the page during the operation. On interrupted copy, re-plan and repeat; the destination is identical to the CLI path and previously verified copies are not overwritten. The UI displays only counts, not object URLs or credentials.
+
+The legacy-bucket SELECT policy was tested in a rolled-back SQL transaction: super_admin sees all 15 object metadata rows; farmer, B2B and anon see zero. This is metadata/API inventory access, not a change to the already public object URLs. The new private bucket retains its existing internal-role upload and read authorization. No automatic copy or reference replacement occurs when opening settings. A success message verifies copies in that session; the database reference switch still needs fresh verification and an audited transaction.

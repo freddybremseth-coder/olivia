@@ -19,6 +19,7 @@ import { fetchSettings, saveSettings as dbSaveSettings } from '../services/db';
 import { isSupabaseConfigured, supabase } from '../services/supabaseClient';
 import {getAiMode,setAiMode,type AiMode} from '../services/aiPolicy';
 import AiBudgetPanel,{type AiBudgetSnapshot} from './AiBudgetPanel';
+import LegacyMediaCopyPanel from './LegacyMediaCopyPanel';
 import AiAdminPolicyPanel from './AiAdminPolicyPanel';
 import AiMonthlyUsagePanel,{type AiMonthlySnapshot} from './AiMonthlyUsagePanel';
 import AiUsagePanel,{type AiUsageSnapshot} from './AiUsagePanel';
@@ -26,6 +27,7 @@ import DonaAnnaBrandMark from './DonaAnnaBrandMark';
 
 interface SettingsViewProps {
   language: Language;
+  showLegacyMediaCopy?:boolean;
   onLanguageChange: (lang: Language) => void;
 }
 
@@ -52,7 +54,7 @@ const DEFAULT_SETTINGS: SettingsState = {
 
 const inputClass = 'w-full bg-black/50 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white outline-none focus:border-green-500/50';
 
-const SettingsView: React.FC<SettingsViewProps> = ({ language, onLanguageChange }) => {
+const SettingsView: React.FC<SettingsViewProps> = ({ language, onLanguageChange,showLegacyMediaCopy=false }) => {
   const { t } = useTranslation(language);
   const [settings, setSettings] = useState<SettingsState>({ ...DEFAULT_SETTINGS, language });
   const [loadState, setLoadState] = useState<LoadState>('loading');
@@ -275,6 +277,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({ language, onLanguageChange 
         <AiUsagePanel usage={health?.usage} loading={healthLoading}/>
         <AiMonthlyUsagePanel monthly={health?.monthly} loading={healthLoading}/>
         {!healthLoading&&<AiBudgetPanel key={String(health?.budget?.version??'unknown')} budget={health?.budget} canManage={health?.can_manage===true} refresh={()=>checkHealth('env')}/>}
+        {showLegacyMediaCopy&&<LegacyMediaCopyPanel/>}
         {!healthLoading&&health?.can_manage&&health.usage&&<AiAdminPolicyPanel key={String(health.usage.enabled)+':'+health.usage.daily_limit} usage={health.usage} refresh={()=>checkHealth('env')}/>}
         {!health && !healthLoading && <p className="text-xs text-slate-500 italic">Ingen helsedata. Klikk en av knappene over.</p>}
         {health && (
