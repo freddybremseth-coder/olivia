@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {legacyPath,legacyInventory,assertInventory,migrationDestination,planCopies,verifiedCopy,OLD} from '../scripts/lib/oliviaLegacyMediaCopy.mjs';
+const origin='https://example.invalid';
+const path='agent-evidence/2026-10-04/pruning/photo.jpg';
+const url=origin+'/storage/v1/object/public/'+OLD+'/'+path;
+const blob=()=>new Blob(['original'],{type:'image/jpeg'});
+test('inventory resolves both row references without treating external URLs as source objects',()=>{
+ assert.equal(legacyPath(url,origin),path);
+ assert.throws(()=>legacyPath(url.replace(origin,'https://other.invalid'),origin));
+ assert.throws(()=>legacyPath(url+'?token=abc',origin));
+ assert.throws(()=>legacyPath(origin+'/storage/v1/object/public/'+OLD+'/agent-evidence/%2E%2E%2Fphoto.jpg',origin));
+ const items=legacyInventory([{id:'m',media_url:url}],[{id:'p',images:[url],after_images:[]}],origin);
+ assert.equal(items.length,1);assert.equal(items[0].refs.length,2);
+ assert.throws(()=>assertInventory(items,[path]),/snapshot/);
+ const complete=Array.from({length:15},(_,i)=>({path:path+i,refs:items[0].refs}));
+ assert.doesNotThrow(()=>assertInventory(complete,complete.map(x=>x.path)));
+ assert.throws(()=>assertInventory(complete,complete.map(()=>path)),/snapshot/);
+});
+test('migration path is deterministic and scoped to original object plus bytes',()=>{
+ const bytes=Buffer.from('original'),a=migrationDestination(path,bytes,'image/jpeg');
+ assert.match(a.reference,/^olivia-private-media:v1\/offline-v1\/[a-f0-9]{64}\/01-[a-f0-9]{64}\.jpg$/);
+ assert.deepEqual(a,migrationDestination(path,bytes,'image/jpeg'));
+ assert.notEqual(a.destination,migrationDestination(path+'2',bytes,'image/jpeg').destination);
+ assert.notEqual(a.destination,migrationDestination(path,Buffer.from('different'),'image/jpeg').destination);
+ assert.throws(()=>migrationDestination(path,bytes,'image/svg+xml'));
+});
+test('copy resumes after lost acknowledgement and never replaces an existing verified file',async()=>{
+ const [item]=await planCopies([{path,refs:[]}],async()=>blob());
+ let target=null,writes=0;
+ const ops={assertOwner:async()=>{},source:async()=>blob(),target:async()=>{if(!target)throw Error('missing');return target;},upload:async(_,data)=>{writes++;target=data;throw Error('response lost');}};
+ assert.equal((await verifiedCopy(item,ops)).digest,item.digest);
+ assert.equal(writes,1);
+ assert.equal((await verifiedCopy(item,ops)).digest,item.digest);
+ assert.equal(writes,1);
+ target=new Blob(['mismatch'],{type:'image/jpeg'});
+ await assert.rejects(verifiedCopy(item,ops),/verification failed/);assert.equal(writes,1);
+ await assert.rejects(verifiedCopy(item,{...ops,source:async()=>new Blob(['changed'],{type:'image/jpeg'})}),/Source changed/);
+ await assert.rejects(verifiedCopy(item,{...ops,assertOwner:async()=>{throw Error('account changed');}}),/account changed/);
+});
