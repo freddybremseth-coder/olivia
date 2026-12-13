@@ -83,3 +83,22 @@ test('private retries retain checkpoint and verify exact bytes with no public UR
  await assert.rejects(uploadOfflineImages({...input,previous:['https://example.invalid/old.jpg']},ops,hash),/bildekvittering/);
  assert.throws(()=>privateOfflineReference('unexpected/path.jpg'));
 });
+
+test('internal direct uploader uses private references, authenticated readback and separate source scopes',async()=>{
+ const a=await prepareOfflineImage('owner',JSON.stringify(['pruning','same-id']),0,image('one'),hash);
+ const b=await prepareOfflineImage('owner',JSON.stringify(['pruning_outcome','same-id']),0,image('one'),hash);
+ assert.notEqual(privateOfflineReference(a.path),privateOfflineReference(b.path));
+ const uploader=readFileSync('services/privateFarmUpload.ts','utf8');
+ assert.match(uploader,/supabase.storage.from\(PRIVATE_FIELD_MEDIA_BUCKET\)/);
+ assert.match(uploader,/publicUrl:privateOfflineReference/);
+ assert.match(uploader,/bucket.download\(parsed.path\)/);
+ assert.match(uploader,/upsert:false/);
+ assert.doesNotMatch(uploader,/getPublicUrl/);
+ const media=readFileSync('services/farmMediaEvidence.ts','utf8');
+ assert.match(media,/\['field_consultant','pruning','fixed_point_check'\].includes\(input.sourceModule\)\)return uploadPrivateFarmImages/);
+ assert.match(media,/media:fixed_point_check:'\+url/);
+ const outcome=readFileSync('services/pruningOutcome.ts','utf8');
+ assert.match(outcome,/sourceModule:'pruning_outcome'/);
+ assert.match(outcome,/const allAfterUrls=\[\.\.\.new Set/);
+ assert.doesNotMatch(outcome,/getPublicUrl/);
+});
