@@ -1,3 +1,4 @@
+import {guardInvestmentNavigation} from '../services/investmentDraftGuard';
 import React,{useState} from 'react';
 import InvestmentFundingPanel from './InvestmentFundingPanel';
 import BudgetEvidencePanel from './BudgetEvidencePanel';
@@ -15,7 +16,7 @@ export default function InvestmentPlannerPanel({scenarios}:{scenarios:SavedInves
  function update(id:string,patch:Partial<PlanEntry>){setEntries(old=>old.map(e=>e.scenario.id===id?{...e,...patch}:e));invalidate();}
  function add(){const scenario=scenarios.find(s=>s.id===selected);if(!scenario||entries.length>=30||entries.some(e=>e.scenario.id===selected))return;setEntries(old=>[...old,{scenario,project:'',start:planStart,priority:'normal',requires:''}]);setSelected('');invalidate();}
  return <section className="rounded-xl border border-white/10 p-4 space-y-3">
- <button type="button" className="w-full flex justify-between text-left font-bold text-white" aria-expanded={open} onClick={()=>setOpen(x=>!x)}>Investeringsplan {planStart}–{planEnd}<span>{open?'−':'+'}</span></button>
+ <button type="button" className="w-full flex justify-between text-left font-bold text-white" aria-expanded={open} onClick={()=>{if(!open||guardInvestmentNavigation())setOpen(x=>!x)}}>Investeringsplan {planStart}–{planEnd}<span>{open?'−':'+'}</span></button>
  {open&&<div className="space-y-4">
  <p className="text-sm text-slate-400">Arbeidsutkast: velg ett alternativ per faktisk prosjekt. Angi startår, egen prioritet og eventuell forutsetning i form av et tidligere planlagt prosjekt. Arbeidsutkastet kan lagres som en egen utviklingsplanversjon når både prosjekt- og finansieringsgrunnlaget er komplett.</p>
  <BudgetEvidencePanel/>
