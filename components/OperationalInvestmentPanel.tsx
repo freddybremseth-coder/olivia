@@ -9,6 +9,7 @@ import type {SavedStrategicPlan} from '../services/strategicInvestmentPlan';
 import PlantWaterContextPanel from './PlantWaterContextPanel';
 import SeasonComparisonPanel from './SeasonComparisonPanel';
 import InvestmentProjectLogPanel from './InvestmentProjectLogPanel';
+import InvestmentProjectMetricsPanel from './InvestmentProjectMetricsPanel';
 const field='w-full rounded-lg border border-white/10 bg-black/40 p-2 text-sm text-white';
 const stateLabels={recorded:'Registreringer finnes',missing:'Mangler kvalifiserte data',partial:'Ufullstendig historikk',unavailable:'Kilde ikke bekreftet'};
 type PlanSummary=Pick<SavedStrategicPlan,'id'|'name'|'created_at'|'model_version'>;
@@ -41,6 +42,7 @@ function ProjectContext({planId}:{planId:string}){
  <div className="grid gap-2 sm:grid-cols-2"><label className="text-xs text-slate-400">Felt og jord · kalenderår<select className={field} disabled={loading} value={year} onChange={e=>setYear(Number(e.target.value))}>{Array.from({length:Math.max(1,current-1999)},(_,i)=>current-i).map(y=><option key={y}>{y}</option>)}</select></label>
  <label className="text-xs text-slate-400">Produksjon og kost · sesong<select className={field} disabled={loading} value={season} onChange={e=>setSeason(e.target.value)}>{Array.from({length:Math.max(1,seasonStart-1999)},(_,i)=>seasonStart-i).map(y=>{const s=y+'/'+String(y+1).slice(-2);return <option key={s}>{s}</option>})}</select></label></div>
  {entry&&selected&&<InvestmentProjectLogPanel key={plan.id+':'+project+':'+parcel} plan={plan} scenarioId={project} parcelId={parcel} parcels={parcels}/>}
+ {entry&&selected&&<InvestmentProjectMetricsPanel key={'metrics:'+plan.id+':'+project+':'+parcel} plan={plan} scenarioId={project} parcelId={parcel} parcels={parcels}/>}
  {period&&<p className="text-xs text-slate-300">Feltperiode: {period.field}. Høstesesong: {period.harvest}. {period.ongoing?'Minst én periode pågår.':''}</p>}
  <button type="button" disabled={!ready||loading} onClick={()=>void load()} className="rounded-lg bg-green-500 text-black px-3 py-2 font-bold disabled:opacity-40">{loading?'Kontrollerer kilder…':'Kontroller prosjektets målegrunnlag'}</button>
  {error&&<p role="alert" className="text-xs text-amber-300">{error}</p>}
