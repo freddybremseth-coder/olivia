@@ -15,6 +15,7 @@ import type { CadastralDetails } from '../services/geminiService';
 import { sedecService } from '../services/sedecService';
 import { useTranslation } from '../services/i18nService';
 import { MUNICIPALITIES, Municipality, PROVINCE_CODE_MAP } from '../data/es_municipalities';
+import {attachFarmPopupImage} from '../services/farmPopupMedia';
 import { fetchFarmMediaEvidence, type FarmMediaEvidenceRow } from '../services/farmMediaEvidence';
 import { fetchFarmGeoLandmarks, fetchFarmZoneGeoSamples, fetchFarmZones, fetchTreeGroups } from '../services/farmIoT';
 import type { FarmGeoLandmark, FarmZone, FarmZoneGeoSample, TreeGroup } from '../types/farmIoT';
@@ -209,6 +210,7 @@ const FarmMap: React.FC<FarmMapProps> = ({ parcels, onParcelSave, onParcelDelete
 
   useEffect(()=>{
     const layer=mediaLayerRef.current;
+    const imageCleanups:Array<()=>void>=[];
     layer.clearLayers();
     if(!mapRef.current)return;
     if(!isMediaLayerActive){
@@ -234,10 +236,9 @@ const FarmMap: React.FC<FarmMapProps> = ({ parcels, onParcelSave, onParcelDelete
         fillColor:mediaMarkerClass(row.source_module),
         fillOpacity:0.9,
       });
-      const imageUrl=escapeHtml(row.media_url);
       const popup=`
         <div style="width:220px;font-family:system-ui,sans-serif;color:#111">
-          <img src="${imageUrl}" alt="GEO-merket gårdsbilde" style="width:100%;height:130px;object-fit:cover;border-radius:10px;margin-bottom:8px" />
+          <div data-olivia-popup-image style="width:100%;height:130px;border-radius:10px;margin-bottom:8px"></div>
           <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:#166534">${escapeHtml(source)}</div>
           <div style="font-size:13px;font-weight:800;margin-top:3px">${escapeHtml(parcelLabel)}</div>
           <div style="font-size:11px;color:#555;margin-top:4px">${escapeHtml(dateLabel)}</div>
@@ -247,9 +248,11 @@ const FarmMap: React.FC<FarmMapProps> = ({ parcels, onParcelSave, onParcelDelete
           </div>
         </div>`;
       marker.bindPopup(popup,{maxWidth:250});
+      imageCleanups.push(attachFarmPopupImage(marker,row.media_url,'GEO-merket gårdsbilde'));
       marker.addTo(layer);
     });
     layer.bringToFront?.();
+    return ()=>imageCleanups.forEach(cleanup=>cleanup());
   },[mediaEvidence,isMediaLayerActive,parcels]);
 
   useEffect(()=>{
@@ -285,6 +288,7 @@ const FarmMap: React.FC<FarmMapProps> = ({ parcels, onParcelSave, onParcelDelete
 
   useEffect(()=>{
     const layer=structureLayerRef.current;
+    const imageCleanups:Array<()=>void>=[];
     layer.clearLayers();
     if(!mapRef.current)return;
     if(!isStructureLayerActive){
@@ -396,14 +400,16 @@ const FarmMap: React.FC<FarmMapProps> = ({ parcels, onParcelSave, onParcelDelete
           <div style="margin-top:7px;padding:6px 8px;border-radius:8px;background:#eff6ff;color:#1e3a8a;font-size:10px;font-weight:800">
             Kontrollbilder: ${repeatPhotos.length} · siste: ${escapeHtml(latestLabel)}
           </div>
-          ${latestRepeat?`<img src="${escapeHtml(latestRepeat.media_url)}" alt="Siste kontrollbilde" style="width:100%;height:95px;object-fit:cover;border-radius:8px;margin-top:7px" />`:''}
+          ${latestRepeat?`<div data-olivia-popup-image style="width:100%;height:95px;border-radius:8px;margin-top:7px"></div>`:''}
           ${point.accuracy_m!=null?`<div style="font-size:10px;color:#888;margin-top:5px">GPS ±${Math.round(Number(point.accuracy_m))} m</div>`:''}
         </div>`);
+      if(latestRepeat)imageCleanups.push(attachFarmPopupImage(marker,latestRepeat.media_url,'Siste kontrollbilde'));
       marker.bindTooltip(point.name+(repeatPhotos.length?' · '+repeatPhotos.length+' kontrollbilder':''));
       marker.addTo(layer);
     });
 
     layer.bringToFront?.();
+    return ()=>imageCleanups.forEach(cleanup=>cleanup());
   },[farmZones,treeGroups,landmarks,zoneSamples,isStructureLayerActive,parcels,mediaEvidence]);
 
   // Keep refs in sync so the map click closure sees current values
