@@ -278,9 +278,10 @@ for (const target of ['tasting_interest','tasting_form_attempt','verde_vivo','re
 if (!analytics.includes('addEventListener("submit"') || !analytics.includes('tasting-request-form')) {
   fail('Public measurement must distinguish form attempts from CTA interest; successful email delivery is verified separately.');
 }
-if (!analytics.includes('allowedProducts = ["verde-vivo", "verde-alto", "raiz-antigua", "cocina-viva", "mesa-gordal-noble"]') ||
+if (!analytics.includes("form.querySelector('select#tasting-product')") ||
+    !analytics.includes('Object.prototype.hasOwnProperty.call(productNames, selected)') ||
     !analytics.includes('"tasting_form_attempt_" + productSlug')) {
-  fail('Tasting form-intent measurement must preserve non-personal product identity from approved deep links.');
+  fail('Tasting form-intent measurement must use only the allowlisted non-personal selected product.');
 }
 if (analytics.includes('tastingRequest') || analytics.includes('email.value') || analytics.includes('company.value')) {
   fail('Public measurement must never read visitor form values.');
