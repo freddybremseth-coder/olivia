@@ -112,7 +112,7 @@ test('saved variety reference images require fresh permission and share a bounde
 });
 test('variety writer and image comparisons use private storage and explicit opt-in',()=>{
  const writer=readFileSync('services/varietyReference.ts','utf8');
- assert.match(writer,/uploadPrivateFarmImages\(\{images:input.images,sourceModule:'variety_reference',sourceRef:id\}\)/);
+ assert.match(writer,/uploadPrivateFarmImages\(\{images:input.images,sourceModule:'variety_reference',sourceRef:id,ownerId\}\)/);
  assert.doesNotMatch(writer,/getPublicUrl/);
  const analysis=readFileSync('services/geminiService.ts','utf8');
  assert.match(analysis,/if\(!isSupabaseConfigured\|\|!useReferenceImages\)return null/);
