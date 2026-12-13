@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient';
+import {uploadPrivateFarmImages} from './privateFarmUpload';
 import { FIELD_OBSERVATION_IMAGE_BUCKET } from './fieldObservationStorage';
 import type { FarmGeoContext } from './farmGeo';
 
@@ -85,6 +86,7 @@ export async function uploadDataUrlFarmMedia(input:{
 }):Promise<string[]>{
   if(!input.images.length)return[];
   if(!isSupabaseConfigured)throw new Error('Supabase er ikke konfigurert.');
+  if(['field_consultant','pruning','fixed_point_check'].includes(input.sourceModule))return uploadPrivateFarmImages(input);
   const dateFolder=new Date().toISOString().slice(0,10);
   const urls:string[]=[];
   for(let i=0;i<Math.min(input.images.length,8);i++){
@@ -118,7 +120,8 @@ export async function registerFarmMediaEvidence(input:{
   if(!input.urls.length||!isSupabaseConfigured)return;
   const parcelId=input.parcelId||input.geo?.parcelId||null;
   const rows=input.urls.map((url,index)=>({
-    id:stableMediaId(input.sourceModule,input.sourceRef,index),
+    // Fixed-point captures share a landmark source_ref, but distinct private photos must not overwrite its history.
+    id:input.sourceModule==='fixed_point_check'&&url.startsWith('olivia-private-media:v1/')? 'media:fixed_point_check:'+url:stableMediaId(input.sourceModule,input.sourceRef,index),
     media_url:url,
     media_kind:'photo',
     source_module:input.sourceModule,

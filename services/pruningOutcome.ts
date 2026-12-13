@@ -1,7 +1,7 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import {prepareConsentedPruningVision} from './consentedPruningVision';
 import {downloadPrivateFieldMedia} from './privateFieldMediaData';
-import { FIELD_OBSERVATION_IMAGE_BUCKET } from './fieldObservationStorage';
+import {uploadPrivateFarmImages} from './privateFarmUpload';
 import { upsertPruningItem } from './db';
 import type {
   PruningExecutionStatus,
@@ -10,55 +10,6 @@ import type {
   PruningOutcomeRating,
   PruningStepFeedback,
 } from '../types';
-
-function safePart(value?:string|null){
-  return String(value||'farm')
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g,'')
-    .replace(/[^a-z0-9-_]+/g,'-')
-    .replace(/^-+|-+$/g,'')
-    .slice(0,70)||'farm';
-}
-
-async function dataUrlToBlob(dataUrl:string):Promise<Blob>{
-  const match=dataUrl.match(/^data:([^;,]+)?;base64,(.+)$/);
-  if(!match)throw new Error('Ugyldig etterbilde.');
-  const mime=match[1]||'image/jpeg';
-  const binary=atob(match[2]);
-  const bytes=new Uint8Array(binary.length);
-  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
-  return new Blob([bytes],{type:mime});
-}
-
-async function uploadOutcomeImages(
-  dataUrls:string[],
-  historyId:string,
-  parcelId?:string,
-):Promise<string[]>{
-  if(!dataUrls.length)return[];
-  if(!isSupabaseConfigured)throw new Error('Supabase er ikke konfigurert.');
-  const dateFolder=new Date().toISOString().slice(0,10);
-  const urls:string[]=[];
-
-  for(let i=0;i<Math.min(dataUrls.length,3);i++){
-    const blob=await dataUrlToBlob(dataUrls[i]);
-    const ext=blob.type==='image/png'?'png':blob.type==='image/webp'?'webp':'jpg';
-    const randomPart=typeof crypto!=='undefined'&&'randomUUID' in crypto
-      ?crypto.randomUUID()
-      :Date.now()+'-'+Math.random().toString(36).slice(2,8);
-    const path='pruning-outcomes/'+dateFolder+'/'+safePart(parcelId)+'/'+safePart(historyId)+'/'+randomPart+'.'+ext;
-    const {error}=await supabase.storage.from(FIELD_OBSERVATION_IMAGE_BUCKET).upload(path,blob,{
-      contentType:blob.type||'image/jpeg',
-      cacheControl:'86400',
-      upsert:false,
-    });
-    if(error)throw new Error('Kunne ikke lagre etterbilde: '+error.message);
-    const {data}=supabase.storage.from(FIELD_OBSERVATION_IMAGE_BUCKET).getPublicUrl(path);
-    if(data.publicUrl)urls.push(data.publicUrl);
-  }
-  return urls;
-}
 
 function extractJson<T>(text:string,fallback:T):T{
   const cleaned=String(text||'').trim().replace(/^\`\`\`(?:json)?/i,'').replace(/\`\`\`$/,'').trim();
@@ -251,17 +202,18 @@ export async function savePruningOutcome(
   if(sessionError||!ownerId)throw Error('Innlogging må bekreftes før lagring.');
   const assertCurrentOwner=async()=>{const {data,error}=await supabase.auth.getUser();if(error||data.user?.id!==ownerId)throw Error('Innloggingen er endret.');};
   const verifiedAt=new Date().toISOString();
-  const afterUrls=await uploadOutcomeImages(
-    input.afterImageDataUrls||[],
-    item.id,
-    item.parcelId,
-  );
+  const afterUrls=await uploadPrivateFarmImages({
+    images:input.afterImageDataUrls||[],
+    sourceModule:'pruning_outcome',
+    sourceRef:item.id,
+    ownerId,
+  });
 
   const completedAt=input.executionStatus==='cancelled'
     ?undefined
     :isoTimestampFromDate(input.outcomeDate);
 
-  const allAfterUrls=[...(item.afterImages||[]),...afterUrls].slice(-6);
+  const allAfterUrls=[...new Set([...(item.afterImages||[]),...afterUrls])].slice(-6);
   // A changed image set cannot inherit an old visual assessment.
   let outcomeAiReview=input.executionStatus!=='cancelled'&&!afterUrls.length&&!input.requestAiReview?item.outcomeAiReview:undefined;
   if(input.requestAiReview===true&&input.executionStatus!=='cancelled'){
