@@ -3,6 +3,7 @@ import {fetchDecisionCoverage} from '../services/decisionCoverageData';
 import {fetchStrategicPlan} from '../services/strategicInvestmentPlanData';
 import {supabase} from '../services/supabaseClient';
 import {operationalEvidence,operationalFocus,operationalPeriod,type OperationalFocus} from '../services/operationalInvestmentContext';
+import {guardInvestmentNavigation} from '../services/investmentDraftGuard';
 import {madridDay} from '../services/soilLabMetrics';
 import {harvestSeasonForDate} from '../services/harvestSeason';
 import type {ActionFocus} from '../services/dailyActionFocus';
@@ -14,7 +15,7 @@ import ProjectLearningPanel from './ProjectLearningPanel';
 import InvestmentProjectMetricsPanel from './InvestmentProjectMetricsPanel';
 function ProjectExperienceWorkspace({planId,scenarioId,parcelId,initialOpen=false,initialExperienceId}:{planId:string;scenarioId:string;parcelId:string;initialOpen?:boolean;initialExperienceId?:string}){
  const [open,setOpen]=useState(initialOpen);
- return <section className="rounded-lg border border-white/10 p-3 space-y-3"><button type="button" className="w-full font-bold text-left text-white" aria-expanded={open} onClick={()=>setOpen(x=>!x)}>Erfaringsbank og kontrollplan {open?'−':'+'}</button>{open&&<ProjectLearningPanel scope={{plan_id:planId,scenario_id:scenarioId,parcel_id:parcelId}} initialExperienceId={initialExperienceId}/>}</section>;
+ return <section className="rounded-lg border border-white/10 p-3 space-y-3"><button type="button" className="w-full font-bold text-left text-white" aria-expanded={open} onClick={()=>{if(!open||guardInvestmentNavigation())setOpen(x=>!x)}}>Erfaringsbank og kontrollplan {open?'−':'+'}</button>{open&&<ProjectLearningPanel scope={{plan_id:planId,scenario_id:scenarioId,parcel_id:parcelId}} initialExperienceId={initialExperienceId}/>}</section>;
 }
 const field='w-full rounded-lg border border-white/10 bg-black/40 p-2 text-sm text-white';
 const stateLabels={recorded:'Registreringer finnes',missing:'Mangler kvalifiserte data',partial:'Ufullstendig historikk',unavailable:'Kilde ikke bekreftet'};
@@ -42,8 +43,8 @@ function ProjectContext({planId,initialFocus}:{planId:string;initialFocus?:Actio
  const seasonStart=Number(currentSeason.slice(0,4));
  return <div className="space-y-3">
  {basisError?<p role="alert" className="text-sm text-amber-300">{basisError}</p>:!plan||!parcels?<p role="status" className="text-xs text-slate-400">Henter plan og parseller…</p>:<>
- <label className="block text-xs text-slate-400">Prosjekt<select className={field} disabled={loading} value={project} onChange={e=>setProject(e.target.value)}><option value="">Velg prosjekt</option>{plan.entries.map(e=><option key={e.scenario.id} value={e.scenario.id}>{e.project} · {e.start}</option>)}</select></label>
- <label className="block text-xs text-slate-400">Parsell (manuelt valgt; journalen lagrer koblingen)<select className={field} disabled={loading} value={parcel} onChange={e=>setParcel(e.target.value)}><option value="">Velg parsell</option>{parcels.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+ <label className="block text-xs text-slate-400">Prosjekt<select className={field} disabled={loading} value={project} onChange={e=>{if(guardInvestmentNavigation())setProject(e.target.value)}}><option value="">Velg prosjekt</option>{plan.entries.map(e=><option key={e.scenario.id} value={e.scenario.id}>{e.project} · {e.start}</option>)}</select></label>
+ <label className="block text-xs text-slate-400">Parsell (manuelt valgt; journalen lagrer koblingen)<select className={field} disabled={loading} value={parcel} onChange={e=>{if(guardInvestmentNavigation())setParcel(e.target.value)}}><option value="">Velg parsell</option>{parcels.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
  <label className="block text-xs text-slate-400">Måleområde<select className={field} disabled={loading} value={focus} onChange={e=>setFocus(e.target.value as OperationalFocus)}>{Object.entries(operationalFocus).map(([k,v])=><option key={k} value={k}>{v.label}</option>)}</select></label>
  <div className="grid gap-2 sm:grid-cols-2"><label className="text-xs text-slate-400">Felt og jord · kalenderår<select className={field} disabled={loading} value={year} onChange={e=>setYear(Number(e.target.value))}>{Array.from({length:Math.max(1,current-1999)},(_,i)=>current-i).map(y=><option key={y}>{y}</option>)}</select></label>
  <label className="text-xs text-slate-400">Produksjon og kost · sesong<select className={field} disabled={loading} value={season} onChange={e=>setSeason(e.target.value)}>{Array.from({length:Math.max(1,seasonStart-1999)},(_,i)=>seasonStart-i).map(y=>{const s=y+'/'+String(y+1).slice(-2);return <option key={s}>{s}</option>})}</select></label></div>
@@ -65,7 +66,7 @@ function ProjectContext({planId,initialFocus}:{planId:string;initialFocus?:Actio
 export default function OperationalInvestmentPanel({plans,fixedPlanId,initialFocus}:{plans:PlanSummary[];fixedPlanId?:string;initialFocus?:ActionFocus}){
  const [open,setOpen]=useState(!!initialFocus),[id,setId]=useState('');
  const activeId=fixedPlanId??id;
- return <section className="rounded-xl border border-white/10 p-4 space-y-3"><button type="button" className="w-full flex justify-between text-left font-bold text-white" aria-expanded={open} onClick={()=>setOpen(x=>!x)}>Operasjonelt investeringsgrunnlag <span>{open?'−':'+'}</span></button>
- {open&&<><p className="text-xs text-slate-400">Se faktisk registrert drift før og etter planlagt investering. Gjenbruker Olivias målinger, journaler og sesongsammenligning. Prosjektjournalen lagrer milepæler og observasjonsreferanser separat.</p>{!fixedPlanId&&<label className="block text-xs text-slate-400">Planversjon<select className={field} value={id} onChange={e=>setId(e.target.value)}><option value="">Velg plan</option>{plans.filter(p=>p.model_version===1).map(p=><option key={p.id} value={p.id}>{p.name} · {p.created_at.slice(0,10)}</option>)}</select></label>}{!plans.length&&<p className="text-xs text-slate-400">Lagre en utviklingsplan først.</p>}{activeId&&plans.some(p=>p.id===activeId&&p.model_version===1)&&<ProjectContext key={activeId} planId={activeId} initialFocus={initialFocus}/>}</>}
+ return <section className="rounded-xl border border-white/10 p-4 space-y-3"><button type="button" className="w-full flex justify-between text-left font-bold text-white" aria-expanded={open} onClick={()=>{if(!open||guardInvestmentNavigation())setOpen(x=>!x)}}>Operasjonelt investeringsgrunnlag <span>{open?'−':'+'}</span></button>
+ {open&&<><p className="text-xs text-slate-400">Se faktisk registrert drift før og etter planlagt investering. Gjenbruker Olivias målinger, journaler og sesongsammenligning. Prosjektjournalen lagrer milepæler og observasjonsreferanser separat.</p>{!fixedPlanId&&<label className="block text-xs text-slate-400">Planversjon<select className={field} value={id} onChange={e=>{if(guardInvestmentNavigation())setId(e.target.value)}}><option value="">Velg plan</option>{plans.filter(p=>p.model_version===1).map(p=><option key={p.id} value={p.id}>{p.name} · {p.created_at.slice(0,10)}</option>)}</select></label>}{!plans.length&&<p className="text-xs text-slate-400">Lagre en utviklingsplan først.</p>}{activeId&&plans.some(p=>p.id===activeId&&p.model_version===1)&&<ProjectContext key={activeId} planId={activeId} initialFocus={initialFocus}/>}</>}
  </section>
 }

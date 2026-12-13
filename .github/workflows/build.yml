@@ -175,6 +175,10 @@ jobs:
         run: |
           npx esbuild tests/dailyActionFocus.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-daily-action-focus.test.mjs
           node --test /tmp/olivia-daily-action-focus.test.mjs
+      - name: Test investment draft guard
+        run: |
+          npx esbuild tests/investmentDraftGuard.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-draft-guard.test.mjs
+          node --test /tmp/olivia-draft-guard.test.mjs
       - name: Verify AI serverless function entrypoints
         run: |
           node --test tests/aiFunctionEntrypoints.test.mjs

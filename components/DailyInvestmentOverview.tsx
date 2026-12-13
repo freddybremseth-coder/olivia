@@ -6,6 +6,7 @@ import {resolveFollowupResults} from '../services/investmentFollowupResults';
 import {dailyActionFocus,type ActionFocus} from '../services/dailyActionFocus';
 import {groupFollowups} from '../services/investmentLearningFollowups';
 import {projectMetrics} from '../services/investmentProjectMetrics';
+import {guardInvestmentNavigation} from '../services/investmentDraftGuard';
 import {madridDay} from '../services/soilLabMetrics';
 import OperationalInvestmentPanel from './OperationalInvestmentPanel';
 const field='w-full rounded-xl border border-white/10 bg-[#181818] px-3 py-2 text-sm text-white';
@@ -31,15 +32,15 @@ export default function DailyInvestmentOverview({onNavigate,showWorkspace=true}:
  const actions=report&&data?dailyActionFocus(report,controls,data.parcels.map(p=>p.id)):null;
  const parcelName=(id:string)=>data?.parcels.find(p=>p.id===id)?.name??'Ukjent parsell';
  return <section className="glass rounded-[2rem] p-5 sm:p-6 border border-white/10 space-y-3">
- <button type="button" className="w-full text-left flex justify-between gap-2 font-black text-xl text-white" aria-expanded={open} onClick={()=>setOpen(x=>!x)}>Gårdsutvikling · investeringer og oppfølging <span>{open?'−':'+'}</span></button>
+ <button type="button" className="w-full text-left flex justify-between gap-2 font-black text-xl text-white" aria-expanded={open} onClick={()=>{if(!open||guardInvestmentNavigation())setOpen(x=>!x)}}>Gårdsutvikling · investeringer og oppfølging <span>{open?'−':'+'}</span></button>
  <p className="text-sm text-slate-400">Én valgt planversjon om gangen. Planlagte datoer, utførte registreringer, målinger og gjennomgåtte erfaringer leses fra eksisterende kilder.</p>
  {open&&<div className="space-y-3">
  {planError?<p role="alert" className="text-amber-300 text-sm">{planError}</p>:!plans?<p role="status" className="text-xs text-slate-400">Henter planversjoner…</p>:<>
  <p className="text-xs text-slate-400">Viser {plans.rows.length} av {plans.total} planversjoner. En versjon er ikke automatisk aktiv eller godkjent.</p>
- <label className="block text-xs text-slate-400">Utviklingsplan<select className={field} disabled={loading} value={id} onChange={e=>setId(e.target.value)}><option value="">Velg planversjon</option>{plans.rows.filter(p=>p.model_version===1).map(p=><option key={p.id} value={p.id}>{p.name} · {p.created_at.slice(0,10)}</option>)}</select></label>
+ <label className="block text-xs text-slate-400">Utviklingsplan<select className={field} disabled={loading} value={id} onChange={e=>{if(guardInvestmentNavigation())setId(e.target.value)}}><option value="">Velg planversjon</option>{plans.rows.filter(p=>p.model_version===1).map(p=><option key={p.id} value={p.id}>{p.name} · {p.created_at.slice(0,10)}</option>)}</select></label>
  {!plans.total&&<p className="text-sm text-slate-400">Ingen lagrede utviklingsplaner ennå. Bruk etableringsplanen i årshjulet for å opprette en første plan.</p>}
  <button type="button" disabled={!id||loading} onClick={()=>void load()} className="rounded-xl bg-green-500 text-black font-bold px-4 py-2 disabled:opacity-40">{loading?'Henter prosjektgrunnlag…':'Vis / oppdater status'}</button>
- <button type="button" disabled={loading} className="block text-xs underline text-green-300" onClick={()=>{setId('');setRevision(n=>n+1)}}>Oppdater planliste</button>
+ <button type="button" disabled={loading} className="block text-xs underline text-green-300" onClick={()=>{if(guardInvestmentNavigation()){setId('');setRevision(n=>n+1)}}}>Oppdater planliste</button>
  </>}
  {error&&<p role="alert" className="text-sm text-amber-300">{error}</p>}
  {data&&!report&&<p role="alert" className="text-xs text-amber-300">Ufullstendig eller ugyldig journal. Ingen status beregnet.</p>}
@@ -50,7 +51,7 @@ export default function DailyInvestmentOverview({onNavigate,showWorkspace=true}:
  {!actions.complete&&<p role="alert" className="text-xs text-amber-300">Kun milepæler er bekreftet. Kontrollplanens status er ukjent.</p>}
  <div className="grid grid-cols-3 gap-2">{[{label:'Dato passert',n:actions.past},{label:'I dag',n:actions.today},{label:'Neste 30 dager',n:actions.upcoming}].map(x=><div key={x.label} className="rounded-lg border border-white/10 p-2"><p className="text-xs text-slate-400">{x.label}</p><p className="text-xl font-bold text-white">{x.n}{actions.complete?'':'+'}</p></div>)}</div>
  {!actions.actions.length&&<p className="text-xs text-slate-400">{actions.complete?'Ingen registrerte ukoblede datoer i perioden.':'Ingen ukoblede milepæler i perioden; kontrollplan ukjent.'}</p>}
- {actions.actions.slice(0,8).map(a=><article key={a.id} className="rounded-xl border border-white/10 p-3 space-y-1"><p className="text-xs text-slate-400">{a.date} · {a.period==='past'?'Avklar status':a.period==='today'?'I dag':'Kommende'}</p><p className="text-sm font-bold text-white break-words">{a.title}</p><p className="text-xs text-slate-300 whitespace-pre-wrap break-words">{a.detail}</p><p className="text-xs text-slate-400">{report.projects.get(a.scenarioId)} · {parcelName(a.parcelId)}</p>{showWorkspace&&<button type="button" className="min-h-11 rounded-lg border border-white/10 px-3 text-xs font-bold text-green-300" onClick={()=>setTarget(old=>({scenarioId:a.scenarioId,parcelId:a.parcelId,section:a.section,experienceId:a.experienceId,token:(old?.token??0)+1}))}>{a.section==='journal'?'Åpne prosjektjournal':'Åpne erfaringsbank og kontrollplan'}</button>}</article>)}
+ {actions.actions.slice(0,8).map(a=><article key={a.id} className="rounded-xl border border-white/10 p-3 space-y-1"><p className="text-xs text-slate-400">{a.date} · {a.period==='past'?'Avklar status':a.period==='today'?'I dag':'Kommende'}</p><p className="text-sm font-bold text-white break-words">{a.title}</p><p className="text-xs text-slate-300 whitespace-pre-wrap break-words">{a.detail}</p><p className="text-xs text-slate-400">{report.projects.get(a.scenarioId)} · {parcelName(a.parcelId)}</p>{showWorkspace&&<button type="button" className="min-h-11 rounded-lg border border-white/10 px-3 text-xs font-bold text-green-300" onClick={()=>{if(guardInvestmentNavigation())setTarget(old=>({scenarioId:a.scenarioId,parcelId:a.parcelId,section:a.section,experienceId:a.experienceId,token:(old?.token??0)+1}))}}>{a.section==='journal'?'Åpne prosjektjournal':'Åpne erfaringsbank og kontrollplan'}</button>}</article>)}
  {actions.actions.length>8&&<p className="text-xs text-slate-400">Viser første 8 av {actions.actions.length}. Se detaljoversikten for flere.</p>}
  <p className="text-xs text-slate-500">Ukoblede datoer krever avklaring, men betyr ikke nødvendigvis uutført arbeid.</p></>}
  </section>
