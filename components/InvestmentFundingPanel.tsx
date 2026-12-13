@@ -1,10 +1,10 @@
 import React,{useState} from 'react';
-import {blankFunding,calculateFunding,fundingFields,type PlanRows,type FundingYear} from '../services/investmentFunding';
+import {calculateFunding,fundingFields,type PlanRows,type FundingInput} from '../services/investmentFunding';
 const fmt=(n:number)=>n.toLocaleString('nb-NO',{style:'currency',currency:'EUR'});
 const field='w-full min-w-24 rounded-lg border border-white/10 bg-black/40 p-2 text-sm text-white';
 const labels:Record<typeof fundingFields[number],string>={equity:'Ny egenkapital',loan:'Låneutbetaling',grant:'Bekreftet tilskudd',possibleGrant:'Mulig tilskudd (utelatt)',farmNet:'Netto øvrig drift',principal:'Avdrag',interest:'Renter'};
-export default function InvestmentFundingPanel({rows}:{rows:PlanRows}){
- const [open,setOpen]=useState(false),[input,setInput]=useState(blankFunding),[confirmed,setConfirmed]=useState(false);
+export default function InvestmentFundingPanel({rows,input,setInput,confirmed,setConfirmed}:{rows:PlanRows;input:FundingInput;setInput:React.Dispatch<React.SetStateAction<FundingInput>>;confirmed:boolean;setConfirmed:(v:boolean)=>void}){
+ const [open,setOpen]=useState(false);
  const plan=calculateFunding(rows,input,confirmed);
  function change(year:number,key:typeof fundingFields[number],value:string){setInput(old=>({...old,years:old.years.map(y=>y.year===year?{...y,[key]:value}:y)}));setConfirmed(false);}
  function fillZeros(){setInput(old=>({...old,years:old.years.map(y=>{const next={...y};for(const k of fundingFields)if(!next[k].trim())next[k]='0';return next;})}));setConfirmed(false);}
@@ -22,7 +22,7 @@ export default function InvestmentFundingPanel({rows}:{rows:PlanRows}){
  <div className="overflow-auto"><table className="w-full text-xs text-slate-300"><thead><tr>{['År','Etter startinvestering','Ved årsslutt','Reserveunderskudd','Gjeldsbetaling'].map(x=><th key={x} className="text-left p-2">{x}</th>)}</tr></thead><tbody>{plan.rows.map(r=><tr key={r.year} className="border-t border-white/10">{[r.year,fmt(r.start),fmt(r.end),fmt(r.gap),fmt(r.debtService)].map((v,i)=><td key={i} className={'p-2 whitespace-nowrap '+(i===3&&r.gap>0?'text-amber-300':'')}>{v}</td>)}</tr>)}</tbody></table></div>
  <p className="text-sm text-slate-300">Mulige tilskudd, ikke medregnet: {fmt(plan.possibleGrants)}</p>
  </>}
- <p className="text-xs text-slate-500">Arbeidsutkast, ikke lagret. Årlig modell uten kontroll av lånesaldo, lånetilbud, skatter, støttevilkår eller likviditet innenfor året. Reserveunderskudd er ikke en anbefalt lånesum. Ingen bokføring, banktilkobling, søknad eller betaling.</p>
+ <p className="text-xs text-slate-500">Arbeidsutkast. Bruk utviklingsplanenes historikk for permanent lagring. Årlig modell uten kontroll av lånesaldo, lånetilbud, skatter, støttevilkår eller likviditet innenfor året. Reserveunderskudd er ikke en anbefalt lånesum. Ingen bokføring, banktilkobling, søknad eller betaling.</p>
  </div>}
  </section>
 }
