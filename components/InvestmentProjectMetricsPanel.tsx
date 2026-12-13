@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {buildProjectMetric,projectMetrics,metricMethods,survivalPct,type MetricDraft,type MetricKey,type MetricMethod,type ProjectMetric} from '../services/investmentProjectMetrics';
 import {fetchProjectMetrics,saveProjectMetric} from '../services/investmentProjectMetricsData';
+import InvestmentMetricDashboard from './InvestmentMetricDashboard';
 import {madridDay} from '../services/soilLabMetrics';
 import type {SavedStrategicPlan} from '../services/strategicInvestmentPlan';
 const field='w-full rounded-lg border border-white/10 bg-black/40 p-2 text-sm text-white';
@@ -41,6 +42,7 @@ export default function InvestmentProjectMetricsPanel({plan,scenarioId,parcelId,
  <button type="button" disabled={busy||retry} className="text-xs underline text-green-300" onClick={()=>setRevision(n=>n+1)}>Oppdater målinger</button>
  {historyError?<p role="alert" className="text-xs text-amber-300">{historyError}</p>:!history?<p role="status" className="text-xs text-slate-400">Henter målinger…</p>:<>
  <p className="text-xs text-slate-400">Viser {history.rows.length} av {history.total} målinger. Ingen automatisk summering av overlappende perioder, tregrupper eller korrigeringer.</p>
+ <InvestmentMetricDashboard history={history} planId={plan.id} scenarioId={scenarioId} parcelId={parcelId}/>
  {history.rows.map(r=>{const def=projectMetrics[r.metric],pct=survivalPct(r);return <article key={r.id} className="rounded-lg border border-white/10 p-2 space-y-1"><strong className="text-sm text-white">{def.label}: {fmt(r.value)} {def.unit}{pct!==null?' av '+fmt(r.denominator!)+' ('+fmt(pct)+' %)':''}</strong><p className="text-xs text-slate-400">{r.period_start}{r.period_end!==r.period_start?' – '+r.period_end:''} · {metricMethods[r.method]}</p><p className="text-xs text-slate-300 whitespace-pre-wrap break-words">{r.scope_note}</p><p className="text-xs text-slate-300 whitespace-pre-wrap break-words">{r.evidence}</p></article>})}</>}
  <p className="text-xs text-slate-500">Brukerbekreftede data, ikke uavhengig revisjon. Korrigering er en ny måling med referanse til tidligere post. Ingen årsakssammenheng, automatisk AI-læring eller dobbeltføring i regnskap.</p></div>}
  </section>
