@@ -12,9 +12,9 @@ import SeasonComparisonPanel from './SeasonComparisonPanel';
 import InvestmentProjectLogPanel from './InvestmentProjectLogPanel';
 import ProjectLearningPanel from './ProjectLearningPanel';
 import InvestmentProjectMetricsPanel from './InvestmentProjectMetricsPanel';
-function ProjectExperienceWorkspace({planId,scenarioId,parcelId,initialOpen=false}:{planId:string;scenarioId:string;parcelId:string;initialOpen?:boolean}){
+function ProjectExperienceWorkspace({planId,scenarioId,parcelId,initialOpen=false,initialExperienceId}:{planId:string;scenarioId:string;parcelId:string;initialOpen?:boolean;initialExperienceId?:string}){
  const [open,setOpen]=useState(initialOpen);
- return <section className="rounded-lg border border-white/10 p-3 space-y-3"><button type="button" className="w-full font-bold text-left text-white" aria-expanded={open} onClick={()=>setOpen(x=>!x)}>Erfaringsbank og kontrollplan {open?'−':'+'}</button>{open&&<ProjectLearningPanel scope={{plan_id:planId,scenario_id:scenarioId,parcel_id:parcelId}}/>}</section>;
+ return <section className="rounded-lg border border-white/10 p-3 space-y-3"><button type="button" className="w-full font-bold text-left text-white" aria-expanded={open} onClick={()=>setOpen(x=>!x)}>Erfaringsbank og kontrollplan {open?'−':'+'}</button>{open&&<ProjectLearningPanel scope={{plan_id:planId,scenario_id:scenarioId,parcel_id:parcelId}} initialExperienceId={initialExperienceId}/>}</section>;
 }
 const field='w-full rounded-lg border border-white/10 bg-black/40 p-2 text-sm text-white';
 const stateLabels={recorded:'Registreringer finnes',missing:'Mangler kvalifiserte data',partial:'Ufullstendig historikk',unavailable:'Kilde ikke bekreftet'};
@@ -49,7 +49,7 @@ function ProjectContext({planId,initialFocus}:{planId:string;initialFocus?:Actio
  <label className="text-xs text-slate-400">Produksjon og kost · sesong<select className={field} disabled={loading} value={season} onChange={e=>setSeason(e.target.value)}>{Array.from({length:Math.max(1,seasonStart-1999)},(_,i)=>seasonStart-i).map(y=>{const s=y+'/'+String(y+1).slice(-2);return <option key={s}>{s}</option>})}</select></label></div>
  {entry&&selected&&<InvestmentProjectLogPanel key={plan.id+':'+project+':'+parcel} plan={plan} scenarioId={project} parcelId={parcel} parcels={parcels} initialOpen={initialFocus?.section==='journal'&&initialFocus.scenarioId===project&&initialFocus.parcelId===parcel}/>}
  {entry&&selected&&<InvestmentProjectMetricsPanel key={'metrics:'+plan.id+':'+project+':'+parcel} plan={plan} scenarioId={project} parcelId={parcel} parcels={parcels}/>}
- {entry&&selected&&<ProjectExperienceWorkspace key={'experience:'+plan.id+':'+project+':'+parcel} planId={plan.id} scenarioId={project} parcelId={parcel} initialOpen={initialFocus?.section==='experience'&&initialFocus.scenarioId===project&&initialFocus.parcelId===parcel}/>}
+ {entry&&selected&&<ProjectExperienceWorkspace key={'experience:'+plan.id+':'+project+':'+parcel} planId={plan.id} scenarioId={project} parcelId={parcel} initialOpen={initialFocus?.section==='experience'&&initialFocus.scenarioId===project&&initialFocus.parcelId===parcel} initialExperienceId={initialFocus?.section==='experience'&&initialFocus.scenarioId===project&&initialFocus.parcelId===parcel?initialFocus.experienceId:undefined}/>}
  {period&&<p className="text-xs text-slate-300">Feltperiode: {period.field}. Høstesesong: {period.harvest}. {period.ongoing?'Minst én periode pågår.':''}</p>}
  <button type="button" disabled={!ready||loading} onClick={()=>void load()} className="rounded-lg bg-green-500 text-black px-3 py-2 font-bold disabled:opacity-40">{loading?'Kontrollerer kilder…':'Kontroller prosjektets målegrunnlag'}</button>
  {error&&<p role="alert" className="text-xs text-amber-300">{error}</p>}
