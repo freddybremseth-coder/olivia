@@ -1,3 +1,4 @@
+import { treeStories, treeTitle, treePath } from './treeYear.js';
 import { estatePhotos } from './estatePhotos.js';
 
 const links = [
@@ -56,6 +57,7 @@ export function readingLinks(slug: string, tags: unknown) {
   const pair=related[slug];
   const topic=theme(tags);
   return `<nav class="read-on" aria-label="Les videre">
+    ${treeStories.includes(slug)?`<a href="${treePath}">Følg serien · ${treeTitle} →</a>`:''}
     ${pair?'<a href="/blogg/'+pair[0]+'">'+pair[1]+'</a>':''}
     ${topic?'<a href="'+topic.url+'">Tema · '+topic.name+'</a>':''}
     <a href="/kunnskap-og-boker">Kunnskap og bøker</a></nav>`;
