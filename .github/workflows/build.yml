@@ -117,6 +117,10 @@ jobs:
         run: |
           npx esbuild tests/budgetEvidence.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-budget-evidence.test.mjs
           node --test /tmp/olivia-budget-evidence.test.mjs
+      - name: Test investment performance comparisons
+        run: |
+          npx esbuild tests/investmentPerformance.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-investment-performance.test.mjs
+          node --test /tmp/olivia-investment-performance.test.mjs
       - name: Verify AI serverless function entrypoints
         run: |
           node --test tests/aiFunctionEntrypoints.test.mjs
