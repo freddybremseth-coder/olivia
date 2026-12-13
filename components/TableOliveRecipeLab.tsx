@@ -1,3 +1,4 @@
+import {aromas} from '../services/sensoryIdea';
 import FlavourPanel from './FlavourPanel';
 import React,{useState} from 'react';
 import {FlaskConical,Save} from 'lucide-react';
@@ -17,6 +18,18 @@ type Draft={name:string;variety:string;profile:number;goal:string;parent:string;
 const blank:Draft={name:'',variety:'',profile:0,goal:'',parent:'',reference:'',result:'',next:'',rating:''};
 export default function TableOliveRecipeLab({recipes,onSave}:{recipes:Recipe[];onSave:(r:Recipe)=>Promise<void>}){
  const [form,setForm]=useState<Draft>(blank),[saving,setSaving]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [selected,setSelected]=useState<string[]>([]),[busy,setBusy]=useState(false);
+ const [idea,setIdea]=useState<{context:string;text:string;ok:boolean}|null>(null);
+ const context=JSON.stringify([selected,form.profile,form.variety,form.goal]);
+ const suggest=async()=>{
+  setBusy(true);setIdea(null);
+  try{
+   const {geminiService}=await import('../services/geminiService');
+   const text=await geminiService.suggestSensoryIdea(selected,form.variety,profiles[form.profile].name,form.goal);
+   setIdea({context,text,ok:true});
+  }catch{setIdea({context,text:'Kunne ikke hente et gyldig forslag. Sjekk AI i Innstillinger og prøv igjen.',ok:false});}
+  finally{setBusy(false);}
+ };
  const drafts=recipes.filter(isRecipeLabDraft);
  const field=(key:keyof Draft,value:string|number)=>setForm(p=>({...p,[key]:value}));
  const save=async()=>{
@@ -34,15 +47,16 @@ export default function TableOliveRecipeLab({recipes,onSave}:{recipes:Recipe[];o
    'Sensoriske observasjoner: '+(form.result.trim()||'Ikke registrert'),
    'Sensorisk vurdering: '+(rating?rating+'/5':'Ikke vurdert'),
    'Neste hypotese: '+(form.next.trim()||'Ikke registrert')].join('\n');
-  const recipe:Recipe={id:'RLAB-'+crypto.randomUUID(),name:'[UTKAST] '+form.name.trim(),description:'Produktidé – '+p.name+'. Ingen konserveringsformel eller holdbarhet.',flavorProfile:p.flavor,recommendedOliveTypes:[form.variety],ingredients:[],brineChangeDays:[],rating,notes,isAiGenerated:false,isQualityAssured:false};
-  setSaving(true);try{await onSave(recipe);setForm({...blank});setNotice('Utkast lagret. Det er ikke en godkjent produksjonsoppskrift.');}catch(e){setError(e instanceof Error?e.message:'Kunne ikke lagre utkast.');}finally{setSaving(false);}
+  const recipe:Recipe={id:'RLAB-'+crypto.randomUUID(),name:'[UTKAST] '+form.name.trim(),description:'Produktidé – '+p.name+'. Ingen konserveringsformel eller holdbarhet.',flavorProfile:p.flavor,recommendedOliveTypes:[form.variety],ingredients:[],brineChangeDays:[],rating,notes,isAiGenerated:form.next.split('\n').some(line=>line.startsWith('AI: ')),isQualityAssured:false};
+  setSaving(true);try{await onSave(recipe);setForm({...blank});setSelected([]);setIdea(null);setNotice('Utkast lagret. Det er ikke en godkjent produksjonsoppskrift.');}catch(e){setError(e instanceof Error?e.message:'Kunne ikke lagre utkast.');}finally{setSaving(false);}
  };
  return <section className="rounded-2xl border border-purple-500/25 bg-purple-500/[0.05] p-4 space-y-4">
   <header className="flex items-start gap-3"><FlaskConical className="text-purple-300 shrink-0"/><div><h3 className="font-black text-white">Doña Anna · oppskriftslaboratorium</h3><p className="text-xs text-slate-400 mt-1">Smaksidéer, versjoner og sensoriske observasjoner. Ingen automatisk konserveringsoppskrift. Smaking bare av prøver som ansvarlig har frigitt for dette formålet. Ikke smak på mistenkte eller uavklarte partier.</p></div></header>
-  <FlavourPanel canStart={!saving && Object.keys(blank).every(key=>form[key as keyof Draft]===blank[key as keyof Draft])}
+  <FlavourPanel canStart={!busy && !selected.length && !saving && Object.keys(blank).every(key=>form[key as keyof Draft]===blank[key as keyof Draft])}
     onStart={choice=>{
       const profile=profiles.findIndex(p=>p.flavor===choice.profile);
       if(profile<0)return;
+      setSelected([choice.name]);setIdea(null);
       setForm({...blank,name:'Bordoliven med '+choice.name.toLowerCase(),profile,goal:choice.goal});
       setError('');setNotice('Smaksidé fra panelet. Velg sort og vurder smaksmålet før du lagrer.');
     }}/>
@@ -52,6 +66,18 @@ export default function TableOliveRecipeLab({recipes,onSave}:{recipes:Recipe[];o
    <label className="text-xs text-slate-400">Smakskonsept<select className={input+' mt-1'} value={form.profile} onChange={e=>field('profile',Number(e.target.value))}>{profiles.map((p,i)=><option key={p.name} value={i}>{p.name}</option>)}</select><span className="block mt-1">{profiles[form.profile].idea}. Kun idé, ikke fremgangsmåte.</span></label>
    <label className="text-xs text-slate-400">Bygger videre på<select className={input+' mt-1'} value={form.parent} onChange={e=>field('parent',e.target.value)}><option value="">Ny idé</option>{drafts.map(r=><option key={r.id} value={r.id}>{r.name} · {r.id.slice(-8)}</option>)}</select></label>
    <label className="text-xs text-slate-400 sm:col-span-2">Ønsket smak og tekstur<textarea className={input+' mt-1'} maxLength={1000} value={form.goal} onChange={e=>field('goal',e.target.value)} placeholder="Fruktighet, bitterhet, aroma, saltinntrykk, fasthet"/></label>
+   <div className="sm:col-span-2 space-y-3 rounded-xl bg-black/20 p-4">
+    <strong className="text-sm text-white">AI · Ingredienser og smaksbalanse</strong>
+    <p className="text-xs text-slate-300">Velg aktuelle ingredienser. Sort, smaksstil, smaksmål og valgene under sendes til valgt AI-tjeneste når du ber om forslag. Kun aroma, uten dosering eller produksjonsendringer.</p>
+    <div className="flex flex-wrap gap-2">{aromas.map(a=><button type="button" key={a} aria-pressed={selected.includes(a)} disabled={busy||saving}
+       className={'rounded-xl px-3 py-2 text-sm '+(selected.includes(a)?'bg-green-300 text-black':'bg-white/10 text-white')}
+       onClick={()=>{setSelected(prev=>prev.includes(a)?prev.filter(x=>x!==a):[...prev,a]);setIdea(null);}}>{a}</button>)}</div>
+    <button type="button" disabled={busy||saving||!form.goal.trim()||!selected.length} className="rounded-xl bg-purple-200 px-4 py-2 font-bold text-black disabled:opacity-50" onClick={suggest}>{busy?'Henter forslag …':'Foreslå smaksbalanse'}</button>
+    {(!form.goal.trim()||!selected.length)&&<p className="text-xs text-slate-300">Fyll inn ønsket smak og velg minst én ingrediens.</p>}
+    {idea?.context===context && <div role="status" className="text-sm text-white">{idea.text}
+      {idea.ok && <button type="button" disabled={saving||form.next.length+idea.text.length+5>1000} className="block text-green-300 py-2 disabled:opacity-50" onClick={()=>{field('next',(form.next?form.next+'\n':'')+'AI: '+idea.text);setIdea(null);}}>Legg til i «Neste hypotese» →</button>}
+    </div>}
+   </div>
    <label className="text-xs text-slate-400">Dokument-ID / lot for frigitt smaksprøve<input className={input+' mt-1'} maxLength={150} value={form.reference} onChange={e=>field('reference',e.target.value)}/></label>
    <label className="text-xs text-slate-400">Sensorisk karakter (ikke trygghet)<select className={input+' mt-1'} value={form.rating} onChange={e=>field('rating',e.target.value)}><option value="">Ikke vurdert</option>{[1,2,3,4,5].map(x=><option key={x} value={x}>{x}/5</option>)}</select></label>
    <label className="text-xs text-slate-400">Faktiske observasjoner<textarea className={input+' mt-1'} maxLength={1000} value={form.result} onChange={e=>field('result',e.target.value)}/></label>
