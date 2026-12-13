@@ -828,6 +828,13 @@ export class GeminiService {
     );
   }
 
+  async reviewInvestmentEvidence(evidence: import('./investmentDecisionEvidence').DecisionEvidence): Promise<string> {
+    const {investmentReviewPrompt}=await import('./investmentDecisionEvidence');
+    const text=await this.generateText(investmentReviewPrompt(evidence));
+    if(!text.trim())throw Error('AI returnerte ingen vurdering.');
+    return text.trim().slice(0,6000);
+  }
+
   /** Legacy compatibility entry point. Cadastral facts must come from Catastro, never AI. */
   async analyzeParcelCadastre(searchQueryOrCoords: string, _lang: string = 'no'): Promise<CadastralDetails> {
     const {lookupCadastralReference}=await import('./cadastralLookup');
