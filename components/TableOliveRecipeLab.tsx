@@ -1,3 +1,4 @@
+import FlavourPanel from './FlavourPanel';
 import React,{useState} from 'react';
 import {FlaskConical,Save} from 'lucide-react';
 import type {FlavorProfile,Recipe} from '../types';
@@ -38,6 +39,13 @@ export default function TableOliveRecipeLab({recipes,onSave}:{recipes:Recipe[];o
  };
  return <section className="rounded-2xl border border-purple-500/25 bg-purple-500/[0.05] p-4 space-y-4">
   <header className="flex items-start gap-3"><FlaskConical className="text-purple-300 shrink-0"/><div><h3 className="font-black text-white">Doña Anna · oppskriftslaboratorium</h3><p className="text-xs text-slate-400 mt-1">Smaksidéer, versjoner og sensoriske observasjoner. Ingen automatisk konserveringsoppskrift. Smaking bare av prøver som ansvarlig har frigitt for dette formålet. Ikke smak på mistenkte eller uavklarte partier.</p></div></header>
+  <FlavourPanel canStart={!saving && Object.keys(blank).every(key=>form[key as keyof Draft]===blank[key as keyof Draft])}
+    onStart={choice=>{
+      const profile=profiles.findIndex(p=>p.flavor===choice.profile);
+      if(profile<0)return;
+      setForm({...blank,name:'Bordoliven med '+choice.name.toLowerCase(),profile,goal:choice.goal});
+      setError('');setNotice('Smaksidé fra panelet. Velg sort og vurder smaksmålet før du lagrer.');
+    }}/>
   <div className="grid gap-3 sm:grid-cols-2">
    <label className="text-xs text-slate-400">Produktnavn<input className={input+' mt-1'} maxLength={100} value={form.name} onChange={e=>field('name',e.target.value)}/></label>
    <label className="text-xs text-slate-400">Sort (oppgitt, ikke verifisert)<select className={input+' mt-1'} value={form.variety} onChange={e=>field('variety',e.target.value)}><option value="">Velg sort</option>{varieties.map(v=><option key={v}>{v}</option>)}</select></label>
