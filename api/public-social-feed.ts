@@ -15,6 +15,11 @@ const topics = [
     ]
   },
   {
+    key: "familieliv", name: "Familieliv på gården",
+    title: "Mellom to oliventrær",
+    paragraphs: ["Hva får et barn øye på i en olivenlund? Anna og Freddy deler små historier om å følge årstidene sammen med familien i Biar."]
+  },
+  {
     key: "olivenproduksjon", name: "Fra tre til flaske",
     title: "Når skal olivenene plukkes?",
     paragraphs: [
@@ -331,6 +336,7 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
     articles ? (inland?"PinosoEcoLife":topic?.name || "Artikler fra gården")+" – gårdsliv i Biar | Doña Anna" :
     "Livet på landet – olivengården i Biar | Doña Anna";
   const descriptions:Record<string,string> = {
+    familieliv:"Les om små skritt, store avstander og livet med barn på olivengården Doña Anna i Biar, i innlandet i Alicante.",
     gardsliv:"Følg Anna og Freddy gjennom året i olivenlunden i Biar. Les om arbeidet mellom innhøstingene, fra blomstring om våren til moden frukt.",
     olivenproduksjon:"Hvor mange kilo oliven trengs til en liter olje? Følg frukten fra oliventrærne i Biar til møllen, og lær hvordan du tar vare på smaken.",
     "regenerativt-landbruk":"Les om regenerativt landbruk i en olivenlund i Spania. Hvordan kan plantedekke beskytte jorden, og når er det på tide å flytte hønene?",

@@ -1,6 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="480 140 340 570" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="58 18 250 366" role="img" aria-labelledby="title desc">
   <title id="title">Doña Anna</title>
-  <desc id="desc">Den stiliserte Doña Anna-figuren fra den eksisterende merkevarevektoren.</desc>
-  <path d="M642 168 C570 176 526 221 522 282 C519 338 552 366 603 370 C652 374 684 338 680 295 C676 244 618 237 594 275 C566 319 601 364 655 399 C705 432 722 475 694 525 C666 575 598 586 545 553 C500 525 493 474 525 437 C563 393 628 409 656 462 C672 493 669 527 647 556 C633 575 618 591 606 616 C591 646 605 675 637 682 C672 690 702 666 700 631" fill="none" stroke="#f3e7bd" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M692 525 C724 510 756 511 792 533 C759 557 725 556 692 525Z" fill="none" stroke="#c8a94a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <desc id="desc">Anna i profil, tegnet etter flaskens etikett.</desc>
+  <g fill="none" stroke="#e5c16c" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M75 361 Q128 364 186 365 C262 368 292 369 292 343 C292 315 264 299 238 292 L181 265 Q168 259 162 242 L135 166 M75 361 C119 351 117 333 116 299 C115 265 142 246 128 211 C114 181 83 152 125 108 C155 77 151 36 195 36 C225 36 244 60 229 81 Q223 89 225 108 L213 114 Q204 134 187 115 C170 128 190 156 207 177 Q225 196 205 210 Q197 221 202 235"/>
+    <path d="M232 66 C221 78 196 72 187 91 C163 111 116 129 125 177 M150 136 C181 131 171 207 186 230 L226 271 C239 284 254 276 271 302 M117 319 C131 365 195 311 251 336"/>
+  </g>
 </svg>

@@ -152,6 +152,8 @@ export default async function handler(
 
   const title = String(data.title || '');
   const summary = String(data.summary || 'Les om oliven, olivenolje og livet på Doña Anna i Biar, Alicante.').slice(0, 250);
+  const familyStory = destination === 'blogg' && slug === 'sma-skritt-i-biar';
+  const authorName = familyStory ? 'Freddy Bremseth' : 'Doña Anna';
   const canonical = SITE + '/' + destination + '/' + encodeURIComponent(slug);
   const book = oliveBookReferral(destination, slug, title);
   const metaDescription = slug === 'varen-i-olivenlunden-biar' ? 'Hvordan ser våren ut på en olivengård i Spania? Følg Anna og Freddy i Biar fra de første blomstene til forventningene om neste avling.' : summary.slice(0, 160);
@@ -183,7 +185,7 @@ export default async function handler(
         articleSection: theme(data.tags)?.name,
         datePublished: data.published_at || undefined,
         dateModified: data.updated_at || data.published_at || undefined,
-        author: { '@id': SITE + '/#organization' },
+        ...(familyStory ? { author: { '@type': 'Person', name: authorName, url: SITE + '/livet-pa-landet#freddy' } } : { author: { '@id': SITE + '/#organization' } }),
         publisher: { '@id': SITE + '/#organization' },
         isPartOf: { '@id': SITE + '/#website' },
       },
@@ -229,7 +231,7 @@ export default async function handler(
     '<meta property="og:type" content="article"><meta property="og:site_name" content="Doña Anna">' +
     '<meta property="og:url" content="' + escapeHtml(canonical) + '">' +
     '<meta property="og:title" content="' + escapeHtml(title) + '">' +
-    '<meta property="og:description" content="' + escapeHtml(metaDescription) + '"><meta name="author" content="Doña Anna">' +
+    '<meta property="og:description" content="' + escapeHtml(metaDescription) + '"><meta name="author" content="' + authorName + '">' +
     (image ? '<meta property="og:image" content="' + escapeHtml(image) + '"><meta property="og:image:alt" content="' + imageAlt + '">' : '') +
     '<meta name="twitter:card" content="' + (image ? 'summary_large_image' : 'summary') + '">' +
     '<meta name="twitter:title" content="' + escapeHtml(title) + '">' +
@@ -241,9 +243,9 @@ export default async function handler(
     '<main class="feature"><article><div class="opening"><div class="opening-copy">' +
     '<p class="eyebrow"><a href="' + (category?.url || '/' + destination) + '">' + escapeHtml(category?.name || destination) + '</a></p>' +
     '<h1>' + escapeHtml(title) + '</h1><p class="summary">' + escapeHtml(summary) + '</p>' +
-    '<p class="byline">Av <a href="/om-dona-anna">Doña Anna</a>' +
+    '<p class="byline">Av <a href="' + (familyStory ? '/livet-pa-landet#freddy' : '/om-dona-anna') + '">' + authorName + '</a>' +
     (data.published_at ? ' · ' + escapeHtml(new Intl.DateTimeFormat('nb-NO',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Madrid'}).format(new Date(data.published_at))) : '') + '</p></div>' +
-    (image ? '<img class="hero-image" src="' + escapeHtml(photo?.src || image) + '" alt="' + imageAlt + '" fetchpriority="high">' : '') +
+    (familyStory ? '<img class="hero-image" style="object-position:18% center" src="/donaanna/biar/sma-skritt.webp" alt="En liten jente i lys kjole går over den steinete jorda ved et oliventre i Biar." fetchpriority="high">' : image ? '<img class="hero-image" src="' + escapeHtml(photo?.src || image) + '" alt="' + imageAlt + '" fetchpriority="high">' : '') +
     '</div><div class="prose">' + articleMarkup(String(data.markdown || '')) +
     readingLinks(slug,data.tags) + storyChoice("/"+destination+"/"+slug) +
     '<aside class="author-card"><strong>Om Doña Anna</strong><p>Anna og Freddy Bremseth driver Doña Anna sammen i Biar, Alicante. <a href="/om-dona-anna">Les om gården</a> eller <a href="/livet-pa-landet#freddy">bli kjent med Freddy og bøkene hans</a>.</p></aside>' +
