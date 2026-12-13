@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 const script=readFileSync('public/donaanna-choices.js','utf8');
-function page(statusCode=204) {
+function page(statusCode=204,id='',sessionStorage) {
   const tips=['harvest','mill','taste'].map(topic=>({dataset:{tip:topic},hidden:true}));
   let calls=[],handler;
   const message={textContent:'',focus(){}};
   const form={elements:Object.assign([{},{}],{topic:{value:'mill'}}),hidden:true,addEventListener(_,fn){handler=fn}};
-  const root={querySelector:q=>q==='form'?form:message,querySelectorAll:()=>tips};
+  const root={id,querySelector:q=>q==='form'?form:message,querySelectorAll:()=>tips};
   const fetch=async (url,options)=>{calls.push({url,options});return {status:statusCode}};
-  vm.runInNewContext(script,{document:{querySelector:()=>root},window:{fetch},fetch,AbortController,setTimeout,clearTimeout});
+  vm.runInNewContext(script,{document:{querySelector:()=>root},window:{fetch,sessionStorage},fetch,AbortController,setTimeout,clearTimeout});
   return {form,message,calls,tips,send:()=>handler({preventDefault(){}})};
 }
 test('only an explicit response sends a topic, never a full URL or identity',async()=>{
@@ -39,4 +39,24 @@ test('journal, articles and guides share invitation and community links',()=>{
     assert.match(source,/storyChoice\(/);assert.match(source,/choiceAssets/);
   }
   for(const href of ['instagram.com/dona_anna_olives/','facebook.com/groups/1837377830741494','/blogg/fra-oliven-til-olje-pa-mollen','/laer-a-smake-olivenolje','/tidlig-hostet-olivenolje']) assert(shared.includes(href));
+});
+test('flavours stay separate, confirm only on success and suppress tab repeats',async()=>{
+  for (const topic of ['sitron','rosmarin','hvitlok','chili']){
+    const data=new Map();
+    const tab={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
+    const p=page(204,'stem',tab);
+    await p.send(); assert.equal(p.calls.length,0);
+    p.form.elements.topic.value=topic;
+    await Promise.all([p.send(),p.send()]);
+    assert.equal(p.calls.length,1);
+    assert.deepEqual(JSON.parse(p.calls[0].options.body),{topic});
+    assert.match(p.message.textContent,/registrert/);
+    const again=page(204,'stem',tab);
+    assert.equal(again.form.hidden,true);
+    const failed=page(429,'stem');
+    failed.form.elements.topic.value=topic;
+    await failed.send();
+    assert.equal(failed.form.hidden,false);
+    assert.match(failed.message.textContent,/ikke bekreftet/);
+  }
 });

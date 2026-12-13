@@ -243,6 +243,7 @@ export default async function handler(
     '<main class="feature"><article><div class="opening"><div class="opening-copy">' +
     '<p class="eyebrow"><a href="' + (category?.url || '/' + destination) + '">' + escapeHtml(category?.name || destination) + '</a></p>' +
     '<h1>' + escapeHtml(title) + '</h1><p class="summary">' + escapeHtml(summary) + '</p>' +
+    (slug === 'bordoliven-olivia-os' && destination === 'blogg' ? '<a href="#stem">Stem på din favoritt ↓</a>' : '') +
     '<p class="byline">Av <a href="' + (familyStory ? '/livet-pa-landet#freddy' : '/om-dona-anna') + '">' + authorName + '</a>' +
     (data.published_at ? ' · ' + escapeHtml(new Intl.DateTimeFormat('nb-NO',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Madrid'}).format(new Date(data.published_at))) : '') + '</p></div>' +
     (familyStory ? '<img class="hero-image" style="object-position:18% center" src="/donaanna/biar/sma-skritt.webp" alt="En liten jente i lys kjole går over den steinete jorda ved et oliventre i Biar." fetchpriority="high">' : image ? '<img class="hero-image" src="' + escapeHtml(photo?.src || image) + '" alt="' + imageAlt + '" fetchpriority="high">' : '') +
