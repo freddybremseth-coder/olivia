@@ -165,6 +165,10 @@ jobs:
         run: |
           npx esbuild tests/investmentLearningFollowups.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-learning-followups.test.mjs
           node --test /tmp/olivia-learning-followups.test.mjs
+      - name: Test investment followup results
+        run: |
+          npx esbuild tests/investmentFollowupResults.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-followup-results.test.mjs
+          node --test /tmp/olivia-followup-results.test.mjs
       - name: Verify AI serverless function entrypoints
         run: |
           node --test tests/aiFunctionEntrypoints.test.mjs
