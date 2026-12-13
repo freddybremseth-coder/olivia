@@ -7,15 +7,15 @@ import LearningFollowupPanel from './LearningFollowupPanel';
 import {madridDay} from '../services/soilLabMetrics';
 const field='w-full rounded-lg border border-white/10 bg-black/40 p-2 text-sm text-white';
 type Scope={plan_id:string;scenario_id:string;parcel_id:string};
-type LearningProps={group:MetricGroup;a:string;b:string;confirmed:boolean;scope?:never}|{scope:Scope;group?:never;a?:never;b?:never;confirmed?:never};
-export default function ProjectLearningPanel({group,a,b,confirmed,scope:explicitScope}:LearningProps){
+type LearningProps={group:MetricGroup;a:string;b:string;confirmed:boolean;scope?:never;initialExperienceId?:never}|{scope:Scope;initialExperienceId?:string;group?:never;a?:never;b?:never;confirmed?:never};
+export default function ProjectLearningPanel({group,a,b,confirmed,scope:explicitScope,initialExperienceId}:LearningProps){
  const scope=explicitScope??group!.rows[0];
  const [note,setNote]=useState(''),[limits,setLimits]=useState(''),[follow,setFollow]=useState(''),[reviewed,setReviewed]=useState(false);
  const [history,setHistory]=useState<Awaited<ReturnType<typeof fetchProjectLearning>>|null>(null),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false),[retry,setRetry]=useState(false),[error,setError]=useState(''),[historyError,setHistoryError]=useState(''),[notice,setNotice]=useState('');
- const [selected,setSelected]=useState(''),[consent,setConsent]=useState(false),[answer,setAnswer]=useState('');
+ const [selected,setSelected]=useState(initialExperienceId??''),[consent,setConsent]=useState(false),[answer,setAnswer]=useState('');
  const pending=useRef<ProjectLearning|null>(null),lock=useRef(false),active=useRef(true);
  useEffect(()=>{active.current=true;return()=>{active.current=false}},[]);
- useEffect(()=>{if(group)return;let current=true;setHistory(null);setHistoryError('');fetchProjectLearning(scope.plan_id,scope.scenario_id,scope.parcel_id).then(h=>{if(current)setHistory(h)}).catch(e=>{if(current)setHistoryError(e instanceof Error?e.message:'Historikk utilgjengelig.')});return()=>{current=false}},[scope.plan_id,scope.scenario_id,scope.parcel_id,revision,!!group]);
+ useEffect(()=>{if(group)return;let current=true;setHistory(null);setHistoryError('');fetchProjectLearning(scope.plan_id,scope.scenario_id,scope.parcel_id,initialExperienceId).then(h=>{if(current)setHistory(h)}).catch(e=>{if(current)setHistoryError(e instanceof Error?e.message:'Historikk utilgjengelig.')});return()=>{current=false}},[scope.plan_id,scope.scenario_id,scope.parcel_id,revision,!!group,initialExperienceId]);
  useEffect(()=>{setReviewed(false)},[a,b,confirmed]);
  async function persist(){
   if(lock.current||!pending.current)return;lock.current=true;setBusy(true);setError('');setNotice('');
@@ -53,13 +53,14 @@ export default function ProjectLearningPanel({group,a,b,confirmed,scope:explicit
  <button type="button" disabled={!reviewed||!note.trim()||!limits.trim()||!follow.trim()} className="rounded-lg bg-green-500 text-black px-3 py-2 font-bold disabled:opacity-40" onClick={()=>void save()}>Lagre gjennomgått erfaring</button></fieldset>
  {retry&&<div className="space-y-2"><p className="text-xs text-amber-300">Samme ID ved nytt forsøk. Ikke bytt målegruppe før lagringen er kontrollert.</p><button disabled={busy} type="button" className="underline" onClick={()=>void persist()}>Prøv igjen</button><button disabled={busy} type="button" className="block text-xs underline" onClick={()=>{if(!lock.current&&window.confirm('Erfaringen kan være lagret. Kontroller historikken.')){pending.current=null;setRetry(false);setError('');setRevision(n=>n+1)}}}>Avslutt uavklart forsøk</button></div>}
  </>}
- {!group&&<><button type="button" disabled={busy||retry} className="text-xs underline text-green-300" onClick={()=>{setSelected('');setConsent(false);setAnswer('');setRevision(n=>n+1)}}>Oppdater erfaringshistorikk</button>
+ {!group&&<><button type="button" disabled={busy||retry} className="text-xs underline text-green-300" onClick={()=>{setSelected(initialExperienceId??'');setConsent(false);setAnswer('');setRevision(n=>n+1)}}>Oppdater erfaringshistorikk</button>
  {historyError?<p role="alert" className="text-xs text-amber-300">{historyError}</p>:!history?<p className="text-xs text-slate-400">Henter erfaringer…</p>:<>
  <p className="text-xs text-slate-400">{history.rows.length} av {history.total} foreløpige erfaringer for valgt prosjekt og parsell. Ingen automatisk gjenbruk.</p>
- <label className="block text-xs text-slate-400">Velg lagret erfaring<select className={field} disabled={busy||retry} value={selected} onChange={e=>{setSelected(e.target.value);setConsent(false);setAnswer('')}}><option value="">Velg erfaring</option>{history.rows.map(r=><option key={r.id} value={r.id}>{r.created_at.slice(0,10)} · {r.interpretation.slice(0,100)}</option>)}</select></label>
+ {history.targetUnavailable&&<p role="alert" className="text-xs text-amber-300">Erfaringen fra valgt kontrollpunkt kunne ikke bekreftes. Ingen annen erfaring er valgt automatisk.</p>}
+ <label className="block text-xs text-slate-400">Velg lagret erfaring<select className={field} disabled={busy||retry} value={history.rows.some(r=>r.id===selected)?selected:''} onChange={e=>{setSelected(e.target.value);setConsent(false);setAnswer('')}}><option value="">Velg erfaring</option>{history.rows.map(r=><option key={r.id} value={r.id}>{r.created_at.slice(0,10)} · {r.interpretation.slice(0,100)}</option>)}</select></label>
  {history.rows.filter(r=>r.id===selected).map(r=><article key={r.id} className="space-y-1 text-xs text-slate-300 whitespace-pre-wrap break-words"><p>Vurdering: {r.interpretation}</p><p>Begrensninger: {r.limitations}</p><p>Neste kontroll: {r.follow_up}</p><p className="text-slate-500">Målereferanser: {r.before_id} / {r.after_id}</p></article>)}
  {history.rows.filter(r=>r.id===selected).map(r=><LearningFollowupPanel key={r.id} experience={r} disabled={busy||retry}/>)}
- {selected&&<><label className="flex items-start gap-2 text-xs text-slate-300"><input type="checkbox" disabled={busy||retry} checked={consent} onChange={e=>setConsent(e.target.checked)}/> Jeg godtar at måletype, metode, antall, enheter og beregnede differanser sendes til AI-leverandørene som er tillatt i AI-innstillingene (inkludert eventuell reserveleverandør). Notater, navn og kildereferanser sendes ikke.</label><button type="button" disabled={!consent||busy||retry} className="rounded-lg bg-green-500 text-black px-3 py-2 font-bold disabled:opacity-40" onClick={()=>void analyze()}>{busy?'Arbeider…':'Be Olivia foreslå neste kontroll'}</button></>}
+ {history.rows.some(r=>r.id===selected)&&<><label className="flex items-start gap-2 text-xs text-slate-300"><input type="checkbox" disabled={busy||retry} checked={consent} onChange={e=>setConsent(e.target.checked)}/> Jeg godtar at måletype, metode, antall, enheter og beregnede differanser sendes til AI-leverandørene som er tillatt i AI-innstillingene (inkludert eventuell reserveleverandør). Notater, navn og kildereferanser sendes ikke.</label><button type="button" disabled={!consent||busy||retry} className="rounded-lg bg-green-500 text-black px-3 py-2 font-bold disabled:opacity-40" onClick={()=>void analyze()}>{busy?'Arbeider…':'Be Olivia foreslå neste kontroll'}</button></>}
  {answer&&<article className="rounded bg-white/5 p-2 text-sm text-slate-300 whitespace-pre-wrap break-words"><strong>AI-forslag – ikke verifisert</strong><p>{answer}</p></article>}
  </>}
  </>}
