@@ -1,4 +1,4 @@
-import { editorialStyles, masthead, theme, readingLinks } from '../data/publicEditorial.js';
+import { editorialStyles, choiceAssets, storyChoice, masthead, theme, readingLinks } from '../data/publicEditorial.js';
 import { publishedEstatePhoto } from '../data/estatePhotos.js';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { createClient } from '@supabase/supabase-js';
@@ -236,7 +236,7 @@ export default async function handler(
     '<meta name="twitter:description" content="' + escapeHtml(metaDescription) + '">' +
     (image ? '<meta name="twitter:image" content="' + escapeHtml(image) + '">' : '') +
     '<script type="application/ld+json">' + JSON.stringify(schema).replace(/</g, '\\u003c') + '</script>' +
-    '<link rel="stylesheet" href="/donaanna-footer.css">' + editorialStyles + '</head><body class="reading">' +
+    '<link rel="stylesheet" href="/donaanna-footer.css">' + editorialStyles + choiceAssets + '</head><body class="reading">' +
     masthead(destination === 'blogg' ? '/livet-pa-landet' : '/magasin') +
     '<main class="feature"><article><div class="opening"><div class="opening-copy">' +
     '<p class="eyebrow"><a href="' + (category?.url || '/' + destination) + '">' + escapeHtml(category?.name || destination) + '</a></p>' +
@@ -245,7 +245,7 @@ export default async function handler(
     (data.published_at ? ' · ' + escapeHtml(new Intl.DateTimeFormat('nb-NO',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Madrid'}).format(new Date(data.published_at))) : '') + '</p></div>' +
     (image ? '<img class="hero-image" src="' + escapeHtml(photo?.src || image) + '" alt="' + imageAlt + '" fetchpriority="high">' : '') +
     '</div><div class="prose">' + articleMarkup(String(data.markdown || '')) +
-    readingLinks(slug,data.tags) +
+    readingLinks(slug,data.tags) + storyChoice("/"+destination+"/"+slug) +
     '<aside class="author-card"><strong>Om Doña Anna</strong><p>Anna og Freddy Bremseth driver Doña Anna sammen i Biar, Alicante. <a href="/om-dona-anna">Les om gården</a> eller <a href="/livet-pa-landet#freddy">bli kjent med Freddy og bøkene hans</a>.</p></aside>' +
     '<section class="next"><h2>Hva vil du gjøre videre?</h2><p>Vil du bli bedre kjent med olivenoljen, eller har du lyst til å komme på besøk i Biar?</p><div class="next-links"><a href="/#portfolio">Se produktene</a><a href="/olivenolje-fra-biar">Olivenolje fra Biar</a><a href="/tidlig-hostet-olivenolje">Tidlig høstet olivenolje</a><a href="/olivenolje-for-restauranter">For restauranter</a><a href="/#tasting">Be om smaksprøve</a></div></section>' +
     (book ? '<aside class="author-card"><strong>Les videre – bok av Freddy Bremseth</strong><h2>' + escapeHtml(book.title) + '</h2><p>' + escapeHtml(book.description) + ' Boken er på engelsk.</p><a href="' + escapeHtml(book.href) + '">Se boken og tilgjengelige utgaver</a></aside>' : '') +

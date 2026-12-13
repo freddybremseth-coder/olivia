@@ -120,3 +120,8 @@ h1 em{color:#f4d997;font-weight:500}
 
 .reading-cover{display:block}
 .reading-cover:hover img{filter:brightness(.93)}
+
+.illustration{display:block;margin-top:8px}
+.archive-note{font-size:.875rem;line-height:1.55;border-left:2px solid #b5984e;padding:4px 0 4px 14px;color:#556454}
+.grid .da-choice{margin-block:4px}
+.journal>.da-choice{margin-top:42px}

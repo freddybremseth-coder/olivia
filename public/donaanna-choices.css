@@ -1,0 +1,21 @@
+.da-choice{grid-column:1/-1;scroll-margin-top:100px;display:grid;grid-template-columns:1fr 1.15fr;align-items:center;gap:7%;background:linear-gradient(115deg,#112318,#1c3827);color:white;padding:clamp(28px,4vw,60px);border-top:3px solid #dcb967}
+.da-choice [hidden]{display:none!important}
+.da-choice .da-small{color:#ebc87a;font:650 11px/1.5 Inter,Arial,sans-serif;letter-spacing:.18em;text-transform:uppercase}
+.da-choice.da-choice h2{color:white;font:500 clamp(1.75rem,3vw,2.75rem)/1.16 "Playfair Display",Georgia,serif;margin:13px 0 0;letter-spacing:-.025em;text-wrap:pretty}
+.da-choice.da-choice p{font:400 1rem/1.65 Inter,Arial,sans-serif;color:#e3ebe3;margin:14px 0 0}
+.da-choice form{display:grid;gap:8px;margin:0}
+.da-choice label{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer;border:1px solid #ffffff50;font:500 15px/1.5 Inter,Arial,sans-serif}
+.da-choice label:hover,.da-choice label:has(input:checked){background:#ffffff0d;border-color:#e6c574}
+.da-choice input{margin:0;width:18px;height:18px;flex-shrink:0;accent-color:#e0bb63}
+.da-choice button{display:flex;align-items:center;justify-content:space-between;gap:15px;cursor:pointer;background:#efcf85;color:#152117;border:0;padding:13px 16px;font:650 15px/1.45 Inter,Arial,sans-serif}
+.da-choice button:hover{background:#ffdfa0}
+.da-choice button:disabled{opacity:.72;cursor:progress}
+.da-choice button span{font-size:20px;line-height:1}
+.da-choice small{font-size:12px;line-height:1.55;color:#d4dfd4}
+.da-choice a{color:inherit;text-underline-offset:4px}
+.da-choice :focus-visible{outline:2px solid #f3d37e;outline-offset:3px}
+.da-choice [role=status]:not(:empty){font-weight:600;font-size:1rem;color:#f7d888;margin-top:12px}
+.da-choice a.da-tip-link{display:inline-block;margin-top:14px;color:#ffe098;font-size:16px}
+.da-networks{display:flex;flex-wrap:wrap;gap:12px 20px;margin-top:19px;font-size:14px;line-height:1.45}
+.prose .da-choice,.article-grid .da-choice{grid-template-columns:1fr;margin-top:46px;gap:24px;padding:clamp(22px,4vw,40px)}
+@media(max-width:850px){.da-choice{grid-template-columns:1fr;gap:24px;padding:26px 21px}.da-networks a{padding:5px 0}}

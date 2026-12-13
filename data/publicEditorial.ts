@@ -60,3 +60,33 @@ export function readingLinks(slug: string, tags: unknown) {
     ${topic?'<a href="'+topic.url+'">Tema · '+topic.name+'</a>':''}
     <a href="/kunnskap-og-boker">Kunnskap og bøker</a></nav>`;
 }
+
+const choices = [
+  ["harvest","Når plukker vi olivenene?","Se etter flere farger på samme gren. Frukten kan modne i ulikt tempo på ett og samme tre.","/tidlig-hostet-olivenolje","Les om valget av høstedag"],
+  ["mill","Fra høstekasse til oljemølle","Se for deg at bilen er full av oliven. Hvor lenge må kassene vente før møllen kan ta dem imot? Det er verdt å avklare før den første frukten plukkes.","/blogg/fra-oliven-til-olje-pa-mollen","Følg olivenene inn på møllen"],
+  ["taste","Smak to oljer hjemme","Be noen skjenke to oljer i hvert sitt glass uten å vise deg flaskene. Lukt på begge før du smaker. Hva merker du først?","/laer-a-smake-olivenolje","Prøv smakeøvelsen"]
+];
+export const choiceAssets = '<link rel="stylesheet" href="/donaanna-choices.css"><script defer src="/donaanna-choices.js"></script>';
+export function storyChoice(currentPath = "") {
+  return `<section class="da-choice" id="velg" aria-labelledby="da-question">
+    <div><span class="da-small">Anna &amp; Freddy · Biar</span>
+      <h2 id="da-question">Hva vil du se mer av fra gården?</h2>
+      <p>Vi tar med oss ønskene deres når vi planlegger neste historie. Velg ett tema og få et tips med én gang.</p>
+    </div>
+    <div>
+      <form hidden aria-labelledby="da-question">
+        ${choices.map(([value,label])=>`<label><input required type="radio" name="topic" value="${value}"><span>${label}</span></label>`).join("")}
+        <button type="submit">Send mitt ønske <span aria-hidden="true">→</span></button>
+        <small>Vi teller svar per dag og tema, uten navn eller e-post. <a href="/personvern">Personvern</a></small>
+      </form>
+      <div role="status" aria-live="polite" tabindex="-1"></div>
+      ${choices.map(([value,,tip,url,label])=>`<div data-tip="${value}" hidden>
+        <p>${tip}</p>
+        <a class="da-tip-link" href="${url===currentPath?'/livet-pa-landet?type=artikler#tema':url}">${url===currentPath?'Finn flere historier fra gården':label} →</a>
+      </div>`).join("")}
+      <div class="da-networks"><a href="https://www.instagram.com/dona_anna_olives/" target="_blank" rel="noopener noreferrer">Følg oss på Instagram ↗</a>
+        <a href="https://www.facebook.com/groups/1837377830741494" target="_blank" rel="noopener noreferrer">Bli med i Facebook-gruppen ↗</a></div>
+      <noscript>Del gjerne ønsket ditt med oss på Instagram eller i Facebook-gruppen.</noscript>
+    </div>
+  </section>`;
+}

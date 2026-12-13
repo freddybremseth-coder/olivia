@@ -1,5 +1,5 @@
 import { estatePhotos } from '../data/estatePhotos.js';
-import { editorialStyles, masthead, coverFor, navSection } from '../data/publicEditorial.js';
+import { editorialStyles, choiceAssets, storyChoice, masthead, coverFor, navSection } from '../data/publicEditorial.js';
 import type { IncomingMessage, ServerResponse } from 'http';
 // Keep this serverless route self-contained: Vercel's Node ESM runtime cannot resolve
 // the extensionless cross-directory TypeScript import at runtime.
@@ -796,6 +796,12 @@ const PAGES: Record<string, EvergreenPage> = {
         ]
       },
       {
+        heading: 'Hva lagrer vi når du velger et tema?',
+        body: [
+          'Når du trykker på «Send mitt ønske», øker telleren for det valgte temaet. Vi bruker svarene til å planlegge historier fra gården. Vi lagrer dag, tema og antall svar samt et minuttfelt med teller for å begrense misbruk. Vi lagrer ingen besøks-ID, navn, e-post eller IP-adresse i denne statistikken. Samme person kan svare flere ganger.'
+        ]
+      },
+      {
         heading: 'Hvordan måler vi besøk fra sosiale medier?',
         body: [
           'Vi teller hvor mange som kommer fra Facebook og Instagram og hvilke leselenker de velger. RealtyFlow summerer tallene per dag, kanal og side. En merket Facebook-lenke kan vise hvilket offentlig innlegg besøket kom fra. En felles profillenke på Instagram viser bare kanalen.',
@@ -1130,13 +1136,14 @@ function pageHtml(page: EvergreenPage) {
     '<meta property="og:title" content="' + escapeHtml(page.title) + '">' +
     '<meta property="og:description" content="' + escapeHtml(page.description) + '">' +
     '<script type="application/ld+json">' + JSON.stringify(schema).replace(/</g, '\\u003c') + '</script>' +
-    '<link rel="stylesheet" href="/donaanna-footer.css">' + editorialStyles + '</head><body class="reading">' +
+    '<link rel="stylesheet" href="/donaanna-footer.css">' + editorialStyles + choiceAssets + '</head><body class="reading">' +
     masthead(navSection(page.slug)) +
     '<section class="hero"><img class="scene" src="' + cover.src + '" alt="" fetchpriority="high"><div class="hero-inner"><p class="eyebrow">' + escapeHtml(page.eyebrow) + '</p><h1>' + escapeHtml(page.h1) + '</h1><p class="lead">' + escapeHtml(page.answer) + '</p><div class="actions"><a class="button primary" href="' + escapeHtml(page.primaryCta.href) + '">' + escapeHtml(page.primaryCta.label) + '</a><a class="button secondary" href="/magasin">Les magasinet</a></div></div></section>' +
     productIdentity +
     farmGallery +
     productHub +
     '<main><div class="article-grid"><article>' + sections + relatedJourney +
+    (['laer-a-smake-olivenolje','tidlig-hostet-olivenolje','olivenolje-fra-biar','om-dona-anna','kunnskap-og-boker'].includes(page.slug) ? storyChoice('/'+page.slug) : '') +
     (faq ? '<section class="faq"><h2>Vanlige spørsmål</h2>' + faq + '</section>' : '') +
     '<section class="next"><h2>Neste steg</h2><p>Se riktig produkt, les mer om gården eller meld interesse dersom du vurderer Doña Anna for restaurant, hotell, butikk eller import.</p><a class="button primary" href="' + escapeHtml(page.primaryCta.href) + '">' + escapeHtml(page.primaryCta.label) + '</a><div class="cluster"><a href="/produkter">Alle produkter</a><a href="/verde-vivo">Verde Vivo</a><a href="/verde-alto">Verde Alto</a><a href="/raiz-antigua">Raíz Antigua</a><a href="/cocina-viva">Cocina Viva</a><a href="/mesa-gordal-noble">Mesa · Gordal Noble</a></div></section>' +
     '<section class="faq"><h2>Les også fra Doña Anna</h2><ul><li><a href="/artikler/hvordan-velge-god-olivenolje">Slik velger du god olivenolje</a></li><li><a href="/magasin/tidlig-hostet-olivenolje-biar">Tidlig høstet olivenolje fra Biar</a></li><li><a href="/magasin/oppbevaring-av-olivenolje">Slik oppbevarer du olivenolje</a></li></ul></section>' +

@@ -1,4 +1,4 @@
-import { masthead, fonts } from '../data/publicEditorial.js';
+import { masthead, fonts, choiceAssets, storyChoice } from '../data/publicEditorial.js';
 import { estatePhotos, publishedEstatePhoto } from '../data/estatePhotos.js';
 import type { IncomingMessage, ServerResponse } from "http";
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c] || c));
@@ -83,7 +83,7 @@ const footer = `<footer class="da-footer" aria-label="Doña Anna – kontakt og 
 
 type Topic = typeof topics[number];
 type Row = { slug:string; title:string; summary:string; destination_id:string; published_at:string; image_url:string; tags?:string[] };
-type Post = { brand:string; title:string; text:string; images?:unknown[]; platforms?:string[]; publishedAt:string; permalink?:string; readingPath?:string };
+type Post = { id?:string; brand:string; title:string; text:string; images?:unknown[]; platforms?:string[]; publishedAt:string; permalink?:string; readingPath?:string };
 function articleUrl(key="") {
   return "/livet-pa-landet?type=artikler"+(key?"&tema="+key:"");
 }
@@ -117,7 +117,104 @@ function farmArticle(row:Row) {
 }
 // Use local estate photography as a teaser for repeated covers. Keep the
 // actual social image, including its original frame, inside the open post.
+// Curated summaries for archived posts without a verified article reference.
+// The external post stays intact. The journal points to the current reading instead.
+const archiveReading:Record<string,[string,string,string]> = {
+  "e0649cbe-c7b2-4501-bbdf-a94f463459c2": [
+    "/artikler/hvordan-velge-god-olivenolje",
+    "Hva forteller etiketten?",
+    "Ta frem flasken du har hjemme. Hvor kommer olivenene fra, og hvilke opplysninger finner du om innhøstingen?"
+  ],
+  "bf4c585a-662a-4233-ae07-8615aec89c4f": [
+    "/magasin/varen-i-olivenlunden-biar",
+    "Da lunden sto i blomst",
+    "Se tilbake på våren i Biar, fra de første små blomstene til en enkel rett med hvitløk og olivenolje."
+  ],
+  "9694ea3d-2703-45af-ac73-a9d04c83d7e0": [
+    "/artikler/hvordan-velge-god-olivenolje",
+    "Når du står foran oljehyllen",
+    "To flasker kan ligne på hverandre uten å gi deg samme informasjon. Se hvilke opplysninger du kan bruke for å velge."
+  ],
+  "21063f65-d203-40fa-9dbc-e090199d9f67": [
+    "/tidlig-hostet-olivenolje",
+    "Hva betyr høstetidspunktet?",
+    "Når frukten skifter farge, må vi vurdere både utbytte og smak. Hva er det egentlig vi ser etter?"
+  ],
+  "925083b2-4393-474b-8f20-9ed260e14e12": [
+    "/artikler/hvordan-velge-god-olivenolje",
+    "Sju ting å sjekke før du kjøper olje",
+    "Opphav, dato og oppbevaring gir flere holdepunkter enn utseendet på flasken alene."
+  ],
+  "52c351e2-5a04-463a-a44d-611ee13bb45f": [
+    "/magasin/varen-i-olivenlunden-biar",
+    "Små hvite blomster i Biar",
+    "Etter vinterens innhøsting er det lett å gå forbi de første vårtegnene. Se nærmere på en gren."
+  ],
+  "d980ddcc-acf4-40da-ae46-7f444ada034a": [
+    "/blogg/olivenaret-i-biar",
+    "Fra blomst til oliven",
+    "Hvordan ser det samme treet ut når våren er over? Følg en gren videre gjennom året."
+  ],
+  "b4153b44-4f1b-4c3b-a223-78cf166b078b": [
+    "/blogg/changlot-real-i-biar",
+    "Blant de gamle trærne",
+    "En knudrete stamme vekker mange spørsmål. Her forteller vi om Changlot Real og tilknytningen til området rundt Biar."
+  ],
+  "b6b272fe-04a0-4f35-bc8e-c845eefd2ed1": [
+    "/verde-alto",
+    "Verde Alto på kjøkkenet",
+    "Hva slags olje vil vi ha på bordet til hverdags? Her kan du lese om tanken bak Verde Alto og hvor langt vi har kommet."
+  ],
+  "2a260e28-228b-4928-adf2-83dc39b9660a": [
+    "/blogg/olivenaret-i-biar",
+    "Morgenlys over olivengrenene",
+    "Fargen på olivenene forandrer seg gjennom sesongen. Vet du hvilke andre tegn på modning du kan se etter?"
+  ],
+  "8eb156f5-f255-492b-a89d-5bd816c3edd4": [
+    "/blogg/olivenaret-i-biar",
+    "De første skuddene",
+    "En liten forandring ytterst på en gren er begynnelsen på et nytt olivenår."
+  ],
+  "becab48b-84f0-4b7e-8882-5f35ec4c7622": [
+    "/verde-alto",
+    "En olje til hverdagsmaten",
+    "Hvilken rett lager du oftest med olivenolje? Les om hva vi ser etter i en olje som skal brukes til mange slags mat."
+  ],
+  "6fd63e9c-0340-40ce-b527-5719f0c09413": [
+    "/blogg/hvorfor-vi-valgte-biar",
+    "Hvorfor en olivenlund?",
+    "Det var noe ved oliventrærne som fikk oss til å velge Biar. Her er historien om veien hit."
+  ],
+  "a6c7f68d-c240-4956-94e3-e4810282696a": [
+    "/om-dona-anna",
+    "Et vindu inn til gården",
+    "Vi ville vise mer av livet bak olivenoljen. Bli kjent med Anna og Freddy og stedet vi valgte i Alicante."
+  ],
+  "ba4a672c-b1aa-4ca6-bdf9-61fab71c5351": [
+    "/olivenolje-for-restauranter",
+    "Hva trenger kokken å vite?",
+    "Smak, opprinnelse og sporbarhet er viktige spørsmål når oljen skal brukes på et profesjonelt kjøkken."
+  ],
+  "09b432fe-3d63-4782-a167-51aa56b2d8d2": [
+    "/blogg/plantedekke-i-olivenlunden",
+    "Før blomstringen",
+    "Når vi ser opp mot grenene, er det lett å glemme det som vokser på bakken. Når bør vi slå mellom trærne?"
+  ],
+  "ad7f3a18-2c43-4564-b2c9-7187acd64388": [
+    "/blogg/arbeid-i-en-olivenlund",
+    "Hvor mye arbeid ligger i et olivenår?",
+    "Før den første kassen fylles, er det allerede lagt ned mange arbeidstimer. En prøverunde på ti trær gir et sted å begynne."
+  ],
+  "13afe55f-2977-4b74-b5ad-2c449023fc16": [
+    "/blogg/fra-oliven-til-olje-pa-mollen",
+    "Når den første kassen er full",
+    "Hva skjer fra olivenene er plukket til de kommer inn på møllen? Her følger vi frukten gjennom de neste timene."
+  ]
+};
 const continuation:Record<string,string> = {
+  "/artikler/hvordan-velge-god-olivenolje":"Sju råd når du skal velge olje",
+  "/magasin/varen-i-olivenlunden-biar":"Våren i olivenlunden",
+  "/olivenolje-for-restauranter":"Olivenolje for restauranter",
   "/om-dona-anna":"Historien om Anna og Freddy",
   "/laer-a-smake-olivenolje":"Prøv en oljesmaking hjemme",
   "/olivenolje-fra-biar":"Bli kjent med olivenolje fra Biar",
@@ -156,11 +253,12 @@ function farmPost(post:Post, recent:string[], instagram=false) {
   const link = safeUrl(post.permalink,true);
   const copy = String(post.text || "").trim();
   if (!copy && !images.length && !link) return "";
-  const title = post.title && !/^AI-bilde:/i.test(post.title) && !/\b(?:post|reel|article|innlegg)\s*\(/i.test(post.title)
+  const legacy = post.id && Object.prototype.hasOwnProperty.call(archiveReading,post.id) ? archiveReading[post.id] : undefined;
+  const title = legacy ? legacy[1] : post.title && !/^AI-bilde:/i.test(post.title) && !/\b(?:post|reel|article|innlegg)\s*\(/i.test(post.title)
     ? String(post.title) : (copy.split(/[.!?\n]/)[0].slice(0,100) || "Glimt fra gården");
-  const body = (copy.startsWith(title+"\n") ? copy.slice(title.length).trim() : copy)
+  const body = legacy ? legacy[2] : (copy.startsWith(title+"\n") ? copy.slice(title.length).trim() : copy)
     .replace(/(?:Les videre hos Doña Anna → )?https:\/\/(?:www\.)?donaanna\.com(?:\/\S*)?(?=\s|$)/gi,"").trim();
-  const nextPath = post.readingPath && Object.prototype.hasOwnProperty.call(continuation,post.readingPath) ? post.readingPath : "";
+  const nextPath = post.readingPath && Object.prototype.hasOwnProperty.call(continuation,post.readingPath) ? post.readingPath : legacy?.[0] || "";
   const follow = nextPath ? `<a class="read follow" href="${esc(nextPath)}">${esc(continuation[nextPath])} ${arrow}</a>` : "";
   const channel = ["Facebook","Instagram"].filter(c=>post.platforms?.includes(c)).join(" / ");
   const original = link ? `<a class="original" rel="noopener noreferrer" target="_blank" href="${esc(link)}">Se på Facebook ${arrow}</a>` : "";
@@ -178,10 +276,12 @@ function farmPost(post:Post, recent:string[], instagram=false) {
     ? `<a class="reading-cover" aria-label="${esc(continuation[nextPath])}" href="${esc(nextPath)}">${cover}</a>`
     : cover;
   return `<article class="post">${linkedCover}
-    ${!images.length?'<small class="illustration">Illustrasjonsfoto fra gården i Biar</small>':""}
+    ${legacy || !images.length ? '<small class="illustration">'+[legacy?"Fra arkivet · redaksjonelt sammendrag":"",!images.length?"Illustrasjonsfoto fra gården i Biar":""].filter(Boolean).join(" · ")+'</small>':""}
     <div class="meta"><span>${esc(channel || "Doña Anna")}</span><span>${esc(dateLabel(post.publishedAt))}</span></div>
     <h2>${esc(title)}</h2>${body?'<p class="intro">'+esc(body.slice(0,320))+'</p>':""}
-    ${body || extra ? `<details class="post-details"><summary class="read"><span>Les hele innlegget</span><span>Vis mindre</span><b aria-hidden="true">+</b></summary>
+    ${legacy ? `<details class="post-details archive"><summary class="read"><span>Vis originalteksten</span><span>Vis mindre</span><b aria-hidden="true">+</b></summary>
+    <p class="archive-note">Dette er et eldre innlegg. Det kan inneholde opplysninger og påstander som ikke er bekreftet. Se den tilknyttede artikkelen for oppdatert informasjon.</p>
+    <p class="copy">${esc(copy)}</p>${extra}${original}</details>` : body || extra ? `<details class="post-details"><summary class="read"><span>Les hele innlegget</span><span>Vis mindre</span><b aria-hidden="true">+</b></summary>
     <p class="copy">${esc(body)}</p>${extra}${original}</details>` : original}${follow}
   </article>`;
 }
@@ -212,7 +312,9 @@ async function fetchFarm(page:number,instagram=false) {
   if (!Array.isArray(result.items)) throw new Error("Invalid feed");
   const recent:string[] = [];
   const feed = instagram ? result.items.filter((p:Post)=>p.brand==="donaanna" && p.platforms?.includes("Instagram")).slice(0,12) : result.items;
-  return {hasMore:!instagram && result.hasMore===true,cards:feed.map((post:Post)=>farmPost(post,recent,instagram)).join("")};
+  const cards = feed.map((post:Post)=>farmPost(post,recent,instagram)).filter(Boolean);
+  if (page===1 && cards.length) cards.splice(3,0,storyChoice());
+  return {hasMore:!instagram && result.hasMore===true,cards:cards.join("")};
 }
 
 export default async function handler(req: IncomingMessage & {query?: Record<string,string|string[]>},res: ServerResponse) {
@@ -261,7 +363,7 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
     <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(canonical)}">
     <meta property="og:image" content="https://www.donaanna.com/donaanna/hero-image.jpg">
     ${instagram || (!cards && page>1)?'<meta name="robots" content="noindex,follow">':""}
-    <script type="application/ld+json">${schema}</script>${fonts}
+    <script type="application/ld+json">${schema}</script>${fonts}${choiceAssets}
     <script defer src="/donaanna-analytics.js"></script>
     <link rel="stylesheet" href="/donaanna-header.css"><link rel="stylesheet" href="/donaanna-journal.css"><link rel="stylesheet" href="/donaanna-footer.css">
     </head><body>${header}<main>
@@ -280,6 +382,7 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
       ${articles?topicMenu(topic,inland):""}
       <section class="grid" aria-label="${articles?"Artikler":"Innlegg fra gården"}">${cards || '<p>'+(unavailable?'Innleggene er midlertidig utilgjengelige.':'Ingen flere innlegg på denne siden.')+'</p>'}</section>
       ${pager}
+      ${articles && !inland && page===1 ? storyChoice() : ""}
       ${instagram?'<a class="read" href="/livet-pa-landet#tema">Alle innlegg fra gården →</a>':""}
       ${page===1 && !inland && !topic ? fieldNotes() : ""}
     </div>
