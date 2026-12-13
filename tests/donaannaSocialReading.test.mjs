@@ -44,3 +44,15 @@ test('a social shortcut on the home page can lead to reading without a second ar
   click('https://www.donaanna.com/laer-a-smake-olivenolje');
   assert.deepEqual(events,[{channel:'instagram',kind:'read',path:'/laer-a-smake-olivenolje',content:''}]);
 });
+test('Instagram bio URLs and Facebook aliases count without passing click identifiers or a vote',()=>{
+  const {events,click}=simulate('/brev?utm_source=ig&utm_medium=social&utm_content=link_in_bio&fbclid=private');
+  click('https://www.donaanna.com/brev#stem');
+  click('https://www.donaanna.com/livet-pa-landet#film');
+  assert.deepEqual(events,[
+    {channel:'instagram',kind:'arrival',path:'/brev',content:''},
+    {channel:'instagram',kind:'read',path:'/livet-pa-landet',content:''}
+  ]);
+  assert.equal(simulate('/brev?utm_source=fb&utm_medium=social').events[0].channel,'facebook');
+  assert.equal(simulate('/brev?utm_source=ig&utm_medium=paid').events.length,0);
+  assert.equal(simulate('/brev?utm_source=ig','',true).events.length,0);
+});

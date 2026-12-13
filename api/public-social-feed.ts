@@ -222,6 +222,21 @@ const archiveReading:Record<string,[string,string,string]> = {
   ]
 };
 const continuation:Record<string,string> = {
+  "/brev":"Få Brev fra olivenlunden",
+  "/blogg/bordoliven-olivia-os":"Hvor mye sitron tåler en oliven?",
+  "/blogg/sma-skritt-i-biar":"Små skritt i Biar",
+  "/blogg/julegave-fra-kjokkenet":"En julegave fra kjøkkenet",
+  "/blogg/lydene-i-olivenlunden":"Lytt til olivenlunden",
+  "/blogg/olje-til-restesuppe":"Olivenolje i restesuppen",
+  "/blogg/fire-bilder-fra-samme-sted":"Fire bilder fra samme sted",
+  "/blogg/hul-stamme-i-biar":"Et oliventre med hul stamme",
+  "/blogg/smaksord-olivenolje":"Sett ord på smaken av olivenolje",
+  "/blogg/hvorfor-oliventraer":"Hvorfor oliventrær?",
+  "/blogg/vinaigrette-i-glass":"Lag vinaigrette i et glass",
+  "/blogg/regn-i-olivenlunden":"Regn i olivenlunden",
+  "/blogg/forste-flaske-fra-eget-tre":"Den første flasken fra eget tre",
+  "/blogg/ett-tre-i-biar":"Følg ett tre i Biar",
+  "/blogg/olje-pa-poteten":"Olivenolje på poteten",
   "/artikler/hvordan-velge-god-olivenolje":"Sju råd når du skal velge olje",
   "/blogg/varen-i-olivenlunden-biar":"Våren i olivenlunden",
   "/olivenolje-for-restauranter":"Olivenolje for restauranter",
@@ -257,6 +272,11 @@ function fieldNotes() {
     ["Fra jord til bord","Et fedd på varmt brød","Gni en ristet brødskive med et halvt hvitløksfedd. Drypp over olivenolje. Tenk om du kunne dyrke hvitløken selv?","/blogg/dyrke-hvitlok-i-spania"]
   ].map(([label,title,lead,url])=>`<a href="${url}"><span>${label}</span><h2>${title}</h2><p>${lead}</p><strong>Les videre ${arrow}</strong></a>`).join("")+'</section>';
 }
+function readingDestination(post:Post) {
+  const legacy = post.id && Object.prototype.hasOwnProperty.call(archiveReading,post.id) ? archiveReading[post.id] : undefined;
+  const path = post.readingPath || legacy?.[0] || "";
+  return Object.prototype.hasOwnProperty.call(continuation,path) ? path : legacy?.[0] || "";
+}
 function farmPost(post:Post, recent:string[], instagram=false) {
   if (post.brand !== "donaanna") return "";
   const images = (Array.isArray(post.images)?post.images:[]).map(v=>safeUrl(v)).filter(Boolean);
@@ -268,7 +288,7 @@ function farmPost(post:Post, recent:string[], instagram=false) {
     ? String(post.title) : (copy.split(/[.!?\n]/)[0].slice(0,100) || "Glimt fra gården");
   const body = legacy ? legacy[2] : (copy.startsWith(title+"\n") ? copy.slice(title.length).trim() : copy)
     .replace(/(?:Les videre hos Doña Anna → )?https:\/\/(?:www\.)?donaanna\.com(?:\/\S*)?(?=\s|$)/gi,"").trim();
-  const nextPath = post.readingPath && Object.prototype.hasOwnProperty.call(continuation,post.readingPath) ? post.readingPath : legacy?.[0] || "";
+  const nextPath = readingDestination(post);
   const follow = nextPath ? `<a class="read follow" href="${esc(nextPath)}">${esc(continuation[nextPath])} ${arrow}</a>` : "";
   const channel = ["Facebook","Instagram"].filter(c=>post.platforms?.includes(c)).join(" / ");
   const original = link ? `<a class="original" rel="noopener noreferrer" target="_blank" href="${esc(link)}">Se på Facebook ${arrow}</a>` : "";
@@ -313,13 +333,36 @@ async function fetchArticles(page:number,topic?:Topic) {
   const rows: Row[] = await response.json();
   return {hasMore:rows.length>12,cards:rows.slice(0,12).map(farmArticle).join("")};
 }
-async function fetchFarm(page:number,instagram=false) {
+async function farmFeed(page:number,instagram=false,deadline=6000):Promise<{items:Post[],hasMore:boolean}> {
   const url = new URL("https://realtyflow.chatgenius.pro/api/public/social-feed");
   url.search = new URLSearchParams({site:"donaanna",source:"donaanna",page:String(page),limit:instagram?"60":"12"}).toString();
-  const response = await fetch(url,{signal:AbortSignal.timeout(6000)});
+  const response = await fetch(url,{signal:AbortSignal.timeout(deadline)});
   if (!response.ok) throw new Error("Feed unavailable");
   const result = await response.json();
   if (!Array.isArray(result.items)) throw new Error("Invalid feed");
+  return result;
+}
+
+async function latestReading() {
+  // Same newest-first feed as /fra-instagram. A slow feed must never block signup.
+  try {
+    const {items} = await farmFeed(1,true,1250);
+    for (const post of items) {
+      if (post.brand !== "donaanna" || !post.platforms?.includes("Instagram")) continue;
+      const path = readingDestination(post);
+      if (path && path !== "/brev" && Object.prototype.hasOwnProperty.call(continuation,path)) {
+        const title = String(post.title || "").trim();
+        const label = title && title.length<=82 && !/https?:|@|^AI-bilde|^(post|reel|innlegg)\s*\(/i.test(title)
+          ? title : continuation[path];
+        return {path,label};
+      }
+    }
+  } catch { /* The full archive is always available as a separate link. */ }
+  return null;
+}
+
+async function fetchFarm(page:number,instagram=false) {
+  const result = await farmFeed(page,instagram);
   const recent:string[] = [];
   const feed = instagram ? result.items.filter((p:Post)=>p.brand==="donaanna" && p.platforms?.includes("Instagram")).slice(0,12) : result.items;
   const cards = feed.map((post:Post)=>farmPost(post,recent,instagram)).filter(Boolean);
@@ -329,6 +372,7 @@ async function fetchFarm(page:number,instagram=false) {
 
 export default async function handler(req: IncomingMessage & {query?: Record<string,string|string[]>},res: ServerResponse) {
   if (req.query?.via === "brev") {
+    const latest = await latestReading();
     res.writeHead(200, {"Content-Type":"text/html; charset=utf-8","Cache-Control":"public, max-age=0, s-maxage=300"});
     res.end(`<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Brev fra olivenlunden | Doña Anna</title>
@@ -338,9 +382,24 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
     <meta property="og:url" content="https://www.donaanna.com/brev">
     <meta property="og:image" content="https://www.donaanna.com/donaanna/garden-2026/biar-olivenlund-blaa-himmel.webp">
     ${fonts}<link rel="stylesheet" href="/donaanna-header.css"><link rel="stylesheet" href="/donaanna-footer.css">${choiceAssets}
-    </head><body style="margin:0">${header}<main class="da-invite">${renderFarmLetter(true)}
+    <script defer src="/donaanna-analytics.js?v=3"></script>
+    </head><body style="margin:0">${header}<main class="da-invite">
+    <nav class="da-shortcuts" aria-label="Fra Instagram og gården">
+      ${latest ? `<a class="da-recent" href="${esc(latest.path)}"><span>Fra Instagram</span> ${esc(latest.label)} →</a>` : ""}
+      <a href="/fra-instagram">${latest ? "Alle innlegg" : "Finn historien fra Instagram"} →</a>
+      <a href="#stem">Stem på en smak ↓</a>
+    </nav>
+    ${renderFarmLetter(true)}
     <figure><img src="/donaanna/garden-2026/biar-olivenlund-blaa-himmel.webp" alt="Olivenlunden i Biar under blå himmel">
     <figcaption><a href="/blogg/sma-skritt-i-biar">Les en historie fra gården · Små skritt i Biar →</a></figcaption></figure>
+    <nav class="da-trails" aria-label="Opplev olivenlunden">
+      <a href="/livet-pa-landet#film"><span>Film · 18 sek</span>Én lilla oliven blant de grønne →</a>
+      <a href="/om-dona-anna"><span>Historien vår</span>Bli kjent med Anna og Freddy →</a>
+      ${latest?.path === "/laer-a-smake-olivenolje"
+        ? '<a href="/livet-pa-landet#gardsdagbok"><span>Freddys gårdsdagbok</span>Hva skjer i lunden nå? →</a>'
+        : '<a href="/laer-a-smake-olivenolje"><span>Ved kjøkkenbordet</span>Prøv en oljesmaking hjemme →</a>'}
+    </nav>
+    ${storyChoice("/brev")}
     </main>${footer}</body></html>`);
     return;
   }

@@ -8,7 +8,7 @@ function page(statusCode=204,id='',sessionStorage) {
   let calls=[],handler;
   const message={textContent:'',focus(){}};
   const form={elements:Object.assign([{},{}],{topic:{value:'mill'}}),hidden:true,addEventListener(_,fn){handler=fn}};
-  const root={id,querySelector:q=>q==='form'?form:message,querySelectorAll:()=>tips};
+  const root={id,querySelector:q=>q==='form'?form:q==='[role="status"]'?message:null,querySelectorAll:()=>tips};
   const fetch=async (url,options)=>{calls.push({url,options});return {status:statusCode}};
   vm.runInNewContext(script,{document:{querySelector:()=>root},window:{fetch,sessionStorage},fetch,AbortController,setTimeout,clearTimeout});
   return {form,message,calls,tips,send:()=>handler({preventDefault(){}})};
@@ -58,5 +58,33 @@ test('flavours stay separate, confirm only on success and suppress tab repeats',
     await failed.send();
     assert.equal(failed.form.hidden,false);
     assert.match(failed.message.textContent,/ikke bekreftet/);
+  }
+});
+test('the panel shows a tip and real counts after five votes, independently of confirmation',async()=>{
+  for (const [code,tally,visible] of [[200,{sitron:3,chili:2},true],[200,{},false],[503,null,false]]) {
+    let handler;
+    const calls=[];
+    const values=[0,1,2,3].map(()=>({hidden:true,meter:{},n:{},querySelector(q){return q==='meter'?this.meter:this.n}}));
+    const summary={},box={hidden:true,querySelector(q){return q==='[data-tally-summary]'?summary:values[Number(q.match(/[0-3]/)[0])]}};
+    const message={focus(){}},note={hidden:true};
+    const form={elements:Object.assign([{}],{topic:{value:'sitron'}}),hidden:true,addEventListener(_,fn){handler=fn}};
+    const root={id:'stem',querySelector:q=>({form,'[data-tally]':box,'[data-taste-note]':note}[q]||message),querySelectorAll:()=>[]};
+    const fetch=async (url,options)=>{
+      calls.push(options);return options.method==='POST'?{status:204}:{status:code,json:async()=>tally};
+    };
+    vm.runInNewContext(script,{document:{querySelector:()=>root},window:{fetch},fetch,AbortController,setTimeout,clearTimeout});
+    assert.equal(calls.length,0);
+    await handler({preventDefault(){}});await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(calls.length,2);
+    assert.equal(calls[1].body,undefined);
+    assert.equal(calls[1].credentials,'omit');
+    assert.match(message.textContent,/registrert/);
+    assert.match(note.textContent,/sitronskall/);
+    assert.equal(!values[0].hidden,visible);
+    if(visible) {
+      assert.deepEqual(values.map(v=>v.n.textContent),['3','0','0','2']);
+      assert.equal(values[0].meter.value,0.6);
+    }else if(code===200) assert.match(summary.textContent,/fem stemmer/);
+    else assert.equal(box.hidden,true);
   }
 });
