@@ -65,6 +65,10 @@ jobs:
         run: |
           npx esbuild tests/soilLabMetrics.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-soil-lab.test.mjs
           node --test /tmp/olivia-soil-lab.test.mjs
+      - name: Test harvest evidence and linked batch yields
+        run: |
+          npx esbuild tests/harvestEvidence.test.mjs --bundle --platform=node --format=esm --outfile=/tmp/olivia-harvest-evidence.test.mjs
+          TZ=Europe/Madrid node --test /tmp/olivia-harvest-evidence.test.mjs
       - name: Verify AI serverless function entrypoints
         run: |
           node --test tests/aiFunctionEntrypoints.test.mjs
