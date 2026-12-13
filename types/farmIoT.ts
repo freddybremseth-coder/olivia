@@ -209,6 +209,12 @@ export interface FarmObservation {
     };
   };
   issue_id?: string;
+  plant_kind?: 'fly'|'fruit'|'repilo'|null;
+  plant_count?: number|null;
+  plant_sample?: number|null;
+  plant_trap_id?: string|null;
+  plant_monitoring_days?: number|null;
+  plant_certainty?: 'unverified'|'visual'|'confirmed'|null;
 }
 
 export interface BiarSeasonSettings {
