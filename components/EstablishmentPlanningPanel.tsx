@@ -1,3 +1,4 @@
+import {guardInvestmentNavigation} from '../services/investmentDraftGuard';
 import React,{useState} from 'react';
 import InvestmentCashflowPanel from './InvestmentCashflowPanel';
 import { calculateEstablishment, initialEstablishmentInputs, type EstablishmentInputs } from '../services/establishmentPlanning';
@@ -37,7 +38,7 @@ export default function EstablishmentPlanningPanel({onUsePlan}:{onUsePlan:(notes
    onUsePlan(notes);setNotice('Beregningen er overført til planforslaget nedenfor. Velg måned og lagre selv.');
  };
  return <section className="rounded-2xl border border-[#d9b657]/25 bg-[#d9b657]/[0.04] p-5 space-y-3">
-   <div className="flex flex-wrap justify-between items-center gap-3"><div><h4 className="font-black text-white">Etableringsbudsjett og vannkapasitet 2027</h4><p className="text-xs text-slate-400 mt-1">350 trær som utgangspunkt. Ingen priser eller vanningsmengder antas.</p></div><button onClick={()=>setOpen(v=>!v)} className="rounded-xl bg-white/10 px-4 py-2 text-sm text-white font-bold">{open?'Skjul beregning':'Åpne beregning'}</button></div>
+   <div className="flex flex-wrap justify-between items-center gap-3"><div><h4 className="font-black text-white">Etableringsbudsjett og vannkapasitet 2027</h4><p className="text-xs text-slate-400 mt-1">350 trær som utgangspunkt. Ingen priser eller vanningsmengder antas.</p></div><button onClick={()=>{if(!open||guardInvestmentNavigation())setOpen(v=>!v)}} className="rounded-xl bg-white/10 px-4 py-2 text-sm text-white font-bold">{open?'Skjul beregning':'Åpne beregning'}</button></div>
    {open&&<>
     {renderField(['trees','Planlagt antall trær'])}
     <h5 className="font-bold text-white mt-3">Investeringsanslag</h5><p className="text-xs text-slate-400">Bruk samme avgiftsgrunnlag for alle anslag. Skriv 0 for bekreftet ingen kostnad; tomt betyr uavklart. Unngå å inkludere samme kostnad i flere felt.</p>
