@@ -8,7 +8,7 @@ const fields:Array<[keyof AnnualInvestmentInput,string]>=[['revenue','Ekstra inn
 export default function InvestmentCashflowPanel({establishmentTotal}:{establishmentTotal:number|undefined}){
  const [open,setOpen]=useState(false),[mode,setMode]=useState<'establishment'|'manual'>('establishment'),[manualCost,setManualCost]=useState(''),[name,setName]=useState(''),[rate,setRate]=useState(''),[terminal,setTerminal]=useState('');
  const [years,setYears]=useState<AnnualInvestmentInput[]>(()=>Array.from({length:5},blankInvestmentYear));
- const loadSaved=(row:SavedInvestment)=>{setMode('manual');setManualCost(String(row.input.initialCost));setName(row.name);setRate(row.input.discountRate);setTerminal(row.input.terminalValue);setYears(row.input.years.map(y=>({...y})));};
+ const loadSaved=(row:SavedInvestment)=>{setMode('manual');setManualCost(row.input.initialCost!.toLocaleString('en-US',{useGrouping:false,maximumSignificantDigits:21}));setName(row.name);setRate(row.input.discountRate);setTerminal(row.input.terminalValue);setYears(row.input.years.map(y=>({...y})));};
  const initial=mode==='establishment'?establishmentTotal:investmentNumber(manualCost);
  const result=calculateInvestment({initialCost:initial,discountRate:rate,terminalValue:terminal,years});
  const fieldFor=(i:number,key:keyof AnnualInvestmentInput,value:string)=>setYears(old=>old.map((row,j)=>i===j?{...row,[key]:value}:row));
