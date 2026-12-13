@@ -1,4 +1,4 @@
-import { treePath, treeStories, treeTitle, yearFeature } from '../data/treeYear.js';
+import { photoCalendar, treePath, treeStories, treeTitle, yearFeature } from '../data/treeYear.js';
 import { masthead, fonts, choiceAssets, renderFarmLetter, farmLetter, storyChoice } from '../data/publicEditorial.js';
 import { estatePhotos, publishedEstatePhoto } from '../data/estatePhotos.js';
 import type { IncomingMessage, ServerResponse } from "http";
@@ -404,10 +404,19 @@ async function yearReading() {
 }
 
 export default async function handler(req: IncomingMessage & {query?: Record<string,string|string[]>},res: ServerResponse) {
+  if (req.query?.via === "fotodager") {
+    res.writeHead(200, {
+      "Content-Type":"text/calendar; charset=utf-8",
+      "Content-Disposition":'attachment; filename="Dona-Anna-2027.ics"',
+      "Cache-Control":"public, max-age=3600"
+    });
+    res.end(photoCalendar());
+    return;
+  }
   if (req.query?.via === "oliventreet") {
     const stories = await yearReading();
     const canonical = "https://www.donaanna.com"+treePath;
-    const description = "Følg Anna og Freddy i olivenlunden i Biar gjennom 2027. Velg ditt eget tre, ta fire bilder fra samme sted og skriv ut et trekort med tolv oppgaver.";
+    const description = "Følg ett oliventre hos Anna og Freddy i Biar gjennom 2027. Bli med gratis, legg fire fotodager i kalenderen og hent trekortet med tolv oppgaver.";
     const schema = JSON.stringify({"@context":"https://schema.org","@type":"CollectionPage",
       url:canonical,name:treeTitle,description,inLanguage:"nb",image:"https://www.donaanna.com"+estatePhotos.heritageTree.src});
     res.writeHead(200, {"Content-Type":"text/html; charset=utf-8","Cache-Control":"public, max-age=0, s-maxage=180"});
@@ -418,8 +427,8 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
     <meta property="og:url" content="${canonical}"><meta property="og:image" content="https://www.donaanna.com${estatePhotos.heritageTree.src}">
     <script type="application/ld+json">${schema}</script>${fonts}${choiceAssets}
     <link rel="stylesheet" href="/donaanna-header.css"><link rel="stylesheet" href="/donaanna-footer.css">
-    <link rel="stylesheet" href="/donaanna-tree.css?v=2"><script defer src="/donaanna-analytics.js?v=3"></script>
-    <script defer src="/donaanna-tree.js?v=2"></script></head><body>${header}${yearFeature(stories)}
+    <link rel="stylesheet" href="/donaanna-tree.css?v=3"><script defer src="/donaanna-analytics.js?v=3"></script>
+    <script defer src="/donaanna-tree.js?v=2"></script><script defer src="/donaanna-pilot.js"></script></head><body>${header}${yearFeature(stories)}
     <div class="year-news">${farmLetter}</div>${footer}</body></html>`);
     return;
   }
@@ -522,7 +531,7 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
         <a href="#freddy">Om Freddy <span aria-hidden="true">${arrow}</span></a>
       </nav>
       ${articles?topicMenu(topic,inland):""}
-      ${page===1 && !inland && !topic ? `<a class="year-invite" href="${treePath}"><span>Fotoprosjekt · 2027</span>${treeTitle} →</a>` : ""}
+      ${page===1 && !inland && !topic ? `<a class="year-invite" href="${treePath}"><span>Bli med gratis · 2027</span>${treeTitle} →</a>` : ""}
       <section class="grid" aria-label="${articles?"Artikler":"Innlegg fra gården"}">${cards || '<p>'+(unavailable?'Innleggene er midlertidig utilgjengelige.':'Ingen flere innlegg på denne siden.')+'</p>'}</section>
       ${pager}
       ${articles && !inland && page===1 ? storyChoice() : ""}

@@ -54,13 +54,65 @@ const guides = seasons.map((season, i) => `<details class="year-season" ${i === 
   </div>
 </details>`).join('');
 
-export function yearFeature(stories: string) {
+const photoDays = [
+  ['2027-01-03','3. januar','Finn et fast ståsted'],
+  ['2027-04-04','4. april','Se etter nye skudd'],
+  ['2027-07-04','4. juli','Sammenlign skyggene'],
+  ['2027-10-03','3. oktober','Sammenlign alle fire bildene']
+] as const;
+
+export function photoCalendar() {
+  const events=photoDays.flatMap(([iso,,task],i)=>{
+    const start=iso.replace(/-/g,'');
+    const end=String(Number(start)+1); // The four Sundays are all in the first week.
+    return [
+      'BEGIN:VEVENT',
+      'UID:biar-'+start+'@donaanna.com',
+      'DTSTAMP:20261213T200000Z',
+      'DTSTART;VALUE=DATE:'+start,
+      'DTEND;VALUE=DATE:'+end,
+      'SUMMARY:Doña Anna · Fotodag '+(i+1)+' av 4',
+      'DESCRIPTION:'+task+'.\\nTa et bilde fra samme sted.',
+      'URL:https://www.donaanna.com/oliventreet#trekort',
+      'TRANSP:TRANSPARENT',
+      'END:VEVENT'
+    ];
+  });
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Dona Anna//Biar 2027//NO',
+    'CALSCALE:GREGORIAN','X-WR-CALNAME:Doña Anna · Fire fotodager',...events,'END:VCALENDAR',''].join('\r\n');
+}
+
+export function treePilot(now: Date) {
+  const local = new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+  const review = local >= '2027-10-01';
+  const after = local > '2027-12-31';
+  const options = review
+    ? [['tree_shared','Fortsette med fellestreet'],['tree_individual','Følge et eget tre i Biar']]
+    : [['tree_biar','Følge treet i Biar'],['tree_home','Også ta bilder av et tre hjemme']];
+  return `<section class="tree-pilot" id="bli-med" aria-labelledby="pilot-title">
+    <span class="year-label">Adopter et oliventre · 2027</span>
+    <h2 id="pilot-title">Ett tre for oss alle</h2>
+    <p>I 2027 deler vi ett oliventre med alle som vil følge året i Biar. Vi kaller det en symbolsk adopsjon. Det er gratis, og du kan bli med uten å registrere deg. Treet blir stående hos oss på gården.</p>
+    <p>Vi skal fotografere treet fra samme sted fire ganger. Vil du prøve selv? Velg et tre nær deg og bli med på fire søndagsturer. Du kan flytte datoene så de passer deg.</p>
+    <ol class="photo-days">${photoDays.map(([iso,day,task],i)=>`<li><time datetime="${iso}"><span>0${i+1}</span> ${day}</time>${task}</li>`).join('')}</ol>
+    ${after?'':`<p class="pilot-date"><a href="/fotodager-2027.ics" download="Dona-Anna-2027.ics">Last ned de fire fotodagene til kalenderen ↓</a><small>Åpne kalenderfilen (.ics) og velg å legge til datoene én gang.</small></p>
+    <div class="pilot-poll" hidden>
+      <h3 id="pilot-question">${review?'Hvilket tre ville du fulgt i 2028?':'Hvordan vil du bli med i 2027?'}</h3>
+      <p>${review?'Vi vurderer neste sesong. Svaret er uforpliktende og gir ingen reservasjon.':'Svaret hjelper oss å velge hva vi skal vise fra gården.'} Vi teller bare svar og dato. Ingen påmelding.</p>
+      <div role="group" aria-labelledby="pilot-question">${options.map(([value,label])=>`<button type="button" data-choice="${value}">${label}</button>`).join('')}</div>
+      <div role="status" tabindex="-1" aria-live="polite"></div>
+    </div>`}
+    <div class="pilot-links"><a href="#trekort">Hent trekort og oppgaver ↓</a><a href="#historier">Les fra lunden ↓</a></div>
+  </section>`;
+}
+
+export function yearFeature(stories: string, now = new Date()) {
   return `<main class="tree-year">
     <section class="year-open">
       <div><a class="year-label" href="/livet-pa-landet">Livet på landet</a>
       <h1>${treeTitle}</h1>
       <p>Hvis vi gikk ut i lunden i morgen, ville du klart å finne igjen akkurat det treet du sto ved i dag?</p>
-      <a class="year-cta" href="#trekort">Bli med på fotoprosjektet ↓</a>
+      <a class="year-cta" href="#bli-med">Følg treet gratis i 2027 ↓</a>
       <a class="year-cta year-name-link" href="#navn">Gi treet et navn ↓</a></div>
       <img fetchpriority="high" src="${estatePhotos.heritageTree.src}" alt="${estatePhotos.heritageTree.alt}">
     </section>
@@ -70,9 +122,10 @@ export function yearFeature(stories: string) {
         <h2>Ett tre blant 1 500</h2>
         <p>På avstand er det radene vi ser. Så går vi inn mellom trærne, og plutselig trenger vi begge hendene for å vise hverandre akkurat hvor en stamme deler seg.</p>
         <p>I 2027 vil vi følge ett oliventre på gården vår i Biar. Vi håper å velge et av de gamle Changlot Real-trærne. Med bilder og korte filmer vil vi vise hva som skjer på den samme greina, måned etter måned.</p>
-        <p>Vi vil gjerne ha deg med. Kanskje du har et epletre utenfor kjøkkenvinduet, eller ei bjørk du går forbi hver dag. Velg et tre du kan besøke ofte. Det første bildet tar vi i januar.</p>
+        <p>Har du et epletre utenfor kjøkkenvinduet, eller ei bjørk du går forbi hver dag? Det hadde vært fint å se hvor forskjellig våren ser ut hos deg og hos oss.</p>
         <p class="year-sign">Anna og Freddy</p>
       </article>
+      ${treePilot(now)}
       <section id="trekort" aria-labelledby="year-guide">
         <span class="year-label">Fotoprosjektet · 2027</span>
         <h2 id="year-guide">Fire bilder fra samme sted</h2>
@@ -86,6 +139,16 @@ export function yearFeature(stories: string) {
         ${guides}
         <small>Bildene viser detaljer fra ulike trær i lunden vår i Biar. De er hentet fra gårdsarkivet.</small>
       </section>
+      <details class="tree-compare" id="bilder" hidden>
+        <summary>Se bildene dine side om side</summary>
+        <p>Velg ett bilde for hver måned du har fotografert treet. Bildene vises bare her i nettleseren. De sendes ingen steder og forsvinner fra visningen når du laster siden på nytt. Ta vare på originalene.</p>
+        <div class="photo-grid">${photoDays.map(([,day],i)=>`<div>
+          <label for="tree-pic-${i}">${day.split(' ')[1]}</label>
+          <input type="file" id="tree-pic-${i}" accept="image/jpeg,image/png,image/webp,image/heic,image/heif">
+          <div class="tree-preview"></div><small role="status"></small>
+        </div>`).join('')}</div>
+        <button type="button">Fjern alle bilder fra visningen</button>
+      </details>
       <section id="navn" class="year-name" aria-labelledby="year-name-title">
         <span class="year-label">En invitasjon fra Anna og Freddy</span>
         <h2 id="year-name-title">Hva skal vi kalle treet?</h2>
