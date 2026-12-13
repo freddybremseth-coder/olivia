@@ -8,6 +8,7 @@ import TableOliveRecipeLab,{isRecipeLabDraft} from './TableOliveRecipeLab';
 import HarvestIntakeFlow from './HarvestIntakeFlow';
 import { readOilQualityEvidence, oilLitersPer100Kg } from '../services/oilQualityEvidence';
 import BatchProductionWorkflow from './BatchProductionWorkflow';
+import HarvestEvidencePanel from './HarvestEvidencePanel';
 import { currentHarvestSeason, harvestSeasonCode, harvestSeasonForDate } from '../services/harvestSeason';
 
 interface Props {
@@ -19,7 +20,7 @@ interface Props {
   onBatchContextConsumed?: () => void;
 }
 
-type Tab = 'harvest' | 'batches' | 'recipes' | 'quality';
+type Tab = 'harvest' | 'batches' | 'recipes' | 'quality' | 'evidence';
 
 const CHANNEL_LABELS: Record<SalesChannel, string> = {
   cooperativa: 'Cooperativa',
@@ -225,9 +226,10 @@ const ProductionOliviaView: React.FC<Props> = ({ parcels, initialHarvestPlanId, 
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {(['harvest', 'batches', 'recipes', 'quality'] as Tab[]).map(tab => <button key={tab} onClick={() => setActiveTab(tab)} className={`px-4 py-2 rounded-xl text-xs font-bold ${activeTab === tab ? 'bg-green-500 text-black' : 'bg-white/5 text-slate-400'}`}>{tab === 'harvest' ? 'Høsting' : tab === 'batches' ? 'Batcher' : tab === 'recipes' ? 'Oppskrifter' : 'Kvalitet'}</button>)}
+        {(['harvest', 'batches', 'recipes', 'quality', 'evidence'] as Tab[]).map(tab => <button key={tab} onClick={() => setActiveTab(tab)} className={`px-4 py-2 rounded-xl text-xs font-bold ${activeTab === tab ? 'bg-green-500 text-black' : 'bg-white/5 text-slate-400'}`}>{tab === 'harvest' ? 'Høsting' : tab === 'batches' ? 'Batcher' : tab === 'recipes' ? 'Oppskrifter' : tab === 'evidence' ? 'Avlingsanalyse' : 'Kvalitet'}</button>)}
       </div>
 
+      {activeTab === 'evidence' && <HarvestEvidencePanel parcels={parcels} season={season}/>}
       {activeTab === 'harvest' && (
         <div className="space-y-4">
           <HarvestIntakeFlow parcels={parcels} onChanged={load} initialPlanId={initialHarvestPlanId} onPlanConsumed={onHarvestPlanConsumed} />
