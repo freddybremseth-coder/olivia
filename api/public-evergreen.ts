@@ -786,6 +786,13 @@ const PAGES: Record<string, EvergreenPage> = {
         ]
       },
       {
+        heading: 'Hva skjer med et navneforslag til oliventreet?',
+        body: [
+          'Navnefeltet på seriesiden sender bare forslaget til RealtyFlow PRO. Skriv kun et navn til treet, uten personopplysninger. Vi lagrer navneforslaget og tidspunktet det kom inn, slik at vi kan samle forslag og velge tre finalister. Like navn registreres én gang. Forslag publiseres først etter redaksjonell vurdering.',
+          'Du trenger ingen konto eller e-postadresse. Et forslag er ingen stemme og melder deg ikke på nyhetsbrev. Hvis du velger å sende historien bak navnet på e-post, gjelder informasjonen om e-post nedenfor.'
+        ]
+      },
+      {
         heading: 'Hva skjer med opplysningene når du sender oss e-post?',
         body: [
           'Hvis du sender en e-post til Doña Anna, mottar vi de opplysningene du selv tar med, for eksempel navn, e-postadresse, produktinteresse og melding. Vi bruker dem til å besvare henvendelsen og følge opp spørsmålet ditt.',

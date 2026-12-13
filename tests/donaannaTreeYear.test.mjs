@@ -87,7 +87,7 @@ test('Doña Anna tree project fits small phones, tablets and desktop in Chrome',
   await handler({query:{via:'oliventreet'}},{writeHead(){},end(s){html=s;}});
   // Exercise the real responsive styles with local assets only, without telemetry.
   html=html.replace(/<script[\s\S]*?<\/script>/g,'').replace(/<link[^>]*>/g,tag=>{
-    const css=tag.match(/href="\/(donaanna-[a-z-]+\.css)"/)?.[1];
+    const css=tag.match(/href="\/(donaanna-[a-z-]+\.css)(?:\?v=\d+)?"/)?.[1];
     return css?'<style>'+readFileSync('public/'+css,'utf8')+'</style>':'';
   }).replace(/<img [^>]+>/g,tag=>tag.replace('src="/','src="'+pathToFileURL(join(process.cwd(),'public')).href+'/'));
   const widths=[320,390,768,1440];
@@ -109,4 +109,27 @@ test('Doña Anna tree project fits small phones, tablets and desktop in Chrome',
     '--user-data-dir='+dir+'/profile','--dump-dom',pathToFileURL(join(dir,'layout.html')).href],
     {encoding:'utf8',timeout:30000,stdio:['ignore','pipe','pipe']});
   assert.equal(result.match(/<title>(.*?)<\/title>/)?.[1],JSON.stringify(widths.map(w=>[w,true,true,12])));
+});
+
+test('suggestion form posts just one name and only confirms on 204',async()=>{
+  let send,code=503;
+  const calls=[],button={},field={value:'x@example.com',focus(){}},status={focus(){}};
+  const form={elements:{candidate:field},hidden:true,addEventListener(k,fn){send=fn;},querySelector:()=>button};
+  const fetch=async(url,args)=>{calls.push({url,...args});return {status:code};};
+  vm.runInNewContext(readFileSync('public/donaanna-tree.js','utf8'),{
+    document:{querySelector:s=>s==='.tree-suggest'?form:s==='.tree-result'?status:null},
+    window:{fetch,AbortController},AbortController,fetch,setTimeout,clearTimeout
+  });
+  const click=()=>send({preventDefault(){}});
+  assert.equal(form.hidden,false);
+  await click();assert.equal(calls.length,0);
+  field.value='  La   Nieve  ';
+  await Promise.all([click(),click()]);
+  assert.equal(calls.length,1);assert.equal(form.hidden,false);
+  assert.match(status.textContent,/ikke bekrefte/);
+  assert.equal(calls[0].credentials,'omit');assert.equal(calls[0].referrerPolicy,'no-referrer');
+  assert.deepEqual(JSON.parse(calls[0].body),{name:'La Nieve'});
+  code=429;await click();assert.equal(form.hidden,false);assert.equal(button.disabled,false);
+  code=204;await click();assert.equal(form.hidden,true);assert.match(status.textContent,/Takk! «La Nieve»/);
+  await click();assert.equal(calls.length,3);
 });

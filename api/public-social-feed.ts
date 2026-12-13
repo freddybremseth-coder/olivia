@@ -418,8 +418,8 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
     <meta property="og:url" content="${canonical}"><meta property="og:image" content="https://www.donaanna.com${estatePhotos.heritageTree.src}">
     <script type="application/ld+json">${schema}</script>${fonts}${choiceAssets}
     <link rel="stylesheet" href="/donaanna-header.css"><link rel="stylesheet" href="/donaanna-footer.css">
-    <link rel="stylesheet" href="/donaanna-tree.css"><script defer src="/donaanna-analytics.js?v=3"></script>
-    <script defer src="/donaanna-tree.js"></script></head><body>${header}${yearFeature(stories)}
+    <link rel="stylesheet" href="/donaanna-tree.css?v=2"><script defer src="/donaanna-analytics.js?v=3"></script>
+    <script defer src="/donaanna-tree.js?v=2"></script></head><body>${header}${yearFeature(stories)}
     <div class="year-news">${farmLetter}</div>${footer}</body></html>`);
     return;
   }
