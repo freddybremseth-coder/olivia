@@ -1,6 +1,7 @@
 import React,{useState} from 'react';
 import {projectMetrics,metricMethods,survivalPct} from '../services/investmentProjectMetrics';
 import {metricHistoryGroups,compareMetricPoints,type MetricHistory,type MetricGroup} from '../services/investmentMetricDashboard';
+import ProjectLearningPanel from './ProjectLearningPanel';
 import {madridDay} from '../services/soilLabMetrics';
 const field='w-full rounded-lg border border-white/10 bg-black/40 p-2 text-sm text-white';
 const fmt=(n:number)=>n.toLocaleString('nb-NO',{maximumFractionDigits:3});
@@ -16,6 +17,7 @@ function Compare({group}:{group:MetricGroup}){
  <div className="grid gap-2 sm:grid-cols-2">{[{name:'Tidligere måling',value:a,change:setA},{name:'Senere måling',value:b,change:setB}].map(s=><label key={s.name} className="block text-xs text-slate-400">{s.name}<select className={field} value={s.value} onChange={e=>{s.change(e.target.value);setConfirmed(false)}}><option value="">Velg måling</option>{group.rows.map(r=><option key={r.id} value={r.id}>{label(r)}</option>)}</select></label>)}</div>
  <label className="flex items-start gap-2 text-xs text-slate-300"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> Jeg har kontrollert samme tregruppe, metode og måleomfang, at periodene er sammenlignbare og at ingen av målingene er erstattet av en senere korrigering.</label>
  {result?<div className="space-y-2"><p className="text-sm font-bold text-white">Endring: {result.delta>0?'+':''}{fmt(result.delta)} {result.unit}</p>{[{name:'Tidligere',v:result.before},{name:'Senere',v:result.after}].map(x=><div key={x.name} className="space-y-1"><p className="text-xs text-slate-300">{x.name}: {fmt(x.v)} {result.valueUnit}</p><div className="h-2 rounded bg-white/10" role="presentation"><div className="h-2 rounded bg-emerald-500/70" style={{width:100*x.v/Math.max(result.before,result.after,1)+'%'}}/></div></div>)}<p className="text-xs text-slate-400">{result.estimated?'Estimert sammenligning. ':''}{def.point?'To kontrolltidspunkt.':result.days+' dager i hver periode.'} Differanse, ikke bevis på årsak eller langsiktig trend.</p></div>:a&&b&&<p className="text-xs text-amber-300">Velg to kronologiske, ikke-overlappende perioder av lik lengde og bekreft grunnlaget.</p>}</>}
+ <ProjectLearningPanel group={group} a={a} b={b} confirmed={!!result}/>
  </div>
 }
 export default function InvestmentMetricDashboard({history,planId,scenarioId,parcelId}:{history:MetricHistory;planId:string;scenarioId:string;parcelId:string}){

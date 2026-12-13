@@ -828,6 +828,13 @@ export class GeminiService {
     );
   }
 
+  async reviewProjectLearning(evidence: import('./investmentProjectLearning').LearningEvidence): Promise<string> {
+    const {projectLearningPrompt}=await import('./investmentProjectLearning');
+    const text=await this.generateText(projectLearningPrompt(evidence));
+    if(!text.trim())throw Error('AI returnerte ingen vurdering.');
+    return text.trim().slice(0,6000);
+  }
+
   async reviewInvestmentEvidence(evidence: import('./investmentDecisionEvidence').DecisionEvidence): Promise<string> {
     const {investmentReviewPrompt}=await import('./investmentDecisionEvidence');
     const text=await this.generateText(investmentReviewPrompt(evidence));
