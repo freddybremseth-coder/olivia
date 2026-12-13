@@ -1,3 +1,4 @@
+import {guardInvestmentNavigation} from '../services/investmentDraftGuard';
 import React,{useState} from 'react';
 import type {SavedInvestment} from '../services/investmentPortfolio';
 import InvestmentSensitivityPanel from './InvestmentSensitivityPanel';
@@ -14,7 +15,7 @@ export default function InvestmentCashflowPanel({establishmentTotal}:{establishm
  const fieldFor=(i:number,key:keyof AnnualInvestmentInput,value:string)=>setYears(old=>old.map((row,j)=>i===j?{...row,[key]:value}:row));
  const resize=(n:number)=>{if(n<1||n>30)return;if(n<years.length&&!window.confirm('Fjerne de siste årene og deres anslag?'))return;setYears(old=>Array.from({length:n},(_,i)=>old[i]??blankInvestmentYear()))};
  return <section className="rounded-xl border border-white/10 p-4 space-y-3">
- <button type="button" className="w-full flex justify-between text-left font-bold text-white" aria-expanded={open} onClick={()=>setOpen(x=>!x)}>Olivia Investment Intelligence · kontantstrøm <span>{open?'−':'+'}</span></button>
+ <button type="button" className="w-full flex justify-between text-left font-bold text-white" aria-expanded={open} onClick={()=>{if(!open||guardInvestmentNavigation())setOpen(x=>!x)}}>Olivia Investment Intelligence · kontantstrøm <span>{open?'−':'+'}</span></button>
  {open&&<div className="space-y-4">
  <p className="text-sm text-slate-400">Manuelt scenario mot å fortsette som i dag. Bruk samme EUR-pris- og avgiftsgrunnlag gjennom hele beregningen. Ikke legg inn samme inntekt eller besparelse flere ganger. Tomme felt er uavklarte; skriv 0 når null er ditt anslag.</p>
  <label className="block text-xs text-slate-400">Investeringsgrunnlag<select className={field} value={mode} onChange={e=>{setMode(e.target.value as typeof mode);setYears(old=>old.map(()=>blankInvestmentYear()));setRate('');setTerminal('')}}><option value="establishment">Etableringsbudsjettet ovenfor</option><option value="manual">Annen investering</option></select></label>
