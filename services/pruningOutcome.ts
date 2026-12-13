@@ -246,6 +246,10 @@ export async function savePruningOutcome(
     onAiReviewUnavailable?:()=>void;
   },
 ):Promise<PruningHistoryItem>{
+  const {data:sessionUser,error:sessionError}=await supabase.auth.getUser();
+  const ownerId=sessionUser.user?.id;
+  if(sessionError||!ownerId)throw Error('Innlogging må bekreftes før lagring.');
+  const assertCurrentOwner=async()=>{const {data,error}=await supabase.auth.getUser();if(error||data.user?.id!==ownerId)throw Error('Innloggingen er endret.');};
   const verifiedAt=new Date().toISOString();
   const afterUrls=await uploadOutcomeImages(
     input.afterImageDataUrls||[],
@@ -262,9 +266,8 @@ export async function savePruningOutcome(
   let outcomeAiReview=input.executionStatus!=='cancelled'&&!afterUrls.length&&!input.requestAiReview?item.outcomeAiReview:undefined;
   if(input.requestAiReview===true&&input.executionStatus!=='cancelled'){
     try{
-      const {data,error}=await supabase.auth.getUser();
-      if(error||!data.user?.id)throw Error('Innlogging må bekreftes før AI-analyse.');
-      outcomeAiReview=await analyzePruningBeforeAfter(item,allAfterUrls,true,data.user.id);
+      await assertCurrentOwner();
+      outcomeAiReview=await analyzePruningBeforeAfter(item,allAfterUrls,true,ownerId);
       if(!outcomeAiReview)input.onAiReviewUnavailable?.();
     }catch{
       input.onAiReviewUnavailable?.();
@@ -283,7 +286,9 @@ export async function savePruningOutcome(
     outcomeAiReview,
   };
 
+  await assertCurrentOwner();
   await upsertPruningItem(updated);
+  await assertCurrentOwner();
   await syncFarmTruth(updated);
   return updated;
 }
