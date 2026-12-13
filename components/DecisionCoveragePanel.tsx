@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import SeasonComparisonPanel from './SeasonComparisonPanel';
 import {fetchDecisionCoverage} from '../services/decisionCoverageData';
 import {decisions} from '../services/decisionCoverage';
 import {madridDay} from '../services/soilLabMetrics';
@@ -43,6 +44,7 @@ export default function DecisionCoveragePanel({parcels,onNavigate}:{parcels:{id:
  {onNavigate&&<button type="button" onClick={()=>onNavigate(c.target)} className="text-xs text-green-300 underline">Åpne arbeidsflate</button>}
  </article>)}</div>
  </div>}
+ <SeasonComparisonPanel parcelId={selected?parcel:''}/>
  <p className="text-xs text-slate-500">Dette er en dekningskontroll, ikke helsescore, agronomisk vurdering, full kostnadsavstemming eller rangering. Registrerte data er ikke nødvendigvis tilstrekkelige eller uavhengig verifisert. Manglende vanning eller avling kan være forventet; registrer bare faktisk utførte aktiviteter.</p>
  </div>}
  </section>
