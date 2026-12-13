@@ -1,5 +1,5 @@
 import {calculateInvestment,investmentNumber} from './investmentCashflow';
-import {buildInvestmentPlan} from './investmentPlanner';
+import {buildInvestmentPlan,projectKey} from './investmentPlanner';
 import {calculateFunding} from './investmentFunding';
 import type {SavedStrategicPlan} from './strategicInvestmentPlan';
 import {performanceReviewResult,type SavedPerformanceReview} from './investmentExperience';
@@ -11,7 +11,7 @@ export function investmentDecisionEvidence(plan:SavedStrategicPlan,review:SavedP
  if(!funding)return null;
  const projects=plan.entries.map((e,i)=>{
   const c=calculateInvestment(e.scenario.input);
-  return c?{key:'P'+(i+1),start:e.start,priority:e.priority,requires:e.requires.trim()?plan.entries.findIndex(x=>x.project.trim().toLocaleLowerCase('nb-NO')===e.requires.trim().toLocaleLowerCase('nb-NO'))+1:null,initial:c.initialCost,rate:c.rate,npv:c.npv,payback:c.firstPayback,peakFunding:c.peakFunding,years:e.scenario.input.years.length,terminal:c.terminal,afterPaybackNegative:c.afterPaybackNegative}:null;
+  return c?{key:'P'+(i+1),start:e.start,priority:e.priority,requires:e.requires.trim()?plan.entries.findIndex(x=>projectKey(x.project)===projectKey(e.requires))+1:null,initial:c.initialCost,rate:c.rate,npv:c.npv,payback:c.firstPayback,peakFunding:c.peakFunding,years:e.scenario.input.years.length,terminal:c.terminal,afterPaybackNegative:c.afterPaybackNegative}:null;
  });
  if(projects.some(p=>!p))return null;
  const missing=['Finansiering og tilskuddsvedtak er ikke uavhengig kontrollert.','Ingen kontroll av likviditet innenfor kalenderåret, faktisk lånesaldo, skatt eller bygge-/vannrettigheter.','Prosjektavhengigheter angir startrekkefølge, ikke dokumentert ferdigstillelse.','Nåverdi er per prosjekt, med individuell rente, horisont og eventuell restverdi; ikke ranger eller summer den ukritisk.'];
