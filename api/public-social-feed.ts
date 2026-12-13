@@ -1,4 +1,4 @@
-import { masthead, fonts, choiceAssets, storyChoice } from '../data/publicEditorial.js';
+import { masthead, fonts, choiceAssets, farmLetter, storyChoice } from '../data/publicEditorial.js';
 import { estatePhotos, publishedEstatePhoto } from '../data/estatePhotos.js';
 import type { IncomingMessage, ServerResponse } from "http";
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c] || c));
@@ -405,6 +405,7 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
         <div class="biar-photos"><img loading="lazy" src="/donaanna/biar/8319.webp" alt="Grønne oliven i sollys"><img loading="lazy" src="/donaanna/biar/8373.webp" alt="Én lilla oliven blant de grønne på samme grein"><img loading="lazy" src="/donaanna/biar/8310.webp" alt="Mørklilla oliven mellom smale blader"></div>
         <p><strong>Må alle bli mørke før vi høster?</strong> Nei. Selv på samme grein kan oliven modne i ulikt tempo. Fargen gir oss en ledetråd. Hvilken smak vi ønsker i oljen, er også med på å avgjøre når vi plukker.</p>
         <a href="/blogg/olivenaret-i-biar">Følg olivenåret i Biar →</a></div></section>` : ""}
+      ${page===1 && !inland && !topic ? farmLetter : ""}
       ${page===1 && !inland && !topic ? fieldNotes() : ""}
     </div>
     ${profile}</main>${footer}</body></html>`);

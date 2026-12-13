@@ -1,0 +1,15 @@
+.da-letter{margin:42px 0;padding:clamp(22px,4vw,48px);background:#f1f5f0;color:#142d20;scroll-margin-top:94px;border-top:3px solid #aa843c}
+.da-letter small{font:650 12px Inter,sans-serif;letter-spacing:.13em;text-transform:uppercase;color:#685018}
+.da-letter.da-letter h2{margin:14px 0;font:500 clamp(30px,4vw,46px)/1.12 "Playfair Display",Georgia,serif}
+.da-letter.da-letter p,.da-letter form,.da-letter [role=status]{max-width:640px;margin:14px 0;font:16px/1.6 Inter,sans-serif}
+.da-letter [hidden]{display:none!important}
+.da-letter label{display:block;margin:16px 0}
+.da-letter input:not([type=checkbox]){display:block;padding:13px;width:100%;box-sizing:border-box;font:inherit;background:white;color:#142d20;border:1px solid #718478;margin-top:5px}
+.da-letter .da-agree{display:flex;gap:12px;align-items:flex-start}
+.da-letter input[type=checkbox]{flex:none;width:20px;height:20px;accent-color:#143924}
+.da-letter button{padding:14px 18px;font:600 16px Inter,sans-serif;background:#143924;color:white;border:0;cursor:pointer}
+.da-letter button[type=button]{color:#143924;background:transparent;text-decoration:underline}
+.da-letter button:disabled{opacity:.6}
+.da-letter.da-letter .da-note{font-size:14px}
+.da-letter a{color:inherit;text-decoration:underline}
+.da-letter [role=status]:not(:empty){font-weight:600}

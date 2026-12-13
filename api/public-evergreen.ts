@@ -795,6 +795,14 @@ const PAGES: Record<string, EvergreenPage> = {
         ]
       },
       {
+        heading: 'Hvordan fungerer Brev fra olivenlunden?',
+        body: [
+          'Nyhetsbrevet er frivillig. Vi sender en engangskode til adressen du oppgir. Koden utløper etter 15 minutter. Midlertidige kontrollverdier slettes innen 20 minutter. Avstemningen er separat, og vi knytter ikke stemmen til e-postadressen.',
+          'Når du bekrefter, registrerer Doña Anna e-postadresse, samtykke, tidspunkt og kilde i RealtyFlow for å sende gårdshistorier, oppskrifter og produktnyheter. Nyhetsbrevsystemet kan registrere åpninger og klikk på lenker.',
+          'Bruk avmeldingslenken i brevet for å stoppe utsendelser. Vi beholder avmeldingsstatus for å unngå nye utsendelser. Kontakt info@donaanna.com for innsyn, retting eller sletting.'
+        ]
+      },
+      {
         heading: 'Hva lagrer vi når du velger et tema?',
         body: [
           'Når du trykker på «Send mitt ønske», øker telleren for det valgte temaet. Vi bruker svarene til å planlegge historier fra gården. Vi lagrer dag, tema og antall svar samt et minuttfelt med teller for å begrense misbruk. Vi lagrer ingen besøks-ID, navn, e-post eller IP-adresse i denne statistikken. Samme person kan svare flere ganger.'

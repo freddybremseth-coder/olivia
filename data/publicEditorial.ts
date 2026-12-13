@@ -66,7 +66,7 @@ const choices = [
   ["mill","Fra høstekasse til oljemølle","Se for deg at bilen er full av oliven. Hvor lenge må kassene vente før møllen kan ta dem imot? Det er verdt å avklare før den første frukten plukkes.","/blogg/fra-oliven-til-olje-pa-mollen","Følg olivenene inn på møllen"],
   ["taste","Smak to oljer hjemme","Be noen skjenke to oljer i hvert sitt glass uten å vise deg flaskene. Lukt på begge før du smaker. Hva merker du først?","/laer-a-smake-olivenolje","Prøv smakeøvelsen"]
 ];
-export const choiceAssets = '<link rel="stylesheet" href="/donaanna-choices.css"><script defer src="/donaanna-choices.js?v=2"></script>';
+export const choiceAssets = '<link rel="stylesheet" href="/donaanna-choices.css"><link rel="stylesheet" href="/donaanna-letter.css"><script defer src="/donaanna-letter.js"></script><script defer src="/donaanna-choices.js?v=2"></script>';
 export function storyChoice(currentPath = "") {
   if (currentPath === "/blogg/bordoliven-olivia-os") {
     return `<section class="da-choice" id="stem" aria-labelledby="da-question">
@@ -103,3 +103,20 @@ export function storyChoice(currentPath = "") {
     </div>
   </section>`;
 }
+
+export const farmLetter = `<section class="da-letter" id="nyhetsbrev" aria-labelledby="letter-title">
+  <small>Anna &amp; Freddy · Biar</small>
+  <h2 id="letter-title">Brev fra olivenlunden</h2>
+  <p>Hva skjer mellom blomstring og høsting? Få små historier fra gården, oppskrifter og nyheter om oljene og bordolivenene våre.</p>
+  <form hidden method="post">
+    <label>E-postadresse<input type="email" name="address" required maxlength="254" autocomplete="email" placeholder="din@epost.no"></label>
+    <input type="text" name="website" tabindex="-1" hidden autocomplete="off" aria-hidden="true">
+    <label class="da-agree"><input type="checkbox" required name="consent"> Ja, jeg vil motta Brev fra olivenlunden med historier, oppskrifter og produktnyheter fra Doña Anna på e-post.</label>
+    <label hidden data-confirm>Engangskode fra e-posten<input name="pin" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code"></label>
+    <button type="submit">Send meg en kode →</button>
+    <button type="button" hidden>Endre e-postadresse</button>
+  </form>
+  <div role="status" tabindex="-1" aria-live="polite"></div>
+  <noscript>Slå på JavaScript for å melde deg på.</noscript>
+  <p class="da-note">Frivillig og uavhengig av avstemningen. Du kan melde deg av i hvert brev. <a href="/personvern">Personvern</a></p>
+</section>`;
