@@ -35,7 +35,7 @@ import {
 import { filesToResizedDataUrls } from '../lib/imageUpload';
 import type { FarmGeoContext } from '../types/farmGeo';
 import {
-  listQueuedFieldObservations,
+  fieldQueueStatus,
   queueFieldObservation,
   syncPendingFieldObservations,
   syncQueuedFieldObservation,
@@ -57,6 +57,7 @@ type LoadState = 'loading' | 'supabase' | 'empty' | 'error';
 
 interface FieldObservationsViewProps {
   parcels?: Parcel[];
+  ownerId:string;
 }
 
 const CATEGORY_OPTIONS: { value: ObservationCategory; label: string; icon: React.ReactNode; color: string }[] = [
@@ -112,7 +113,7 @@ function issueSeverityLabel(severity:FarmIssueSeverity){
   return'Middels';
 }
 
-const FieldObservationsView: React.FC<FieldObservationsViewProps> = ({ parcels = [] }) => {
+const FieldObservationsView: React.FC<FieldObservationsViewProps> = ({ parcels = [],ownerId }) => {
   const [observations, setObservations] = useState<FarmObservation[]>([]);
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [isLoading, setIsLoading] = useState(false);
@@ -132,7 +133,8 @@ const FieldObservationsView: React.FC<FieldObservationsViewProps> = ({ parcels =
   const [zoneSelectionSource,setZoneSelectionSource]=useState<'none'|'manual'|'geo'>('none');
   const [treeGroupSelectionSource,setTreeGroupSelectionSource]=useState<'none'|'manual'|'geo'>('none');
   const [operationalGeoSuggestion,setOperationalGeoSuggestion]=useState<OperationalGeoSuggestion|null>(null);
-  const [offlineQueueCount,setOfflineQueueCount]=useState(0);
+  const [offlineQueueCount,setOfflineQueueCount]=useState<number|null>(null);
+  const [unassignedCount,setUnassignedCount]=useState<number|null>(null);
   const [isSyncingOffline,setIsSyncingOffline]=useState(false);
   const [isOnline,setIsOnline]=useState(()=>typeof navigator==='undefined'?true:navigator.onLine);
   const [syncMessage,setSyncMessage]=useState('');
@@ -156,8 +158,8 @@ const FieldObservationsView: React.FC<FieldObservationsViewProps> = ({ parcels =
   }, [form.zone_id, treeGroups]);
 
   const refreshOfflineQueue=async()=>{
-    try{setOfflineQueueCount((await listQueuedFieldObservations()).length);}
-    catch(err){console.warn('[FieldObservationsView] offline queue count',err);}
+    try{const status=await fieldQueueStatus();setOfflineQueueCount(status.pending);setUnassignedCount(status.unassigned);}
+    catch(err){setOfflineQueueCount(null);setUnassignedCount(null);console.warn('[FieldObservationsView] offline queue count',err);}
   };
 
   const syncOfflineQueue=async()=>{
@@ -170,10 +172,10 @@ const FieldObservationsView: React.FC<FieldObservationsViewProps> = ({ parcels =
         setSyncMessage(result.synced+' feltobservasjon'+(result.synced===1?'':'er')+' synkronisert.');
         await loadObservations();
       }else if(result.failed){
-        setSyncMessage('Synkronisering ble ikke fullført. Posten ligger fortsatt trygt lokalt.');
+        setSyncMessage('Synkronisering ble ikke fullført. Posten er ikke bekreftet synkronisert. Kontroller lokal kø.');
       }
     }catch(err:any){
-      setSyncMessage('Synkronisering feilet, men feltdata ligger fortsatt lokalt.');
+      setSyncMessage('Synkronisering feilet. Kontroller lokal kø før nytt forsøk.');
       console.warn('[FieldObservationsView] offline sync',err);
     }finally{
       setIsSyncingOffline(false);
@@ -496,6 +498,7 @@ const FieldObservationsView: React.FC<FieldObservationsViewProps> = ({ parcels =
 
       const queued:QueuedFieldObservation={
         id:observationDraftId,
+        ownerId,
         createdAt:new Date().toISOString(),
         updatedAt:new Date().toISOString(),
         attempts:0,
@@ -571,12 +574,13 @@ const FieldObservationsView: React.FC<FieldObservationsViewProps> = ({ parcels =
 
       {errorMessage && <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-4 text-sm text-amber-100 flex gap-3"><AlertTriangle size={18} className="flex-shrink-0 mt-0.5" /> {errorMessage}</div>}
 
-      {(offlineQueueCount>0||!isOnline)&&<div className="rounded-2xl border border-blue-500/20 bg-blue-500/[0.07] p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {((offlineQueueCount??0)>0||offlineQueueCount===null||!isOnline||(unassignedCount??0)>0)&&<div className="rounded-2xl border border-blue-500/20 bg-blue-500/[0.07] p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-sm font-black text-white">{isOnline?'Feltdata venter på synkronisering':'Offline feltmodus'}</p>
-          <p className="text-xs text-slate-400 mt-1">{offlineQueueCount} {offlineQueueCount===1?'lokal post':'lokale poster'} venter. {isOnline?'Du kan synkronisere nå.':'Du kan fortsette å registrere observasjoner og bilder uten dekning.'}</p>
+          <p className="text-xs text-slate-400 mt-1">{offlineQueueCount===null?'Lokal kø kunne ikke bekreftes.':offlineQueueCount+' '+(offlineQueueCount===1?'lokal post':'lokale poster')+' for din konto venter.'} {isOnline?'Du kan synkronisere nå.':'Du kan fortsette å registrere observasjoner og bilder uten dekning.'}</p>
         </div>
-        {isOnline&&offlineQueueCount>0&&<button onClick={syncOfflineQueue} disabled={isSyncingOffline} className="rounded-xl border border-blue-500/20 bg-blue-500/10 px-4 py-2.5 text-xs font-black text-blue-200 flex items-center justify-center gap-2">{isSyncingOffline?<Loader2 size={14} className="animate-spin"/>:<RefreshCcw size={14}/>} Synkroniser</button>}
+        {(unassignedCount??0)>0&&<p role="alert" className="text-xs text-amber-300">{unassignedCount} eldre lokale poster uten bekreftet eier er bevart, men synkroniseres ikke. Eierskap må avklares før gjenoppretting.</p>}
+        {isOnline&&(offlineQueueCount??0)>0&&<button onClick={syncOfflineQueue} disabled={isSyncingOffline} className="rounded-xl border border-blue-500/20 bg-blue-500/10 px-4 py-2.5 text-xs font-black text-blue-200 flex items-center justify-center gap-2">{isSyncingOffline?<Loader2 size={14} className="animate-spin"/>:<RefreshCcw size={14}/>} Synkroniser</button>}
       </div>}
       {syncMessage&&<div className="rounded-xl border border-green-500/15 bg-green-500/[0.04] px-4 py-3 text-xs text-green-200">{syncMessage}</div>}
 
