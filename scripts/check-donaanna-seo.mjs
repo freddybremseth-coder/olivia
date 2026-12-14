@@ -33,7 +33,7 @@ for (let i = 0; i < urls.length; i += 5) {
       if (!contentType.includes('text/html')) return note(url + ' is not HTML');
       const html = await response.text();
       const canonical = html.match(/<link\s+rel=["']canonical["']\s+href=["']([^"']+)["']/i)?.[1];
-      if (canonical !== url) note(url + ' canonical mismatch: ' + (canonical || 'missing'));
+      if (!canonical || decodeXml(canonical) !== url) note(url + ' canonical mismatch: ' + (canonical || 'missing'));
       const title = html.match(/<title>([^<]+)<\/title>/i)?.[1] || '';
       if (!title || /Dona Anna\s*[–-]\s*article\b/i.test(title)) note(url + ' missing or generic title');
       if (/<meta\s+name=["']robots["']\s+content=["'][^"']*noindex/i.test(html)) note(url + ' unexpectedly noindex');

@@ -102,9 +102,39 @@ export function treePilot(now: Date) {
       <div role="group" aria-labelledby="pilot-question">${options.map(([value,label])=>`<button type="button" data-choice="${value}">${label}</button>`).join('')}</div>
       <div role="status" tabindex="-1" aria-live="polite"></div>
     </div>`}
-    <div class="pilot-links"><a href="#trekort">Hent trekort og oppgaver ↓</a><a href="#historier">Les fra lunden ↓</a></div>
+    <div class="pilot-links"><a href="#trekort">Hent trekort og oppgaver ↓</a><a href="#fotolek">Prøv fotoleken ↓</a><a href="#historier">Les fra lunden ↓</a></div>
   </section>`;
 }
+
+// Source frames are 3:4. A quarter-width crop is shown at 4×, with the
+// same percentage coordinates used to mark the answer on the original.
+const frames = [
+  [estatePhotos.grove, 'Kraftige røtter i sollys og blå himmel over trekronen.', 37, 63, 'Flere røtter sprer seg som tær i sollyset.', 'Se etter de lyse stripene mellom skyggene ved roten.'],
+  [estatePhotos.heritageTree, 'Bred stamme med en tydelig gaffel og skygge foran treet.', 28, 43, 'Stammen deler seg som en stor Y.', 'Følg de to tykke greinene ned til de møtes.'],
+  [estatePhotos.wholeTree, 'Smal stamme som heller mot høyre, med et mindre tre bak til høyre.', 32, 51, 'En smal stamme bøyer seg mot høyre.', 'Se på vinkelen der stammen møter bakken.']
+] as const;
+
+const photoHunt = `<section id="fotolek" aria-labelledby="hunt-title">
+  <span class="year-label">Fotolek · Fra gårdsarkivet i Biar</span>
+  <h2 id="hunt-title">Finner du igjen treet?</h2>
+  <p>Hvilket av de tre bildene viser den lille detaljen? Velg A, B eller C. Bytt gjerne på å lete.</p>
+  <div class="hunt-board" hidden>
+    <div class="hunt-lead">
+      <div class="hunt-detail"><img loading="lazy" src="${frames[1][0].src}" alt=""></div>
+      <div><strong tabindex="-1" class="hunt-round"></strong><p role="status" aria-live="polite"></p>
+        <button type="button" class="hunt-next" hidden>Neste detalj</button>
+      </div>
+    </div>
+    <div class="hunt-options">${frames.map(([photo,alt,x,y,detail,hint],i)=>`
+      <button type="button" data-detail="${detail}" data-hint="${hint}" style="--x:${x}%;--y:${y}%">
+        <span><img loading="lazy" width="1152" height="1536" src="${photo.src}" alt="${alt}"></span>
+        ${'ABC'[i]}
+      </button>`).join('')}
+    </div>
+  </div>
+  <p><b>Prøv på tur.</b> La én ta et nærbilde av barken mens de andre snur seg. Hvem finner treet først? Hva røpet det?</p>
+  <a href="#trekort">Ta med trekortet på tur ↓</a>
+</section>`;
 
 export function yearFeature(stories: string, now = new Date()) {
   return `<main class="tree-year">
@@ -121,15 +151,16 @@ export function yearFeature(stories: string, now = new Date()) {
         <span class="year-label">Anna og Freddy · Biar i Alicante</span>
         <h2>Ett tre blant 1 500</h2>
         <p>På avstand er det radene vi ser. Så går vi inn mellom trærne, og plutselig trenger vi begge hendene for å vise hverandre akkurat hvor en stamme deler seg.</p>
-        <p>I 2027 vil vi følge ett oliventre på gården vår i Biar. Vi håper å velge et av de gamle Changlot Real-trærne. Med bilder og korte filmer vil vi vise hva som skjer på den samme greina, måned etter måned.</p>
+        <p>I 2027 vil vi følge ett oliventre på gården vår i Biar. Bildene her er fra gårdsarkivet. Vi har ennå ikke valgt treet for 2027. Med bilder og korte filmer vil vi vise hva som skjer på den samme greina, måned etter måned.</p>
         <p>Har du et epletre utenfor kjøkkenvinduet, eller ei bjørk du går forbi hver dag? Det hadde vært fint å se hvor forskjellig våren ser ut hos deg og hos oss.</p>
         <p class="year-sign">Anna og Freddy</p>
       </article>
       ${treePilot(now)}
+      ${photoHunt}
       <section id="trekort" aria-labelledby="year-guide">
         <span class="year-label">Fotoprosjektet · 2027</span>
         <h2 id="year-guide">Fire bilder fra samme sted</h2>
-        <p>Ta ett bilde i januar, april, juli og oktober. Velg en årstid for å se månedens lille oppgave. Du kan også begynne den måneden det passer deg.</p>
+        <p>Ta ett bilde i januar, april, juli og oktober. Ta også et bilde av stedet der du står. Neste gang kan du holde mobilen i samme høyde, bruke samme zoom og sjekke hvor i bildet stammen møter bakken. Du kan også begynne den måneden det passer deg.</p>
         <div class="year-paper">Mitt tre ______________________ &nbsp; Mitt fotosted ________________________</div>
         <div class="year-tools">
           <a class="year-download" href="/donaanna/trekort-2027.pdf" download="Dona-Anna-trekort-2027.pdf">Last ned trekortet <span>PDF · A4</span></a>
