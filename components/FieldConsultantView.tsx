@@ -1,3 +1,4 @@
+import HistoryPhotoGallery from './HistoryPhotoGallery';
 import InternalFarmImage from './InternalFarmImage';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -151,6 +152,8 @@ const FieldConsultantView: React.FC = () => {
   const [images, setImages] = useState<string[]>([]);
   const [analysis, setAnalysis] = useState<ComprehensiveAnalysisResult | null>(null);
   const [history, setHistory] = useState<PruningHistoryItem[]>([]);
+  const [historyLoading,setHistoryLoading]=useState(true);
+  const [historyError,setHistoryError]=useState('');
   const [parcels, setParcels] = useState<Parcel[]>([]);
   const [selectedParcelId, setSelectedParcelId] = useState('');
   const [activeTab, setActiveTab] = useState<ResultTab>('summary');
@@ -207,12 +210,17 @@ const FieldConsultantView: React.FC = () => {
     if (videoRef.current) videoRef.current.srcObject = null;
   };
 
+  const loadHistory=async()=>{
+    setHistoryLoading(true);setHistoryError('');
+    try{setHistory(await fetchPruningHistory(true));}
+    catch{setHistoryError('Kunne ikke hente lagret analysehistorikk. Prøv igjen.');}
+    finally{setHistoryLoading(false);}
+  };
   const loadData = async () => {
     try {
-      const [settings, parcelRows, historyRows] = await Promise.all([
+      const [settings, parcelRows] = await Promise.all([
         fetchSettings(),
         fetchParcels(),
-        fetchPruningHistory(),
       ]);
       if (settings?.language) setLanguage(settings.language as Language);
       setParcels(parcelRows);
@@ -225,7 +233,6 @@ const FieldConsultantView: React.FC = () => {
           setParcelSelectionSource(prev=>prev==='manual'?prev:'geo');
         }
       }
-      setHistory(historyRows);
     } catch (err) {
       console.error('[FieldConsultantView] loadData', err);
       setError('Kunne ikke hente parseller/historikk fra Supabase.');
@@ -234,6 +241,7 @@ const FieldConsultantView: React.FC = () => {
 
   useEffect(() => {
     loadData();
+    void loadHistory();
     startCamera();
     return () => stopCamera();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -689,13 +697,14 @@ const FieldConsultantView: React.FC = () => {
               {activeTab === 'summary' && <SummaryTab analysis={analysis} />}
               {activeTab === 'health' && <HealthTab analysis={analysis} />}
               {activeTab === 'pruning' && <PruningTab plan={analysis.pruning} activeMarker={activeMarker} setActiveMarker={setActiveMarker} />}
-              {activeTab === 'history' && <HistoryTab history={history} parcels={parcels} onDelete={deleteHistory} />}
+              {activeTab === 'history' && <HistoryTab history={history} parcels={parcels} onDelete={deleteHistory} loading={historyLoading} error={historyError} refresh={loadHistory} />}
 
               <button onClick={saveAnalysis} disabled={isSaving} className={`w-full py-4 rounded-2xl font-bold flex items-center justify-center gap-2 ${saveSuccess ? 'bg-green-500 text-black' : 'bg-[#d9b657] text-black hover:bg-[#f0cf70]'}`}>{isSaving ? <Loader2 size={18} className="animate-spin" /> : saveSuccess ? <CheckCircle2 size={18} /> : <Save size={18} />} {saveSuccess ? 'Lagret i Supabase' : 'Lagre analyse'}</button>
             </div>
           )}
         </div>
       </div>
+      {(!analysis||activeTab!=='history')&&<HistoryTab history={history} parcels={parcels} onDelete={deleteHistory} loading={historyLoading} error={historyError} refresh={loadHistory}/>}
     </div>
   );
 };
@@ -712,8 +721,19 @@ function PruningTab({ plan, activeMarker, setActiveMarker }: { plan: PruningPlan
   return <div className="space-y-4"><div className="glass rounded-[2rem] p-5 border border-white/10"><p className="text-white font-bold">{plan.treeType}</p><p className="text-xs text-slate-500 mt-1">{plan.ageEstimate} · anbefalt dato {plan.recommendedDate}</p><p className="text-sm text-slate-400 mt-3">{plan.timingAdvice}</p><div className="grid grid-cols-2 gap-3 mt-4"><Metric label="Sikkerhet" value={`${confidencePercent(plan.confidence)}%`} /><Metric label="Bildegrunnlag" value={qualityLabel(plan.observationQuality)} /></div>{(plan.limitations?.length || plan.missingDetails?.length || plan.safetyNotes?.length) ? <div className="mt-4 rounded-2xl border border-amber-500/20 bg-amber-500/10 p-3 text-xs text-amber-100 space-y-1">{plan.limitations?.length ? <p>Begrensning: {plan.limitations.join(', ')}</p> : null}{plan.missingDetails?.length ? <p>Mangler: {plan.missingDetails.join(', ')}</p> : null}{plan.safetyNotes?.length ? <p>Sikkerhet: {plan.safetyNotes.join(', ')}</p> : null}</div> : null}</div>{plan.pruningSteps.length ? plan.pruningSteps.map((step, i) => <button key={`${step.area}-${i}`} onMouseEnter={() => setActiveMarker(i)} onMouseLeave={() => setActiveMarker(null)} className={`w-full text-left p-4 rounded-2xl border transition-all ${activeMarker === i ? 'bg-green-500/10 border-green-500/30' : 'bg-white/5 border-white/10'}`}><div className="flex justify-between gap-3"><p className="text-white font-bold flex-1 min-w-0"><Scissors size={14} className="inline mr-2" />{step.area}</p><span className="text-[10px] text-[#d9b657] font-bold flex-shrink-0">{step.priority} · {confidencePercent(step.confidence)}%</span></div><p className="text-sm text-slate-400 mt-2">{step.action}</p>{step.evidence && <p className="text-xs text-slate-500 mt-2">Grunnlag: {step.evidence}</p>}</button>) : <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-100">AI kunne ikke markere trygge snittpunkter. Ta flere bilder før du beskjærer.</div>}<p className="text-xs text-slate-500">Verktøy: {plan.toolsNeeded.join(', ')}</p></div>;
 }
 
-function HistoryTab({ history, parcels, onDelete }: { history: PruningHistoryItem[]; parcels: Parcel[]; onDelete: (id: string) => void }) {
-  return <div className="space-y-3">{history.length ? history.slice(0, 12).map(item => <div key={item.id} className="glass rounded-2xl p-4 border border-white/10 flex justify-between gap-3"><div><p className="text-white font-bold">{item.treeType || 'Analyse'}</p><p className="text-xs text-slate-500 mt-1"><History size={12} className="inline mr-1" />{new Date(item.date).toLocaleDateString('no-NO')} · {parcels.find(p => p.id === item.parcelId)?.name || 'Ingen parsell'}</p></div><button onClick={() => onDelete(item.id)} className="text-slate-500 hover:text-red-400"><Trash2 size={16} /></button></div>) : <div className="rounded-2xl border border-dashed border-white/10 p-6 text-center text-sm text-slate-500"><FileText className="mx-auto mb-2" />Ingen analyser lagret i Supabase ennå.</div>}</div>;
+function HistoryTab({history,parcels,onDelete,loading,error,refresh}:{history:PruningHistoryItem[];parcels:Parcel[];onDelete:(id:string)=>void;loading:boolean;error:string;refresh:()=>Promise<void>}){
+ return <section className="space-y-3">
+  <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-bold text-white">Lagrede analyser og bilder · felles gårdshistorikk</h3><button disabled={loading} onClick={()=>void refresh()} className="rounded-xl border border-white/10 px-3 py-2 text-xs text-slate-300">Oppdater</button></div>
+  <p className="text-xs text-slate-400">Se tidligere felt- og beskjæringsanalyser uten å starte en ny AI-analyse. Ingen sending til AI ved visning.</p>
+  {loading&&<p role="status" className="text-sm text-slate-400">Henter historikk…</p>}
+  {error&&<p role="alert" className="text-sm text-amber-300">{error}</p>}
+  {history.length?history.slice(0,12).map(item=><div key={item.id} className="glass rounded-2xl p-4 border border-white/10">
+   <div className="flex justify-between gap-3"><div><p className="text-white font-bold">{item.treeType||'Analyse'}</p><p className="text-xs text-slate-500 mt-1"><History size={12} className="inline mr-1"/>{new Date(item.date).toLocaleDateString('no-NO')} · {parcels.find(p=>p.id===item.parcelId)?.name||'Ingen parsell'}</p></div><button onClick={()=>onDelete(item.id)} className="text-slate-500 hover:text-red-400" aria-label="Slett analyse"><Trash2 size={16}/></button></div>
+   <HistoryPhotoGallery title="Lagrede analysebilder" references={item.images}/>
+   {(item.afterImages?.length||0)>0&&<HistoryPhotoGallery title="Lagrede etterbilder" references={item.afterImages}/>}
+  </div>):!loading&&!error?<div className="rounded-2xl border border-dashed border-white/10 p-6 text-center text-sm text-slate-500">Ingen analyser lagret i Supabase ennå.</div>:null}
+  {history.length>12&&<p className="text-xs text-slate-500">Viser de 12 nyeste av {history.length} analyser.</p>}
+ </section>;
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
