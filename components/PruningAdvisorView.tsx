@@ -1,3 +1,4 @@
+import HistoryPhotoGallery from './HistoryPhotoGallery';
 import InternalFarmImage from './InternalFarmImage';
 import {parseFieldMediaReference} from '../services/privateFieldMediaReference';
 import React, { useEffect, useRef, useState } from 'react';
@@ -116,6 +117,8 @@ const PruningAdvisorView: React.FC = () => {
   const [images, setImages] = useState<string[]>([]);
   const [plan, setPlan] = useState<PruningPlan | null>(null);
   const [history, setHistory] = useState<PruningHistoryItem[]>([]);
+  const [historyLoading,setHistoryLoading]=useState(true);
+  const [historyError,setHistoryError]=useState('');
   const [parcels, setParcels] = useState<Parcel[]>([]);
   const [selectedParcelId, setSelectedParcelId] = useState('');
   const [scheduledDate, setScheduledDate] = useState('');
@@ -180,12 +183,17 @@ const PruningAdvisorView: React.FC = () => {
     if (videoRef.current) videoRef.current.srcObject = null;
   };
 
+  const loadHistory=async()=>{
+    setHistoryLoading(true);setHistoryError('');
+    try{setHistory(await fetchPruningHistory(true));}
+    catch{setHistoryError('Kunne ikke hente lagret analysehistorikk. Prøv igjen.');}
+    finally{setHistoryLoading(false);}
+  };
   const loadData = async () => {
     try {
-      const [settings, parcelRows, historyRows] = await Promise.all([
+      const [settings, parcelRows] = await Promise.all([
         fetchSettings(),
         fetchParcels(),
-        fetchPruningHistory(),
       ]);
       if (settings?.language) setLanguage(settings.language as Language);
       setParcels(parcelRows);
@@ -198,7 +206,6 @@ const PruningAdvisorView: React.FC = () => {
           setParcelSelectionSource(prev=>prev==='manual'?prev:'geo');
         }
       }
-      setHistory(historyRows);
     } catch (err) {
       console.error('[PruningAdvisorView] loadData', err);
       setError('Kunne ikke hente parseller/historikk fra Supabase.');
@@ -207,6 +214,7 @@ const PruningAdvisorView: React.FC = () => {
 
   useEffect(() => {
     loadData();
+    void loadHistory();
     startCamera();
     return () => stopCamera();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -604,6 +612,7 @@ const PruningAdvisorView: React.FC = () => {
             </label>
           </div>
 
+          <HistoryPhotoGallery title="Lagrede førbilder / opprinnelige analysebilder" references={outcomeItem.images} large empty="Ingen opprinnelige bilder registrert."/>
           <div className="mt-5">
             <input ref={outcomeFileInputRef} type="file" accept="image/*" multiple disabled={isSavingOutcome} onChange={handleOutcomeImageUpload} className="hidden"/>
             <div className="flex items-center justify-between gap-3">
@@ -753,7 +762,7 @@ const PruningAdvisorView: React.FC = () => {
         </div>
       </div>
 
-      <div className="space-y-4"><h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest flex items-center gap-2"><History size={14} /> Supabase historikk</h3>{history.length ? <div className="grid grid-cols-1 md:grid-cols-2 gap-3">{history.slice(0, 8).map(item => {
+      <div className="space-y-4"><h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest flex items-center gap-2"><History size={14} /> Supabase historikk</h3><button disabled={historyLoading} onClick={()=>void loadHistory()} className="rounded-xl border border-white/10 px-3 py-2 text-xs text-slate-300">Oppdater historikk</button>{historyLoading&&<p role="status" className="text-sm text-slate-400">Henter historikk…</p>}{historyError&&<p role="alert" className="text-sm text-amber-300">{historyError}</p>}{history.length ? <div className="grid grid-cols-1 md:grid-cols-2 gap-3">{history.slice(0, 8).map(item => {
         const status=item.executionStatus||'planned';
         const statusText=status==='completed'?'Utført':status==='partly_completed'?'Delvis utført':status==='cancelled'?'Avlyst':'Ingen fasit';
         return <div key={item.id} className="glass rounded-2xl p-4 border border-white/10">
@@ -766,6 +775,8 @@ const PruningAdvisorView: React.FC = () => {
             {item.outcomeRating&&<span className="text-[9px] text-slate-500">Resultat: {item.outcomeRating}</span>}
             {(item.afterImages?.length||0)>0&&<span className="text-[9px] text-purple-300">{item.afterImages?.length} etterbilder</span>}
           </div>
+          <HistoryPhotoGallery title="Lagrede førbilder / analysebilder" references={item.images}/>
+          {(item.afterImages?.length||0)>0&&<HistoryPhotoGallery title="Lagrede etterbilder" references={item.afterImages}/>}
           {item.outcomeNotes&&<p className="text-xs text-slate-500 mt-2 line-clamp-2">{item.outcomeNotes}</p>}
           {item.outcomeAiReview&&<div className="mt-2 rounded-xl border border-cyan-500/10 bg-cyan-500/[0.025] p-2">
             <p className="text-[9px] font-black uppercase tracking-widest text-cyan-300">AI etterkontroll · {item.outcomeAiReview.confidence}%</p>
@@ -773,7 +784,7 @@ const PruningAdvisorView: React.FC = () => {
           </div>}
           <button onClick={()=>openOutcome(item)} className="mt-3 w-full rounded-xl border border-[#d9b657]/20 bg-[#d9b657]/[0.05] px-3 py-2 text-xs font-black text-[#d9b657]">{item.outcomeVerifiedAt?'Rediger fasit':'Registrer fasit'}</button>
         </div>;
-      })}</div> : <div className="rounded-2xl border border-dashed border-white/10 p-6 text-center text-sm text-slate-500">Ingen beskjæringsanalyser lagret ennå.</div>}</div>
+      })}</div> : !historyLoading&&!historyError?<div className="rounded-2xl border border-dashed border-white/10 p-6 text-center text-sm text-slate-500">Ingen beskjæringsanalyser lagret ennå.</div>:null}</div>
     </div>
   );
 };
