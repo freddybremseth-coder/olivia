@@ -90,6 +90,7 @@ test('Doña Anna tree project fits small phones, tablets and desktop in Chrome',
     const css=tag.match(/href="\/(donaanna-[a-z-]+\.css)(?:\?v=\d+)?"/)?.[1];
     return css?'<style>'+readFileSync('public/'+css,'utf8')+'</style>':'';
   }).replace(/<img [^>]+>/g,tag=>tag.replace('src="/','src="'+pathToFileURL(join(process.cwd(),'public')).href+'/'));
+  html=html.replace('</body>','<script>'+pilotJS+'</script></body>');
   const widths=[320,390,768,1440];
   const markup=html.replaceAll('&','&amp;').replaceAll('"','&quot;');
   const frames=widths.map(width=>'<iframe width="'+width+'" height="900" srcdoc="'+markup+'"></iframe>').join('');
@@ -100,7 +101,22 @@ test('Doña Anna tree project fits small phones, tablets and desktop in Chrome',
       doc.querySelectorAll('form,button.year-print,.pilot-poll,.tree-compare').forEach(el=>el.hidden=false);
       const root=doc.documentElement;
       const btn=doc.querySelector('.year-download').getBoundingClientRect();
-      return [Number(frame.width),root.scrollWidth<=root.clientWidth,btn.height>=44,doc.querySelectorAll('dt').length];
+      const options=doc.querySelectorAll('.hunt-options button');
+      const detail=doc.querySelector('.hunt-detail img');
+      const next=doc.querySelector('.hunt-next');
+      let fits=()=>root.scrollWidth<=root.clientWidth;
+      let valid=fits() && !doc.querySelector('.hunt-board').hidden;
+      for(const correct of [1,0,2]){
+        options[(correct+1)%3].click();
+        valid=valid && next.hidden && fits();
+        const option=options[correct];
+        option.click();
+        valid=valid && !next.hidden && option.classList.contains('found') &&
+          detail.src===option.querySelector('img').src && fits();
+        next.click();
+      }
+      valid=valid && next.hidden && !options[0].disabled && !doc.querySelector('.hunt-options .found');
+      return [Number(frame.width),valid,btn.height>=44,doc.querySelectorAll('dt').length];
     });
     document.title=JSON.stringify(result);
   };</script>`;
@@ -190,4 +206,21 @@ test('photo comparison stays local, rejects non-images and releases replaced and
   select('first');assert.equal(slot.image.src,'blob:first');
   select('second');clear();select('third');leave();
   assert.deepEqual(revoked,['blob:first','blob:second','blob:third']);
+});
+
+test('the tree article leads to a local archive game independent of the selected tree',async()=>{
+  const {readingLinks}=await import(editorial);
+  const html=(await import(tree)).yearFeature('');
+  assert.match(readingLinks('ett-tre-i-biar',[]),/href="\/oliventreet#fotolek"/);
+  assert.doesNotMatch(readingLinks('other',[]),/#fotolek/);
+  assert.match(html,/id="fotolek"/);
+  assert.match(html,/ennå ikke valgt treet/);
+  const source=html.split('class="hunt-options"')[1].split('</div>')[0];
+  const frames=[...source.matchAll(/--x:(\d+)%;--y:(\d+)%[\s\S]*?src="([^"]+)"/g)];
+  assert.equal(new Set(frames.map(f=>f[3])).size,3);
+  for(const [,x,y,url] of frames){
+    assert(+x+25<=100 && +y+12.5<=100);
+    assert.equal(readFileSync('public'+url).toString('ascii',8,12),'WEBP');
+  }
+  assert.doesNotMatch(pilotJS.slice(pilotJS.indexOf('var board=')),/fetch|Storage|sendBeacon/);
 });

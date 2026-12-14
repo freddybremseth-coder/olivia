@@ -57,6 +57,7 @@ export function readingLinks(slug: string, tags: unknown) {
   const pair=related[slug];
   const topic=theme(tags);
   return `<nav class="read-on" aria-label="Les videre">
+    ${slug==='ett-tre-i-biar'?`<a href="${treePath}#fotolek">Prøv fotoleken · Finner du igjen treet?</a>`:''}
     ${treeStories.includes(slug)?`<a href="${treePath}">Følg serien · ${treeTitle}</a><a href="${treePath}#navn">Hva skal vi kalle treet?</a>`:''}
     ${pair?'<a href="/blogg/'+pair[0]+'">'+pair[1]+'</a>':''}
     ${topic?'<a href="'+topic.url+'">Tema · '+topic.name+'</a>':''}

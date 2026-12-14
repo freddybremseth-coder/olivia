@@ -78,3 +78,54 @@
   window.addEventListener("pagehide",remove);
   box.hidden=false;
 })();
+
+(function(){
+  "use strict";
+  var board=document.querySelector(".hunt-board");
+  if(!board)return;
+  var buttons=Array.from(board.querySelectorAll(".hunt-options button"));
+  var preview=board.querySelector(".hunt-detail img");
+  var title=board.querySelector(".hunt-round");
+  var feedback=board.querySelector("[role=status]");
+  var next=board.querySelector(".hunt-next");
+  var order=[1,0,2],round=0,answer;
+  function show(){
+    answer=buttons[order[round]];
+    buttons.forEach(function(button){
+      button.disabled=false;
+      button.classList.remove("found");
+    });
+    preview.src=answer.querySelector("img").src;
+    preview.alt=answer.dataset.detail;
+    preview.style.left=-4*parseFloat(answer.style.getPropertyValue("--x"))+"%";
+    preview.style.top=-8*parseFloat(answer.style.getPropertyValue("--y"))+"%";
+    title.textContent="Detalj "+(round+1)+" av "+order.length;
+    feedback.textContent="";
+    next.hidden=true;
+  }
+  buttons.forEach(function(button){
+    button.addEventListener("click",function(){
+      if(!next.hidden)return;
+      if(button!==answer){
+        feedback.textContent="Prøv igjen. "+answer.dataset.hint;
+        return;
+      }
+      button.classList.add("found");
+      buttons.forEach(function(b){b.disabled=true;});
+      var last=round===order.length-1;
+      feedback.textContent="Riktig, bilde "+button.textContent.trim()+"! "+answer.dataset.detail+(last?" Du fant alle tre!":"");
+      next.textContent=last?"Spill igjen":"Neste detalj";
+      next.hidden=false;
+      next.focus({preventScroll:true});
+      if(next.getBoundingClientRect().top<80)next.scrollIntoView({block:"center"});
+    });
+  });
+  next.addEventListener("click",function(){
+    round=(round+1)%order.length;
+    show();
+    title.focus({preventScroll:true});
+    board.scrollIntoView({block:"nearest"});
+  });
+  show();
+  board.hidden=false;
+})();
