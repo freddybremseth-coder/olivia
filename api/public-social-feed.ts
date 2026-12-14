@@ -260,6 +260,35 @@ const continuation:Record<string,string> = {
   "/blogg/hvorfor-vi-valgte-biar":"Hvorfor valgte vi Biar?",
   "/blogg/changlot-real-i-biar":"Bli kjent med Changlot Real"
 };
+function exploreGrove() {
+  const trails = [
+    [estatePhotos.heritageTree, treePath, "Følg ett tre", "Et år med vårt oliventre"],
+    [estatePhotos.grove, "/blogg/arbeid-i-en-olivenlund", "Hverdagen i Biar", "Hva gjør vi mellom to innhøstinger?"],
+    [estatePhotos.mixed, "/blogg/fra-oliven-til-olje-pa-mollen", "Fra tre til mølle", "Følg en kasse oliven"]
+  ] as const;
+  return `<section class="wrap da-explore" aria-label="Oppdag gården">
+    <nav aria-label="Snarveier fra gården"><a href="#tema">Siste innlegg ↓</a><a href="/livet-pa-landet?type=artikler#tema">Alle artikler →</a><a href="#min-lund">Min egen olivenlund ↓</a><a href="/brev">Brev fra olivenlunden →</a></nav>
+    <div class="da-photo-paths">${trails.map(([photo,url,label,title])=>
+      `<a href="${url}"><img src="${photo.src}" alt="${photo.alt}" loading="lazy" width="480" height="320"><small>${label}</small><strong>${title} →</strong></a>`).join("")}</div>
+    <nav aria-label="Opplevelser fra gården"><a href="/livet-pa-landet?type=artikler&amp;tema=matglede#tema">Mat og oppskrifter →</a><a href="/blogg/dyrke-hvitlok-i-spania">Dyrk selv →</a><a href="/oliventreet#fotolek">Prøv fotoleken →</a><a href="#gardsdagbok">Gårdsdagbok ↓</a><a href="#velg">Hva vil du lese om? ↓</a></nav>
+  </section>`;
+}
+
+function grovePlanner() {
+  return `<section id="min-lund" class="da-grove" aria-labelledby="grove-title">
+    <div><p class="kicker">Fra Biar til din egen hage</p><h2 id="grove-title">Min egen olivenlund</h2>
+    <p>Hvor mange trær ser du for deg? Prøv å planlegge én arbeidsøkt. Du velger selv avstand og tid per tre.</p>
+    <a href="/livet-pa-landet?type=artikler&amp;tema=selvforsyning#tema">Les om selvforsyning →</a>
+    <a href="https://www.pinosoecolife.com/selvforsynt-liv/planlegger">Prøv tomteplanleggeren hos Pinoso Eco Life ↗</a></div>
+    <div><label>Antall trær<select id="grove-count">${[1,5,25,100,500,1500].map(n=>`<option value="${n}">${n}</option>`).join("")}</select></label>
+    <label>Avstand mellom trær og rader (meter)<input type="number" inputmode="decimal" id="grove-gap" value="6" min="0.5" max="50" step="any"></label>
+    <label>Minutter per tre i denne økten<input type="number" inputmode="numeric" id="grove-time" value="10" min="1" max="1440"></label>
+    <div aria-live="polite"><strong id="grove-result"></strong><p id="grove-tip"></p></div>
+    <p class="da-assumptions">Regneeksempel med kvadratisk mønster. Areal = antall × avstand × avstand. Tid = antall × minutter. Veier, pauser og transport kommer i tillegg. Tallene er eksempler, ikke planteråd eller anslag for et helt år.</p>
+    <noscript>Slå på JavaScript for å regne ut areal og tid.</noscript></div>
+  </section><script defer src="/donaanna-grove.js"></script>`;
+}
+
 function fieldNotes() {
   const month = Number(new Intl.DateTimeFormat("en",{month:"numeric",timeZone:"Europe/Madrid"}).format(new Date()));
   const season = month===12 || month<=2
@@ -471,6 +500,7 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
   const topic = articles && !inland ? topics.find(t=>t.key===req.query?.tema) : undefined;
   const parsed = Number(req.query?.page || 1);
   const page = !instagram && !inland && Number.isSafeInteger(parsed) && parsed>=1 && parsed<=100 ? parsed : 1;
+  const home = !instagram && !articles && page===1;
   const path = articles ? articleUrl(inland?"pinosoecolife":topic?.key) : "/livet-pa-landet";
   const pageLink = (n:number) => path+(n>1?(articles?"&":"?")+"page="+n:"");
   const canonical = "https://www.donaanna.com"+pageLink(page);
@@ -521,6 +551,7 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
       <h1>${instagram?"Fra <em>Instagram</em>":"Livet på <em>landet</em>"}</h1>
       <p class="lead">${instagram?"Fant du oss på Instagram? Velg bildet du kjenner igjen, og les historien fra gården i Biar.":"Fra de første blomstene til den siste kassen med oliven. Følg oss gjennom året på gården i Biar."}</p></div>
     </section>
+    ${home ? exploreGrove() : ""}
     <div class="wrap journal" id="tema">
       <nav class="tabs" aria-label="Velg innhold">
         <a href="/livet-pa-landet#tema"${!instagram && !articles?' aria-current="page"':''}>Sosiale medier</a>
@@ -531,9 +562,11 @@ export default async function handler(req: IncomingMessage & {query?: Record<str
         <a href="#freddy">Om Freddy <span aria-hidden="true">${arrow}</span></a>
       </nav>
       ${articles?topicMenu(topic,inland):""}
-      ${page===1 && !inland && !topic ? `<a class="year-invite" href="${treePath}"><span>Bli med gratis · 2027</span>${treeTitle} →</a>` : ""}
+      ${!home && page===1 && !inland && !topic ? `<a class="year-invite" href="${treePath}"><span>Bli med gratis · 2027</span>${treeTitle} →</a>` : ""}
       <section class="grid" aria-label="${articles?"Artikler":"Innlegg fra gården"}">${cards || '<p>'+(unavailable?'Innleggene er midlertidig utilgjengelige.':'Ingen flere innlegg på denne siden.')+'</p>'}</section>
       ${pager}
+      ${home && !cards ? storyChoice() : ""}
+      ${home ? grovePlanner() : ""}
       ${articles && !inland && page===1 ? storyChoice() : ""}
       ${instagram?'<a class="read" href="/livet-pa-landet#tema">Alle innlegg fra gården →</a>':""}
       ${page===1 && !inland && !topic ? `<section class="biar-film" id="film" aria-labelledby="biar-title">

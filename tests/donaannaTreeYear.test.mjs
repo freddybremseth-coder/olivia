@@ -224,3 +224,38 @@ test('the tree article leads to a local archive game independent of the selected
   }
   assert.doesNotMatch(pilotJS.slice(pilotJS.indexOf('var board=')),/fetch|Storage|sendBeacon/);
 });
+
+test('the original tree sign generates A4, press PDF and SVG without a selected lot',()=>{
+  const html=readFileSync('components/Dona-Anna-skiltmal.html','utf8');
+  const js=html.split('<script>')[1].split('</script>')[0];
+  const fields={};
+  const getElementById=id=>fields[id]??={value:'',setAttribute(){},addEventListener(key,fn){this[key]=fn;}};
+  const context=vm.createContext({document:{getElementById}});
+  vm.runInContext(js,context);
+  assert.match(fields.view.innerHTML,/<svg/);
+  fields.name.value='<bad>';
+  fields.name.input();
+  assert.equal(fields.press.disabled,true);
+  fields.name.value='Blåbær';
+  fields.name.input();
+  assert.equal(fields.press.disabled,false);
+  for(const proof of [true,false]){
+    const file=vm.runInContext('pdf(drawing,'+proof+')',context);
+    assert.match(file,/^%PDF-/);
+    assert.ok(file.includes('https://www.donaanna.com/oliventreet'));
+    assert.equal(file.includes('/BleedBox'),!proof);
+  }
+});
+
+test('grove planner uses only entered values, including corrections and invalid fields',()=>{
+  const field={count:{value:'25'},gap:{valueAsNumber:6,validity:{valid:true}},time:{valueAsNumber:10,validity:{valid:true}},result:{},tip:{}};
+  const root={querySelector:s=>field[s.slice(7)],addEventListener(k,f){this[k]=f;}};
+  vm.runInNewContext(readFileSync('public/donaanna-grove.js','utf8'),{document:{getElementById:()=>root}});
+  assert.equal(field.result.textContent,'900 m² · 4 t 10 min per økt');
+  field.count.value='1';
+  root.input();
+  assert.equal(field.result.textContent,'36 m² · 10 min per økt');
+  field.gap.valueAsNumber=NaN;
+  root.input();
+  assert.doesNotMatch(field.result.textContent,/NaN|m²/);
+});
