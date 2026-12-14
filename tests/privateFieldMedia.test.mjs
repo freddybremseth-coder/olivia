@@ -133,3 +133,31 @@ test('variety writer and image comparisons use private storage and explicit opt-
   assert.match(view,/analysisParcelId, approvedReferenceImages\)/);
  }
 });
+
+test('saved analysis photos remain visible without running AI or choosing a parcel',()=>{
+ const field=readFileSync('components/FieldConsultantView.tsx','utf8');
+ const pruning=readFileSync('components/PruningAdvisorView.tsx','utf8');
+ const gallery=readFileSync('components/HistoryPhotoGallery.tsx','utf8');
+ assert.match(field,/Se lagrede analyser og bilder/);
+ assert.match(field,/\{\(!analysis\|\|activeTab!=='history'\)&&<HistoryTab/);
+ assert.match(field,/references=\{item.images\}/);
+ assert.match(pruning,/references=\{item.images\}/);
+ assert.match(pruning,/references=\{outcomeItem.images\}/);
+ assert.match(gallery,/photos.map\(\(reference,index\)/);
+ assert.match(gallery,/<InternalFarmImage reference=\{reference\}/);
+ assert.doesNotMatch(gallery,/\.slice\(/);
+ for(const view of [field,pruning]){
+  assert.match(view,/fetchPruningHistory\(true\)/);
+  assert.match(view,/void loadHistory\(\)/);
+  assert.match(view,/fetchFarmContextImages\(selectedParcelId,6\)/);
+  assert.match(view,/contextImagesError&&/);
+ }
+ const journal=readFileSync('services/farmJournal.ts','utf8');
+ assert.match(journal,/let evidence=supabase.from\('farm_media_evidence'\)/);
+ assert.match(journal,/evidence=evidence.eq\('parcel_id',parcelId\)/);
+ assert.match(journal,/if\(obs.error\|\|media.error\)throw/);
+ const renderer=readFileSync('components/InternalFarmImage.tsx','utf8');
+ assert.match(renderer,/Privat bilde utilgjengelig/);
+ assert.match(renderer,/Prøv igjen/);
+ assert.doesNotMatch(renderer,/getPublicUrl/);
+});
