@@ -168,6 +168,8 @@ const FieldConsultantView: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [farmContext, setFarmContext] = useState('');
   const [contextLoading, setContextLoading] = useState(false);
+  const [contextImagesLoading,setContextImagesLoading]=useState(false);
+  const [contextImagesError,setContextImagesError]=useState('');
   const [historicalImages, setHistoricalImages] = useState<Array<{url:string;title:string;observedAt:string}>>([]);
   const [lastAssessmentId,setLastAssessmentId]=useState<string|null>(null);
   const [referenceVariety,setReferenceVariety]=useState('');
@@ -248,15 +250,20 @@ const FieldConsultantView: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    if (!selectedParcelId) { setFarmContext(''); return; }
-    setContextLoading(true);
-    Promise.all([buildFarmContext(selectedParcelId), buildLearningContext(selectedParcelId), fetchFarmContextImages(selectedParcelId, 6)])
-      .then(([context, learningContext, images]) => { if (!cancelled) { setFarmContext([context,learningContext].filter(Boolean).join('\n\n')); setHistoricalImages(images); } })
-      .catch(() => { if (!cancelled) { setFarmContext(''); setHistoricalImages([]); } })
-      .finally(() => { if (!cancelled) setContextLoading(false); });
-    return () => { cancelled = true; };
-  }, [selectedParcelId]);
+    let cancelled=false;
+    setHistoricalImages([]);setContextImagesError('');setFarmContext('');
+    if(!selectedParcelId){setContextLoading(false);setContextImagesLoading(false);return;}
+    setContextLoading(true);setContextImagesLoading(true);
+    Promise.all([buildFarmContext(selectedParcelId),buildLearningContext(selectedParcelId)])
+      .then(([context,learningContext])=>{if(!cancelled)setFarmContext([context,learningContext].filter(Boolean).join('\n\n'));})
+      .catch(()=>{if(!cancelled)setFarmContext('');})
+      .finally(()=>{if(!cancelled)setContextLoading(false);});
+    fetchFarmContextImages(selectedParcelId,6)
+      .then(images=>{if(!cancelled)setHistoricalImages(images);})
+      .catch(()=>{if(!cancelled)setContextImagesError('Kunne ikke hente bilder for valgt parsell. Se også den felles analysehistorikken.');})
+      .finally(()=>{if(!cancelled)setContextImagesLoading(false);});
+    return()=>{cancelled=true;};
+  },[selectedParcelId]);
 
   const captureLiveGeo=async()=>{
     if(isLocating)return geoContext;
@@ -528,6 +535,7 @@ const FieldConsultantView: React.FC = () => {
               <p className="text-slate-400 text-sm mt-2">Smart feltanalyse med flere bilder, normalisert sikkerhet og Supabase-lagret historikk.</p>
             </div>
           </div>
+          <button onClick={()=>document.getElementById('olivia-field-photo-history')?.scrollIntoView({block:'start',behavior:'smooth'})} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-xs font-bold text-white">Se lagrede analyser og bilder</button>
           {(analysis || images.length > 0) && <button onClick={reset} className="flex items-center gap-2 bg-white/5 hover:bg-white/10 px-4 py-3 rounded-2xl text-xs font-bold border border-white/10"><RefreshCcw size={16} /> Ny analyse</button>}
         </div>
       </div>
@@ -587,6 +595,9 @@ const FieldConsultantView: React.FC = () => {
               <p className="text-[9px] uppercase tracking-widest font-black text-green-400">Kjent historikk fra Driftsjournal</p>
               {contextLoading ? <p className="text-xs text-slate-500 mt-1">Henter gårdskontekst…</p> : farmContext ? <p className="text-xs text-slate-400 mt-1 line-clamp-5 whitespace-pre-line">{farmContext}</p> : <p className="text-xs text-slate-600 mt-1">Ingen verifisert historikk for valgt parsell ennå.</p>}
             </div>
+            {contextImagesLoading&&<p role="status" className="text-xs text-slate-400">Henter historiske bilder…</p>}
+            {contextImagesError&&<p role="alert" className="text-xs text-amber-300">{contextImagesError}</p>}
+            {selectedParcelId&&!contextImagesLoading&&!contextImagesError&&!historicalImages.length&&<p className="text-xs text-slate-500">Ingen bilder registrert på valgt parsell. Bilder uten parsell finnes i felles analysehistorikk.</p>}
             {historicalImages.length>0&&<div>
               <p className="text-[9px] uppercase tracking-widest font-black text-slate-500 mb-2">Siste historiske feltbilder</p>
               <div className="grid grid-cols-3 gap-2">{historicalImages.slice(0,6).map((item,index)=><div key={item.url+'-'+index} className="relative overflow-hidden rounded-xl border border-white/10 bg-black/30"><InternalFarmImage reference={item.url} alt={item.title} className="h-24 w-full object-cover"/><div className="absolute inset-x-0 bottom-0 bg-black/70 px-2 py-1 text-[8px] text-slate-300">{item.observedAt.slice(0,10)}</div></div>)}</div>
@@ -722,7 +733,7 @@ function PruningTab({ plan, activeMarker, setActiveMarker }: { plan: PruningPlan
 }
 
 function HistoryTab({history,parcels,onDelete,loading,error,refresh}:{history:PruningHistoryItem[];parcels:Parcel[];onDelete:(id:string)=>void;loading:boolean;error:string;refresh:()=>Promise<void>}){
- return <section className="space-y-3">
+ return <section id="olivia-field-photo-history" className="space-y-3 scroll-mt-24">
   <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-bold text-white">Lagrede analyser og bilder · felles gårdshistorikk</h3><button disabled={loading} onClick={()=>void refresh()} className="rounded-xl border border-white/10 px-3 py-2 text-xs text-slate-300">Oppdater</button></div>
   <p className="text-xs text-slate-400">Se tidligere felt- og beskjæringsanalyser uten å starte en ny AI-analyse. Ingen sending til AI ved visning.</p>
   {loading&&<p role="status" className="text-sm text-slate-400">Henter historikk…</p>}
