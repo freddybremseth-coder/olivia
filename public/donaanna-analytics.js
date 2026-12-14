@@ -101,7 +101,7 @@
       var chosen = false;
       document.addEventListener("click",function (event) {
         if (chosen || !event.isTrusted || event.defaultPrevented || !event.target || !event.target.closest) return;
-        var link = event.target.closest("main .da-shortcuts a, main .year-invite, .year-library a, main .da-trails a, main .da-panel-story, main.da-invite figcaption a, main .da-tip-link, main .follow, main .reading-cover, main .story a, .read-on a, .field-notes a, .card a, .related-journey a, .aside nav a");
+        var link = event.target.closest("main .da-shortcuts a, main .da-explore a, main .da-grove a, main .year-invite, .year-library a, main .da-trails a, main .da-panel-story, main.da-invite figcaption a, main .da-tip-link, main .follow, main .reading-cover, main .story a, .read-on a, .field-notes a, .card a, .related-journey a, .aside nav a");
         if (!link || !link.href) return;
         var dest = new URL(link.href);
         if (dest.origin !== current.origin || dest.pathname === "/" || dest.pathname === path) return;

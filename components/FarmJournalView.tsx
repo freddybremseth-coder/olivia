@@ -67,6 +67,36 @@ function statusLabel(status:string){
   return map[status]||status;
 }
 
+// Manual editorial handoff only. Never pass the internal event, attachments or notes.
+function GroveNote({date}:{date:string}) {
+  const [detail,setDetail]=useState('');
+  const [reflection,setReflection]=useState('');
+  const [reviewed,setReviewed]=useState(false);
+  const [message,setMessage]=useState('');
+  const draft=['Fra olivenlunden i Biar · '+date.split('-').reverse().join('.'),detail.trim(),reflection.trim()].join('\n\n');
+  async function copy(){
+    try { await navigator.clipboard.writeText(draft); setMessage('Utkast kopiert. Ingenting er publisert.'); }
+    catch { setMessage('Marker teksten i forhåndsvisningen og kopier den manuelt.'); }
+  }
+  useEffect(()=>setMessage(''),[draft,reviewed]);
+  return <details className="mt-4 border-t border-white/10 pt-3">
+    <summary className="cursor-pointer text-sm font-bold text-green-300">Skriv et utkast til gårdsdagboken</summary>
+    <div className="space-y-3 mt-4 text-sm text-slate-200">
+      <p>Kun datoen hentes fra hendelsen. Skriv med egne ord. Utkastet forsvinner når du forlater tidslinjen.</p>
+      <label className="block">Hva så eller gjorde dere?
+        <textarea className={inputClass} value={detail} maxLength={400} onChange={e=>{setDetail(e.target.value);setReviewed(false);}}/>
+      </label>
+      <label className="block">Hva lærte dere, eller hva vil dere spørre leseren om?
+        <textarea className={inputClass} value={reflection} maxLength={240} onChange={e=>{setReflection(e.target.value);setReviewed(false);}}/>
+      </label>
+      <p className="whitespace-pre-wrap break-words bg-black/30 rounded-xl p-4">{draft}</p>
+      <label className="block"><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/> Jeg har kontrollert fakta, dato og at teksten er fri for personopplysninger og interne detaljer.</label>
+      <button type="button" className="rounded-xl bg-green-500 disabled:opacity-40 px-4 py-2 font-bold text-black" disabled={!reviewed||!detail.trim()||!reflection.trim()} onClick={copy}>Kopier til redaksjonell gjennomgang</button>
+      <p role="status">{message}</p>
+    </div>
+  </details>;
+}
+
 const FarmJournalView:React.FC<{
   parcels:Parcel[];
   initialTab?:FarmJournalTab;
@@ -567,6 +597,8 @@ const FarmJournalView:React.FC<{
           </div>
           {event.recurrence_candidate&&<div className="rounded-xl border border-blue-500/20 bg-blue-500/10 px-3 py-2 text-[10px] text-blue-200 max-w-xs">Kan brukes som sammenligningspunkt i neste årshjul. Ikke automatisk ordre.</div>}
         </div>
+        {event.event_status==='completed' && event.date_precision==='exact' && event.occurred_on && event.occurred_on<=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid'}).format(new Date()) &&
+          <GroveNote key={event.occurred_on} date={event.occurred_on}/>}
       </div>)}
       {!events.length&&!loading&&<Empty icon={<Sprout/>} title="Ingen verifisert driftshistorikk ennå" text="Last opp første faktura, arbeidsbeskrivelse, behandling, melding eller bilde."/>}
       {summary?.parcels?.length>0&&<div className="glass rounded-2xl border border-white/10 p-5 mt-5">
