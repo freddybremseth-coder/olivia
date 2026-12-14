@@ -245,12 +245,12 @@ export async function deleteTask(id: string): Promise<void> {
 
 // ── PRUNING HISTORY ──────────────────────────────────────────────────────────
 
-export async function fetchPruningHistory(): Promise<PruningHistoryItem[]> {
+export async function fetchPruningHistory(strict=false): Promise<PruningHistoryItem[]> {
   const { data, error } = await supabase
     .from('pruning_history')
     .select('*')
     .order('date', { ascending: false });
-  if (error) { console.error('fetchPruningHistory', error); return []; }
+  if (error) { if(strict)throwDbError('fetchPruningHistory',error); console.error('fetchPruningHistory', error); return []; }
   return (data ?? []).map(rowToPruning);
 }
 

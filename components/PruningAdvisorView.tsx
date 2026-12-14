@@ -1,3 +1,4 @@
+import HistoryPhotoGallery from './HistoryPhotoGallery';
 import InternalFarmImage from './InternalFarmImage';
 import {parseFieldMediaReference} from '../services/privateFieldMediaReference';
 import React, { useEffect, useRef, useState } from 'react';
@@ -116,6 +117,8 @@ const PruningAdvisorView: React.FC = () => {
   const [images, setImages] = useState<string[]>([]);
   const [plan, setPlan] = useState<PruningPlan | null>(null);
   const [history, setHistory] = useState<PruningHistoryItem[]>([]);
+  const [historyLoading,setHistoryLoading]=useState(true);
+  const [historyError,setHistoryError]=useState('');
   const [parcels, setParcels] = useState<Parcel[]>([]);
   const [selectedParcelId, setSelectedParcelId] = useState('');
   const [scheduledDate, setScheduledDate] = useState('');
@@ -132,6 +135,8 @@ const PruningAdvisorView: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [farmContext, setFarmContext] = useState('');
   const [contextLoading, setContextLoading] = useState(false);
+  const [contextImagesLoading,setContextImagesLoading]=useState(false);
+  const [contextImagesError,setContextImagesError]=useState('');
   const [historicalImages, setHistoricalImages] = useState<Array<{url:string;title:string;observedAt:string}>>([]);
   const [lastAssessmentId,setLastAssessmentId]=useState<string|null>(null);
   const [outcomeItem,setOutcomeItem]=useState<PruningHistoryItem|null>(null);
@@ -180,12 +185,17 @@ const PruningAdvisorView: React.FC = () => {
     if (videoRef.current) videoRef.current.srcObject = null;
   };
 
+  const loadHistory=async()=>{
+    setHistoryLoading(true);setHistoryError('');
+    try{setHistory(await fetchPruningHistory(true));}
+    catch{setHistoryError('Kunne ikke hente lagret analysehistorikk. Prøv igjen.');}
+    finally{setHistoryLoading(false);}
+  };
   const loadData = async () => {
     try {
-      const [settings, parcelRows, historyRows] = await Promise.all([
+      const [settings, parcelRows] = await Promise.all([
         fetchSettings(),
         fetchParcels(),
-        fetchPruningHistory(),
       ]);
       if (settings?.language) setLanguage(settings.language as Language);
       setParcels(parcelRows);
@@ -198,7 +208,6 @@ const PruningAdvisorView: React.FC = () => {
           setParcelSelectionSource(prev=>prev==='manual'?prev:'geo');
         }
       }
-      setHistory(historyRows);
     } catch (err) {
       console.error('[PruningAdvisorView] loadData', err);
       setError('Kunne ikke hente parseller/historikk fra Supabase.');
@@ -207,21 +216,27 @@ const PruningAdvisorView: React.FC = () => {
 
   useEffect(() => {
     loadData();
+    void loadHistory();
     startCamera();
     return () => stopCamera();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    if (!selectedParcelId) { setFarmContext(''); return; }
-    setContextLoading(true);
-    Promise.all([buildFarmContext(selectedParcelId), buildLearningContext(selectedParcelId), fetchFarmContextImages(selectedParcelId, 6)])
-      .then(([context, learningContext, images]) => { if (!cancelled) { setFarmContext([context,learningContext].filter(Boolean).join('\n\n')); setHistoricalImages(images); } })
-      .catch(() => { if (!cancelled) { setFarmContext(''); setHistoricalImages([]); } })
-      .finally(() => { if (!cancelled) setContextLoading(false); });
-    return () => { cancelled = true; };
-  }, [selectedParcelId]);
+    let cancelled=false;
+    setHistoricalImages([]);setContextImagesError('');setFarmContext('');
+    if(!selectedParcelId){setContextLoading(false);setContextImagesLoading(false);return;}
+    setContextLoading(true);setContextImagesLoading(true);
+    Promise.all([buildFarmContext(selectedParcelId),buildLearningContext(selectedParcelId)])
+      .then(([context,learningContext])=>{if(!cancelled)setFarmContext([context,learningContext].filter(Boolean).join('\n\n'));})
+      .catch(()=>{if(!cancelled)setFarmContext('');})
+      .finally(()=>{if(!cancelled)setContextLoading(false);});
+    fetchFarmContextImages(selectedParcelId,6)
+      .then(images=>{if(!cancelled)setHistoricalImages(images);})
+      .catch(()=>{if(!cancelled)setContextImagesError('Kunne ikke hente bilder for valgt parsell. Se også den felles analysehistorikken.');})
+      .finally(()=>{if(!cancelled)setContextImagesLoading(false);});
+    return()=>{cancelled=true;};
+  },[selectedParcelId]);
 
   const captureLiveGeo=async()=>{
     if(isLocating)return geoContext;
@@ -604,6 +619,7 @@ const PruningAdvisorView: React.FC = () => {
             </label>
           </div>
 
+          <HistoryPhotoGallery title="Lagrede førbilder / opprinnelige analysebilder" references={outcomeItem.images} large empty="Ingen opprinnelige bilder registrert."/>
           <div className="mt-5">
             <input ref={outcomeFileInputRef} type="file" accept="image/*" multiple disabled={isSavingOutcome} onChange={handleOutcomeImageUpload} className="hidden"/>
             <div className="flex items-center justify-between gap-3">
@@ -703,6 +719,9 @@ const PruningAdvisorView: React.FC = () => {
               <p className="text-[9px] uppercase tracking-widest font-black text-green-400">Historikk som beskjæringsassistenten kjenner</p>
               {contextLoading ? <p className="text-xs text-slate-500 mt-1">Henter driftsjournal…</p> : farmContext ? <p className="text-xs text-slate-400 mt-1 line-clamp-5 whitespace-pre-line">{farmContext}</p> : <p className="text-xs text-slate-600 mt-1">Ingen verifisert historikk for valgt parsell ennå.</p>}
             </div>
+            {contextImagesLoading&&<p role="status" className="text-xs text-slate-400">Henter historiske bilder…</p>}
+            {contextImagesError&&<p role="alert" className="text-xs text-amber-300">{contextImagesError}</p>}
+            {selectedParcelId&&!contextImagesLoading&&!contextImagesError&&!historicalImages.length&&<p className="text-xs text-slate-500">Ingen bilder registrert på valgt parsell. Bilder uten parsell finnes i felles analysehistorikk.</p>}
             {historicalImages.length>0&&<div>
               <p className="text-[9px] uppercase tracking-widest font-black text-slate-500 mb-2">Siste historiske feltbilder</p>
               <div className="grid grid-cols-3 gap-2">{historicalImages.slice(0,6).map((item,index)=><div key={item.url+'-'+index} className="relative overflow-hidden rounded-xl border border-white/10 bg-black/30"><InternalFarmImage reference={item.url} alt={item.title} className="h-24 w-full object-cover"/><div className="absolute inset-x-0 bottom-0 bg-black/70 px-2 py-1 text-[8px] text-slate-300">{item.observedAt.slice(0,10)}</div></div>)}</div>
@@ -753,7 +772,7 @@ const PruningAdvisorView: React.FC = () => {
         </div>
       </div>
 
-      <div className="space-y-4"><h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest flex items-center gap-2"><History size={14} /> Supabase historikk</h3>{history.length ? <div className="grid grid-cols-1 md:grid-cols-2 gap-3">{history.slice(0, 8).map(item => {
+      <div className="space-y-4"><h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest flex items-center gap-2"><History size={14} /> Supabase historikk</h3><button disabled={historyLoading} onClick={()=>void loadHistory()} className="rounded-xl border border-white/10 px-3 py-2 text-xs text-slate-300">Oppdater historikk</button>{historyLoading&&<p role="status" className="text-sm text-slate-400">Henter historikk…</p>}{historyError&&<p role="alert" className="text-sm text-amber-300">{historyError}</p>}{history.length ? <div className="grid grid-cols-1 md:grid-cols-2 gap-3">{history.slice(0, 8).map(item => {
         const status=item.executionStatus||'planned';
         const statusText=status==='completed'?'Utført':status==='partly_completed'?'Delvis utført':status==='cancelled'?'Avlyst':'Ingen fasit';
         return <div key={item.id} className="glass rounded-2xl p-4 border border-white/10">
@@ -766,6 +785,8 @@ const PruningAdvisorView: React.FC = () => {
             {item.outcomeRating&&<span className="text-[9px] text-slate-500">Resultat: {item.outcomeRating}</span>}
             {(item.afterImages?.length||0)>0&&<span className="text-[9px] text-purple-300">{item.afterImages?.length} etterbilder</span>}
           </div>
+          <HistoryPhotoGallery title="Lagrede førbilder / analysebilder" references={item.images}/>
+          {(item.afterImages?.length||0)>0&&<HistoryPhotoGallery title="Lagrede etterbilder" references={item.afterImages}/>}
           {item.outcomeNotes&&<p className="text-xs text-slate-500 mt-2 line-clamp-2">{item.outcomeNotes}</p>}
           {item.outcomeAiReview&&<div className="mt-2 rounded-xl border border-cyan-500/10 bg-cyan-500/[0.025] p-2">
             <p className="text-[9px] font-black uppercase tracking-widest text-cyan-300">AI etterkontroll · {item.outcomeAiReview.confidence}%</p>
@@ -773,7 +794,7 @@ const PruningAdvisorView: React.FC = () => {
           </div>}
           <button onClick={()=>openOutcome(item)} className="mt-3 w-full rounded-xl border border-[#d9b657]/20 bg-[#d9b657]/[0.05] px-3 py-2 text-xs font-black text-[#d9b657]">{item.outcomeVerifiedAt?'Rediger fasit':'Registrer fasit'}</button>
         </div>;
-      })}</div> : <div className="rounded-2xl border border-dashed border-white/10 p-6 text-center text-sm text-slate-500">Ingen beskjæringsanalyser lagret ennå.</div>}</div>
+      })}</div> : !historyLoading&&!historyError?<div className="rounded-2xl border border-dashed border-white/10 p-6 text-center text-sm text-slate-500">Ingen beskjæringsanalyser lagret ennå.</div>:null}</div>
     </div>
   );
 };

@@ -956,19 +956,22 @@ export async function fetchRainMeasurements(limit=365):Promise<RainMeasurement[]
 }
 
 export async function fetchFarmContextImages(parcelId?:string,limit=6):Promise<Array<{url:string;title:string;observedAt:string;parcelId?:string}>>{
-  let query=supabase.from('farm_observations').select('title,observed_at,parcel_id,image_urls').not('image_urls','is',null).order('observed_at',{ascending:false}).limit(30);
-  if(parcelId)query=query.or('parcel_id.eq.'+parcelId+',parcel_id.is.null');
-  const {data,error}=await query;
-  if(error)throw new Error(error.message);
+  let observations=supabase.from('farm_observations').select('title,observed_at,parcel_id,image_urls').not('image_urls','is',null).order('observed_at',{ascending:false}).limit(30);
+  // Analysis evidence also includes photos without GEO coordinates.
+  let evidence=supabase.from('farm_media_evidence').select('media_url,source_module,parcel_id,created_at,geo_captured_at').eq('media_kind','photo').order('created_at',{ascending:false}).limit(30);
+  if(parcelId){observations=observations.eq('parcel_id',parcelId);evidence=evidence.eq('parcel_id',parcelId);}
+  const [obs,media]=await Promise.all([observations,evidence]);
+  if(obs.error||media.error)throw Error('Kunne ikke hente fullstendig bildehistorikk.');
   const out:Array<{url:string;title:string;observedAt:string;parcelId?:string}>=[];
-  for(const row of data||[]){
-    for(const url of Array.isArray((row as any).image_urls)?(row as any).image_urls:[]){
-      if(!url)continue;
-      out.push({url:String(url),title:String((row as any).title||'Feltbilde'),observedAt:String((row as any).observed_at||''),parcelId:(row as any).parcel_id||undefined});
-      if(out.length>=limit)return out;
-    }
+  for(const row of obs.data||[])for(const url of Array.isArray(row.image_urls)?row.image_urls:[]){
+    if(typeof url==='string'&&url)out.push({url,title:String(row.title||'Feltbilde'),observedAt:String(row.observed_at||''),parcelId:row.parcel_id||undefined});
   }
-  return out;
+  const labels:Record<string,string>={field_consultant:'Feltanalyse',pruning:'Beskjæringsanalyse',pruning_outcome:'Etterbilde',fixed_point_check:'Kontrollbilde',variety_reference:'Sortsreferanse'};
+  for(const row of media.data||[]){
+    if(typeof row.media_url==='string'&&row.media_url)out.push({url:row.media_url,title:labels[row.source_module]||'Gårdsbilde',observedAt:String(row.geo_captured_at||row.created_at||''),parcelId:row.parcel_id||undefined});
+  }
+  const seen=new Set<string>();
+  return out.sort((a,b)=>b.observedAt.localeCompare(a.observedAt)).filter(item=>{if(seen.has(item.url))return false;seen.add(item.url);return true;}).slice(0,limit);
 }
 
 export async function getFarmDocumentUrl(doc:Pick<FarmDocument,'storage_bucket'|'storage_path'>):Promise<string|null>{
