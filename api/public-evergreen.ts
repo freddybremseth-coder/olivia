@@ -1163,7 +1163,12 @@ function pageHtml(page: EvergreenPage) {
     productIdentity +
     farmGallery +
     productHub +
-    '<main><div class="article-grid"><article>' + sections + relatedJourney +
+    '<main><div class="article-grid"><article>' +
+    (['olivenolje-for-restauranter','cocina-viva'].includes(page.slug)
+      ? '<figure style="margin:0 0 2rem"><img src="/donaanna/smaking/anna-kjokken.webp" width="1546" height="1017" style="width:100%;height:auto;border-radius:14px" alt="Anna ved stekepannen med Doña Anna på kjøkkenbenken"><figcaption>Anna på kjøkkenet · KI-illustrasjon. Emballasjen er illustrativ.</figcaption></figure>'
+      : page.slug === 'om-dona-anna' || page.slug === 'laer-a-smake-olivenolje'
+        ? '<figure style="max-width:380px;margin:0 auto 2rem"><a href="/blogg/smak-med-anna"><img src="/donaanna/garden-2026/' + (page.slug === 'om-dona-anna' ? 'anna-smil' : 'anna-duft') + '.webp" style="width:100%;height:auto;border-radius:14px" alt="Anna med et glass olivenolje"><figcaption>Se filmen · Smak sammen med Anna →</figcaption></a></figure>'
+        : '') + sections + relatedJourney +
     (['laer-a-smake-olivenolje','tidlig-hostet-olivenolje','olivenolje-fra-biar','om-dona-anna','kunnskap-og-boker'].includes(page.slug) ? storyChoice('/'+page.slug) : '') +
     (faq ? '<section class="faq"><h2>Vanlige spørsmål</h2>' + faq + '</section>' : '') +
     '<section class="next"><h2>Neste steg</h2><p>Se riktig produkt, les mer om gården eller meld interesse dersom du vurderer Doña Anna for restaurant, hotell, butikk eller import.</p><a class="button primary" href="' + escapeHtml(page.primaryCta.href) + '">' + escapeHtml(page.primaryCta.label) + '</a><div class="cluster"><a href="/produkter">Alle produkter</a><a href="/verde-vivo">Verde Vivo</a><a href="/verde-alto">Verde Alto</a><a href="/raiz-antigua">Raíz Antigua</a><a href="/cocina-viva">Cocina Viva</a><a href="/mesa-gordal-noble">Mesa · Gordal Noble</a></div></section>' +

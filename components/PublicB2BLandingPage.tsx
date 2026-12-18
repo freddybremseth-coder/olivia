@@ -148,8 +148,8 @@ const b2bPackages = [
   {
     title: 'Produktinformasjon',
     audience: 'Kjøkken og faghandel',
-    image: imagePaths.harvestClose,
-    imageAlt: 'Illustrasjonsmotiv med oliventrær',
+    image: '/donaanna/smaking/anna-kjokken.webp',
+    imageAlt: 'Illustrasjon av Anna på kjøkkenet med stekepannen',
     text: 'Produktark og dokumenterte batchopplysninger bygges rundt den faktiske produksjonen – ikke rundt generiske produktløfter.',
   },
   {
@@ -640,9 +640,10 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onRegister }) => {
         <section id="oljesmaking" aria-labelledby="farm-tasting-heading" className="scroll-mt-20 border-y border-[#d4af37]/20 bg-[#15140f] px-5 py-16 md:px-8 md:py-24">
           <div className="mx-auto grid max-w-7xl items-center gap-10 lg:grid-cols-[1.05fr_0.95fr]">
             <div className="overflow-hidden border border-[#d4af37]/20">
-              <img src={estatePhotosPublished ? estatePhotos.grove.src : biarGrovePhoto}
-                alt={estatePhotosPublished ? estatePhotos.grove.alt : "Olivenlund i Biar, Alicante"}
-                loading="lazy" decoding="async" className="h-72 w-full object-cover md:h-[26rem]" />
+              <a href="/blogg/smak-med-anna" className="block">
+                <img src="/donaanna/garden-2026/anna-duft.webp" alt="Anna lukter på olivenolje i et glass" loading="lazy" decoding="async" className="mx-auto w-full max-w-[26rem] aspect-[4/5] object-cover" />
+                <span className="block p-4 text-center text-[#e6c373]">Se filmen · Smak sammen med Anna →</span>
+              </a>
             </div>
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#d4af37]">Besøk Doña Anna · Biar, Alicante</p>
@@ -1099,7 +1100,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onRegister }) => {
               {b2bPackages.map(item => (
                 <article key={item.title} className="border border-black/10 bg-white">
                   <div className="h-52 overflow-hidden bg-black sm:h-64">
-                    <img src={item.image} alt={item.imageAlt} loading="lazy" decoding="async" className="h-full w-full object-cover transition duration-700 hover:scale-105" />
+                    <img src={item.image} alt={item.imageAlt} style={item.image.endsWith('anna-kjokken.webp') ? {objectPosition:'80% top'} : undefined} loading="lazy" decoding="async" className="h-full w-full object-cover transition duration-700 hover:scale-105" />
                   </div>
                   <div className="p-6">
                     <p className="text-[10px] font-bold uppercase tracking-[0.26em] text-[#8a6a19]">{item.audience}</p>
